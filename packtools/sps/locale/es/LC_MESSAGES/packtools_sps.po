@@ -1139,6 +1139,28 @@ msgstr "Marque la identificación de ubicación con <elocation-id> o la primera 
 msgid "Mark the sponsor institution with <funding-source> for <award-id> ({award_ids}). Consult SPS documentation for more detail"
 msgstr "Marque la institución patrocinadora con <funding-source> para <award-id> ({award_ids}). Consulte la documentación de SPS para obtener más detalles."
 
+#: packtools/sps/validation/funding_group.py:671
+msgid "<award-id> contains only the contract number"
+msgstr "<award-id> contiene solo el número de contrato"
+
+#: packtools/sps/validation/funding_group.py:673
+msgid "<award-id> must contain only the contract number"
+msgstr "<award-id> debe contener solo el número de contrato"
+
+#: packtools/sps/validation/funding_group.py:664
+msgid "<award-id> is empty. Mark the contract number or remove the element"
+msgstr "<award-id> está vacío. Marque el número de contrato o elimine el elemento"
+
+#: packtools/sps/validation/funding_group.py:670
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato en su propio <award-id>: {numbers}"
+
+#: packtools/sps/validation/funding_group.py:679
+#, python-brace-format
+msgid "Check the value \"{award_id}\" and keep only the contract number in <award-id>"
+msgstr "Verifique el valor \"{award_id}\" y deje solo el número de contrato en <award-id>"
+
 #: packtools/sps/validation/funding_group.py:80
 msgid "<award-group> contains <funding-source> without <award-id> (no contract number declared)"
 msgstr "<award-group> contiene <funding-source> sin <award-id> (ningún número de contrato declarado)"

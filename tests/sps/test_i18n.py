@@ -576,6 +576,33 @@ class I18nTest(unittest.TestCase):
                     result["adv_params"],
                 )
 
+    def test_catalogs_translate_award_id_advice(self):
+        from lxml import etree
+        from packtools.sps.validation.funding_group import FundingGroupValidation
+
+        xml = """
+            <article article-type="research-article" xml:lang="en">
+                <front><article-meta><funding-group><award-group>
+                    <funding-source>CNPq</funding-source>
+                    <award-id>PQ 309102/2022-7</award-id>
+                </award-group></funding-group></article-meta></front>
+            </article>
+        """
+        expected = {
+            "pt_BR": 'Confira o valor "{award_id}" e deixe apenas o número de contrato em <award-id>',
+            "es": 'Verifique el valor "{award_id}" y deje solo el número de contrato en <award-id>',
+        }
+        for locale, adv_text in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    validator = FundingGroupValidation(etree.fromstring(xml))
+                    return list(validator.validate_that_award_id_has_only_the_contract_number())[0]
+
+                result = Context().run(validate)
+                self.assertEqual(adv_text, result["adv_text"])
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
