@@ -26,7 +26,12 @@ class SecValidation:
         result = self.validate_non_combinable()
         if result:
             yield result
-        yield self.validate_content()
+        result = self.validate_sec_which_type_is_supplmat()
+        if result:
+            yield result
+        result = self.validate_regular_sec()
+        if result:
+            yield result
 
     def validate_title(self):
         """Rule 1: <title> is mandatory in <sec> for accessibility."""
@@ -183,56 +188,74 @@ class SecValidation:
             error_level=self.params.get("non_combinable_error_level", "WARNING"),
         )
 
-    def validate_content(self):
-        """Rule 7: <sec> should contain at least one <p> or a subsection after <title>."""
+    def validate_sec_which_type_is_supplmat(self):
+        """<sec sec-type="supplementary-material"> must have one <supplementary-material> per item."""
+        if self.data.get("sec_type") != "supplementary-material":
+            return None
+
+        count = self.data.get("supplementary_material_count", 0)
+        return build_response(
+            title="supplementary material sec content",
+            parent=self.data,
+            item="sec",
+            sub_item="supplementary-material",
+            validation_type="exist",
+            is_valid=count > 0,
+            expected="one <supplementary-material> for each supplementary item",
+            obtained=f"{count} <supplementary-material>",
+            advice=(
+                "Mark each supplementary item with <supplementary-material>"
+                " inside this section"
+            ),
+            advice_text=i18n._(
+                "Mark each supplementary item with <supplementary-material>"
+                " inside this section"
+            ),
+            advice_params={},
+            message_text=i18n._(
+                "The supplementary material section has {count}"
+                " <supplementary-material>; expected one for each"
+                " supplementary item"
+            ),
+            message_params={"count": count},
+            data=self.data,
+            error_level=self.params.get("content_error_level", "WARNING"),
+        )
+
+    def validate_regular_sec(self):
+        """<sec> must have at least one paragraph <p> or one subsection <sec>."""
+        if self.data.get("sec_type") == "supplementary-material":
+            return None
+
         paragraph_count = self.data.get("paragraph_count", 0)
-        is_supplementary_material_type = (
-            self.data.get("sec_type") == "supplementary-material"
-        )
-        is_valid = (
-            paragraph_count > 0
-            or self.data.get("has_sub_sec")
-            or (
-                is_supplementary_material_type
-                and self.data.get("has_supplementary_material")
-            )
-        )
-
-        if is_supplementary_material_type:
-            advice = (
-                "Add one <supplementary-material> for each supplementary item"
-                ' to <sec sec-type="supplementary-material">, or at least one <p>'
-            )
-            advice_text = i18n._(
-                "Add one <supplementary-material> for each supplementary item"
-                ' to <sec sec-type="supplementary-material">, or at least one <p>'
-            )
-        else:
-            advice = "Add at least one <p> element to <sec>"
-            advice_text = i18n._("Add at least one <p> element to <sec>")
-
+        sub_sec_count = self.data.get("sub_sec_count", 0)
         return build_response(
             title="sec content",
             parent=self.data,
             item="sec",
             sub_item="p",
             validation_type="exist",
-            is_valid=is_valid,
-            expected=(
-                "At least one <p>, one subsection <sec> or,"
-                ' when @sec-type="supplementary-material",'
-                " one <supplementary-material>"
+            is_valid=paragraph_count > 0 or sub_sec_count > 0,
+            expected="at least one paragraph <p> or one subsection <sec>",
+            obtained=f"{paragraph_count} <p>, {sub_sec_count} <sec>",
+            advice=(
+                "Mark the section text with paragraphs <p>,"
+                " or divide the section into subsections <sec>"
             ),
-            obtained=f"{paragraph_count} paragraphs",
-            advice=advice,
-            advice_text=advice_text,
+            advice_text=i18n._(
+                "Mark the section text with paragraphs <p>,"
+                " or divide the section into subsections <sec>"
+            ),
             advice_params={},
             message_text=i18n._(
-                "Found {count} paragraphs in <sec>; expected at least one <p>,"
-                ' one subsection <sec> or, when @sec-type="supplementary-material",'
-                " one <supplementary-material>"
+                "The section has {paragraph_count} paragraphs <p> and"
+                " {sub_sec_count} subsections <sec>; expected at least one"
+                " paragraph or one subsection"
             ),
-            message_params={"count": paragraph_count},
+            message_params={
+                "paragraph_count": paragraph_count,
+                "sub_sec_count": sub_sec_count,
+            },
             data=self.data,
             error_level=self.params.get("content_error_level", "WARNING"),
         )

@@ -1841,18 +1841,23 @@ msgstr "Use o tubo \"|\" como separador em @sec-type=\"{sec_type}\" (por exemplo
 msgid "Do not combine \"{non_combinable}\" with other types in @sec-type=\"{sec_type}\""
 msgstr "Não combine \"{non_combinable}\" com outros tipos em @sec-type=\"{sec_type}\""
 
-#: packtools/sps/validation/sec.py:212
-msgid "Add at least one <p> element to <sec>"
-msgstr "Adicione pelo menos um elemento <p> a <sec>"
+#: packtools/sps/validation/sec.py:210
+msgid "Mark each supplementary item with <supplementary-material> inside this section"
+msgstr "Marque cada item suplementar com <supplementary-material> dentro desta seção"
 
-#: packtools/sps/validation/sec.py:206
-msgid "Add one <supplementary-material> for each supplementary item to <sec sec-type=\"supplementary-material\">, or at least one <p>"
-msgstr "Adicione um <supplementary-material> para cada item suplementar a <sec sec-type=\"supplementary-material\"> ou pelo menos um <p>"
-
-#: packtools/sps/validation/sec.py:230
+#: packtools/sps/validation/sec.py:215
 #, python-brace-format
-msgid "Found {count} paragraphs in <sec>; expected at least one <p>, one subsection <sec> or, when @sec-type=\"supplementary-material\", one <supplementary-material>"
-msgstr "Encontrados {count} parágrafos em <sec>; esperado pelo menos um <p>, uma subseção <sec> ou, quando @sec-type=\"supplementary-material\", um <supplementary-material>"
+msgid "The supplementary material section has {count} <supplementary-material>; expected one for each supplementary item"
+msgstr "A seção de material suplementar tem {count} <supplementary-material>; esperado um para cada item suplementar"
+
+#: packtools/sps/validation/sec.py:245
+msgid "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"
+msgstr "Marque o texto da seção com parágrafos <p> ou divida a seção em subseções <sec>"
+
+#: packtools/sps/validation/sec.py:250
+#, python-brace-format
+msgid "The section has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"
+msgstr "A seção tem {paragraph_count} parágrafos <p> e {sub_sec_count} subseções <sec>; esperado pelo menos um parágrafo ou uma subseção"
 
 #: packtools/sps/validation/sec.py:292
 msgid "Data availability statement is missing; expected <sec sec-type=\"data-availability\"> in <body> or <back>, or <fn fn-type=\"data-availability\">"
