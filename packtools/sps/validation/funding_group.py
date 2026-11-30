@@ -158,7 +158,7 @@ class FundingGroupValidation:
                 found.append(f'{tag}: "{text}"')
         return "; ".join(found)
 
-    def validate_funding_statement(self):
+    def validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order(self):
         """
         Validates that each <funding-group> has a <funding-statement> consistent
         with the reference texts found in the document (fn elements, ack, etc.).

@@ -605,7 +605,7 @@ class I18nTest(unittest.TestCase):
                 def validate():
                     i18n.set_locale(locale)
                     validator = FundingGroupValidation(etree.fromstring(xml), params)
-                    return list(validator.validate_funding_statement())[0]
+                    return list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())[0]
 
                 result = Context().run(validate)
                 self.assertEqual(adv_text, result["adv_text"])

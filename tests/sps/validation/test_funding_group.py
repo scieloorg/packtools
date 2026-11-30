@@ -920,7 +920,7 @@ class TestCompleteValidExamples(TestFundingValidationBase):
 
 class TestValidateFundingStatement(TestFundingValidationBase):
     """
-    Tests for validate_funding_statement — covers the two bugs fixed on 06/03/2026:
+    Tests for validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order — covers the two bugs fixed on 06/03/2026:
 
     C6 — second <funding-group> without <funding-statement> was silently skipped
          because the old implementation iterated statements_by_lang (one entry
@@ -1018,13 +1018,13 @@ class TestValidateFundingStatement(TestFundingValidationBase):
     def test_c6_second_funding_group_without_statement_is_flagged(self):
         """
         C6: When two <funding-group> exist and the second has no
-        <funding-statement>, validate_funding_statement must yield TWO results
+        <funding-statement>, validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order must yield TWO results
         — one OK for the first group and one ERROR/CRITICAL for the second.
         The old implementation only yielded one result (silently skipping C6).
         """
         xml_tree = etree.fromstring(self.XML_TWO_FG_SECOND_MISSING)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())
 
         self.assertEqual(len(results), 2, "Must yield one result per <funding-group>")
         # First group has a matching statement → OK
@@ -1043,7 +1043,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(self.XML_WHITESPACE_FN)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())
 
         self.assertEqual(len(results), 1)
         result = results[0]
@@ -1059,7 +1059,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(self.XML_SINGLE_FG_VALID)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())
 
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["response"], "OK")
@@ -1097,7 +1097,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
             </article>
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
-        return list(validator.validate_funding_statement())
+        return list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())
 
     def test_statement_with_ack_and_financial_disclosure_sps_example_8(self):
         statement = (
@@ -1149,7 +1149,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
             </article>
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
-        (result,) = validator.validate_funding_statement()
+        (result,) = validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order()
         self.assertEqual(
             {"reference_texts": f'<ack>: "{self.ACK}"'}, result["adv_params"]
         )
@@ -1159,7 +1159,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
 
     def test_early_exit_when_no_award_groups(self):
         """
-        When there are no <award-group> elements, validate_funding_statement
+        When there are no <award-group> elements, validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order
         must yield nothing (early return).
         """
         xml = """
@@ -1175,7 +1175,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(xml)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order())
 
         self.assertEqual(len(results), 0, "No award-groups → no results expected")
 
