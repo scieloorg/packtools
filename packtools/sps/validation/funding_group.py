@@ -143,13 +143,20 @@ class FundingGroupValidation:
                     error_level=self.params["award_id_error_level"],
                 )
 
-    @staticmethod
-    def _suggested_funding_statement(texts):
-        notes = [
-            " ".join((texts.get(key) or "").split())
-            for key in ("supported_by", "financial_disclosure")
-        ]
-        return " ".join(note for note in notes if note) or " ".join((texts.get("ack") or "").split())
+    REFERENCE_TEXT_TAGS = (
+        ("ack", "<ack>"),
+        ("supported_by", '<fn fn-type="supported-by">'),
+        ("financial_disclosure", '<fn fn-type="financial-disclosure">'),
+    )
+
+    @classmethod
+    def _found_reference_texts(cls, texts):
+        found = []
+        for key, tag in cls.REFERENCE_TEXT_TAGS:
+            text = " ".join((texts.get(key) or "").split())
+            if text:
+                found.append(f'{tag}: "{text}"')
+        return "; ".join(found)
 
     def validate_funding_statement(self):
         """
@@ -180,7 +187,7 @@ class FundingGroupValidation:
         # from multiple <fn> nodes appearing in advice strings).
         all_texts = []
         combined_texts = []
-        suggested_text = None
+        found_reference_texts = None
         for lang, statements in self.funding.statements_by_lang.items():
             lang_texts = []
             for v in statements["texts"].values():
@@ -188,8 +195,8 @@ class FundingGroupValidation:
                 if normalized:
                     lang_texts.append(normalized)
             all_texts.extend(lang_texts)
-            if lang_texts and not suggested_text:
-                suggested_text = self._suggested_funding_statement(statements["texts"])
+            if lang_texts and not found_reference_texts:
+                found_reference_texts = self._found_reference_texts(statements["texts"])
             for size in range(2, len(lang_texts) + 1):
                 combined_texts.extend(" ".join(texts) for texts in permutations(lang_texts, size))
 
@@ -238,15 +245,19 @@ class FundingGroupValidation:
                 if best_matches:
                     valid = True
                 else:
-                    advice = (
-                        f"Replace <funding-statement>{funding_statement}</funding-statement>"
-                        f" by <funding-statement>{suggested_text}</funding-statement>"
+                    advice_text = i18n._(
+                        "<funding-statement> does not match the funding texts of the document."
+                        " The text originally marked in a note or in the acknowledgments that"
+                        " contains support, funding or a negative funding statement must be"
+                        " replicated in <funding-statement>. Texts found: {reference_texts}"
                     )
-                    advice_text = i18n._("Replace <funding-statement>{funding_statement}</funding-statement> by <funding-statement>{reference_text}</funding-statement>")
-                    advice_params = {
-                        "funding_statement": funding_statement,
-                        "reference_text": suggested_text,
-                    }
+                    advice_params = {"reference_texts": found_reference_texts}
+                    advice = (
+                        "<funding-statement> does not match the funding texts of the document."
+                        " The text originally marked in a note or in the acknowledgments that"
+                        " contains support, funding or a negative funding statement must be"
+                        f" replicated in <funding-statement>. Texts found: {found_reference_texts}"
+                    )
             elif funding_statement and not texts:
                 # <funding-statement> is present but no reference texts (fn/ack) were
                 # found to compare against.  We cannot invalidate the statement, so
@@ -259,12 +270,19 @@ class FundingGroupValidation:
                 advice_text = i18n._("No reference texts (fn/ack elements) were found to compare with <funding-statement>. Verify manually that the statement is correct.")
             elif texts:
                 # Reference texts exist but <funding-statement> is absent.
-                advice = (
-                    f"Add <funding-statement>{suggested_text}</funding-statement>"
-                    " in <funding-group>. Consult SPS documentation for more detail"
+                advice_text = i18n._(
+                    "Add <funding-statement> in <funding-group>. The text originally marked"
+                    " in a note or in the acknowledgments that contains support, funding or"
+                    " a negative funding statement must be replicated in <funding-statement>."
+                    " Texts found: {reference_texts}"
                 )
-                advice_text = i18n._("Add <funding-statement>{reference_text}</funding-statement> in <funding-group>. Consult SPS documentation for more detail")
-                advice_params = {"reference_text": suggested_text}
+                advice_params = {"reference_texts": found_reference_texts}
+                advice = (
+                    "Add <funding-statement> in <funding-group>. The text originally marked"
+                    " in a note or in the acknowledgments that contains support, funding or"
+                    " a negative funding statement must be replicated in <funding-statement>."
+                    f" Texts found: {found_reference_texts}"
+                )
             else:
                 # Neither <funding-statement> nor reference texts are present.
                 advice = (

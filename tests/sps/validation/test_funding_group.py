@@ -1116,12 +1116,21 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         (result,) = self._statement_results("Outro texto completamente diferente")
         self.assertNotEqual("OK", result["response"])
 
-    def test_advice_suggests_financial_disclosure_instead_of_ack(self):
+    def test_advice_cites_sps_rule_and_lists_ack_and_fn_texts(self):
         (result,) = self._statement_results("Outro texto completamente diferente")
-        self.assertIn(self.FUNDING, result["adv_params"]["reference_text"])
-        self.assertNotIn(self.ACK, result["advice"])
+        reference_texts = (
+            f'<ack>: "{self.ACK}"; '
+            f'<fn fn-type="financial-disclosure">: "Funding: {self.FUNDING}"'
+        )
+        self.assertEqual({"reference_texts": reference_texts}, result["adv_params"])
+        self.assertEqual(
+            result["adv_text"].format(**result["adv_params"]), result["advice"]
+        )
+        self.assertIn(
+            "must be replicated in <funding-statement>", result["advice"]
+        )
 
-    def test_advice_suggests_ack_when_there_is_no_funding_note(self):
+    def test_advice_for_missing_statement_lists_ack_text(self):
         xml = f"""
             <article article-type="research-article" xml:lang="en">
                 <front>
@@ -1141,7 +1150,12 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
         (result,) = validator.validate_funding_statement()
-        self.assertEqual(self.ACK, result["adv_params"]["reference_text"])
+        self.assertEqual(
+            {"reference_texts": f'<ack>: "{self.ACK}"'}, result["adv_params"]
+        )
+        self.assertEqual(
+            result["adv_text"].format(**result["adv_params"]), result["advice"]
+        )
 
     def test_early_exit_when_no_award_groups(self):
         """
