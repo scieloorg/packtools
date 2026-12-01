@@ -222,6 +222,9 @@ class TestAwardIdComparedInTheSameFormAsTheText(TestFundingValidationBase):
             [], self._missing("2012/50157-0;2018/13076-9", "FAPESP (2012/50157-0 and 2018/13076-9).")
         )
 
+    def test_underscore_in_text_and_award_id(self):
+        self.assertEqual([], self._missing("NCS2022_013", "ANID (NCS2022_013)."))
+
     def test_number_absent_from_award_id_is_still_reported(self):
         self.assertEqual(
             ["2019/24215-2"],
