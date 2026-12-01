@@ -5,6 +5,13 @@ from packtools.sps.validation.utils import build_response
 from packtools.sps.validation.similarity_utils import most_similar, similarity
 from packtools.sps import i18n
 
+REFERENCE_TEXT_TAGS = (
+    ("ack", "<ack>"),
+    ("supported_by", '<fn fn-type="supported-by">'),
+    ("financial_disclosure", '<fn fn-type="financial-disclosure">'),
+)
+
+
 def _callable_extern_validate_default(award_id):
     raise NotImplementedError
 
@@ -143,25 +150,24 @@ class FundingGroupValidation:
                     error_level=self.params["award_id_error_level"],
                 )
 
-    REFERENCE_TEXT_TAGS = (
-        ("ack", "<ack>"),
-        ("supported_by", '<fn fn-type="supported-by">'),
-        ("financial_disclosure", '<fn fn-type="financial-disclosure">'),
-    )
-
-    @classmethod
-    def _found_reference_texts(cls, texts):
+    @staticmethod
+    def _format_reference_texts(texts):
+        """Formats the extracted reference texts, each identified by its tag."""
         found = []
-        for key, tag in cls.REFERENCE_TEXT_TAGS:
+        for key, tag in REFERENCE_TEXT_TAGS:
             text = " ".join((texts.get(key) or "").split())
             if text:
                 found.append(f'{tag}: "{text}"')
         return "; ".join(found)
 
-    def validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order(self):
+    def validate_funding_statement_against_reference_texts(self):
         """
         Validates that each <funding-group> has a <funding-statement> consistent
         with the reference texts found in the document (fn elements, ack, etc.).
+
+        The comparison uses similarity, not exact equality: <funding-statement>
+        is accepted when its similarity to one reference text, or to a
+        combination of two or more of them joined in any order, reaches 0.8.
 
         Each <funding-group> is evaluated individually so that a second group
         without <funding-statement> is not silently skipped (bug C6). Reference
@@ -196,7 +202,7 @@ class FundingGroupValidation:
                     lang_texts.append(normalized)
             all_texts.extend(lang_texts)
             if lang_texts and not found_reference_texts:
-                found_reference_texts = self._found_reference_texts(statements["texts"])
+                found_reference_texts = self._format_reference_texts(statements["texts"])
             for size in range(2, len(lang_texts) + 1):
                 combined_texts.extend(" ".join(texts) for texts in permutations(lang_texts, size))
 

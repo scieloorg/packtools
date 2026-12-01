@@ -232,7 +232,7 @@ def validate_funding_data(xmltree, params):
     
     # Existing validations
     yield from validator.validate_required_award_ids()
-    yield from validator.validate_that_funding_statement_replicates_ack_or_fn_texts_in_any_order()
+    yield from validator.validate_funding_statement_against_reference_texts()
     
     # New SPS 1.10 validations
     yield from validator.validate_funding_group_uniqueness(
