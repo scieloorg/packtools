@@ -657,45 +657,36 @@ class FundingGroupValidation:
                 error_level=error_level,
             )
 
-    def validate_that_award_id_has_only_the_contract_number(self, error_level="WARNING"):
-        """Each <award-id> has only one contract number."""
+    def validate_that_award_id_has_one_contract_number(self, error_level="WARNING"):
+        """Each <award-id> is filled in and has no more than one contract number."""
         special_chars = self.params["special_chars_award_id"]
 
         for item in self.funding.award_ids_with_context:
             award_id = " ".join(item["award-id"].split())
             parent = {key: item[key] for key in ("parent", "parent_id", "parent_lang", "parent_article_type")}
             numbers = award_id_numbers(award_id, special_chars)
-            is_valid = numbers == [normalize_dashes(award_id)]
+            has_many_numbers = len(numbers) > 1 and _are_clearly_separated_numbers(award_id, numbers)
+            is_valid = bool(award_id) and not has_many_numbers
 
             advice = None
             advice_text = None
             advice_params = {}
             if is_valid:
-                message_text = i18n._("<award-id> contains only the contract number")
+                message_text = i18n._("<award-id> has one contract number")
             else:
-                message_text = i18n._("<award-id> must contain only the contract number")
+                message_text = i18n._("<award-id> must have one contract number")
                 if not award_id:
                     advice = "<award-id> is empty. Mark the contract number or remove the element"
                     advice_text = i18n._(
                         "<award-id> is empty. Mark the contract number or remove the element"
                     )
-                elif len(numbers) > 1 and _are_clearly_separated_numbers(award_id, numbers):
+                else:
                     joined = ", ".join(numbers)
                     advice = f"Mark each contract number in its own <award-id>: {joined}"
                     advice_text = i18n._(
                         "Mark each contract number in its own <award-id>: {numbers}"
                     )
                     advice_params = {"numbers": joined}
-                else:
-                    advice = (
-                        f'Check the value "{award_id}" and keep only the contract number'
-                        " in <award-id>"
-                    )
-                    advice_text = i18n._(
-                        'Check the value "{award_id}" and keep only the contract number'
-                        " in <award-id>"
-                    )
-                    advice_params = {"award_id": award_id}
 
             yield build_response(
                 title="award-id content",
@@ -704,7 +695,7 @@ class FundingGroupValidation:
                 sub_item="award-id",
                 validation_type="format",
                 is_valid=is_valid,
-                expected="only the contract number in <award-id>",
+                expected="one contract number in <award-id>",
                 obtained=award_id,
                 advice=advice,
                 advice_text=advice_text,

@@ -230,7 +230,7 @@ class TestAwardIdComparedInTheSameFormAsTheText(TestFundingValidationBase):
 
 
 class TestAwardIdContent(TestFundingValidationBase):
-    """<award-id> contém só o número de contrato (um número por <award-id>)."""
+    """<award-id> preenchido e com no máximo um número de contrato."""
 
     def _results(self, *award_ids):
         ids = "".join(f"<award-id>{a}</award-id>" for a in award_ids)
@@ -247,38 +247,44 @@ class TestAwardIdContent(TestFundingValidationBase):
             </article>
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
-        return list(validator.validate_that_award_id_has_only_the_contract_number())
+        return list(validator.validate_that_award_id_has_one_contract_number())
 
     def test_contract_numbers_are_valid(self):
         results = self._results("04/08142-0", "2023/12231–90", "001", " 141256/2021-4 ")
         self.assertEqual(["OK"] * 4, [r["response"] for r in results])
 
-    def test_text_beyond_the_number(self):
-        (result,) = self._results("PQ 309102/2022-7")
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual({"award_id": "PQ 309102/2022-7"}, result["adv_params"])
-        self.assertEqual(
-            'Check the value "PQ 309102/2022-7" and keep only the contract number in <award-id>',
-            result["advice"],
+    def test_identifiers_in_other_formats_are_not_reported(self):
+        award_ids = (
+            "NCS2022_013",
+            "01-2020_PIBIC",
+            "1,118/2024",
+            "#2025/11112-1",
+            "PQ 309102/2022-7",
+            "NSTC 112-2313-B-005-051-MY3",
+            "Finance Code 001",
+            "PIBIC",
         )
+        results = self._results(*award_ids)
+        self.assertEqual(["OK"] * len(award_ids), [r["response"] for r in results])
 
-    def test_other_character_before_the_number(self):
-        (result,) = self._results("#2025/11112-1")
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual({"award_id": "#2025/11112-1"}, result["adv_params"])
-
-    def test_character_inside_the_number_is_reported(self):
-        for award_id, cleaned in (("1,118/2024", "1118/2024"), ("01-2020_PIBIC", "01-2020PIBIC")):
+    def test_ambiguous_numbers_are_not_reported(self):
+        for award_id in (
+            "1,118/2024;2018/13076-9",
+            "Finance Code 001 (2024)",
+            "62.0042/01 0 QEQ",
+        ):
             with self.subTest(award_id=award_id):
                 (result,) = self._results(award_id)
-                self.assertEqual("WARNING", result["response"])
-                self.assertEqual({"award_id": award_id}, result["adv_params"])
-                self.assertNotIn(cleaned, result["advice"])
+                self.assertEqual("OK", result["response"])
 
     def test_two_numbers_in_one_award_id(self):
         (result,) = self._results("#2012/50157-0 and 2018/13076-9")
         self.assertEqual("WARNING", result["response"])
         self.assertEqual({"numbers": "2012/50157-0, 2018/13076-9"}, result["adv_params"])
+        self.assertEqual(
+            "Mark each contract number in its own <award-id>: 2012/50157-0, 2018/13076-9",
+            result["advice"],
+        )
 
     def test_two_numbers_separated_by_semicolon_without_space(self):
         (result,) = self._results("2012/50157-0;2018/13076-9")
@@ -289,17 +295,6 @@ class TestAwardIdContent(TestFundingValidationBase):
         (result,) = self._results("2012/50157-0,2018/13076-9,")
         self.assertEqual("WARNING", result["response"])
         self.assertEqual({"numbers": "2012/50157-0, 2018/13076-9"}, result["adv_params"])
-
-    def test_ambiguous_numbers_are_not_suggested(self):
-        for award_id in (
-            "1,118/2024;2018/13076-9",
-            "Finance Code 001 (2024)",
-            "62.0042/01 0 QEQ",
-        ):
-            with self.subTest(award_id=award_id):
-                (result,) = self._results(award_id)
-                self.assertEqual("WARNING", result["response"])
-                self.assertEqual({"award_id": award_id}, result["adv_params"])
 
     def test_numbers_separated_by_and_are_listed(self):
         (result,) = self._results("140100/2020-2, 310048/2022 and 165186/2015-1")
@@ -321,14 +316,14 @@ class TestAwardIdContent(TestFundingValidationBase):
                     <front-stub>
                         <funding-group><award-group>
                             <funding-source>FAPESP</funding-source>
-                            <award-id>PQ 2012/50157-0</award-id>
+                            <award-id>2012/50157-0; 2018/13076-9</award-id>
                         </award-group></funding-group>
                     </front-stub>
                 </sub-article>
             </article>
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
-        main, translation = validator.validate_that_award_id_has_only_the_contract_number()
+        main, translation = validator.validate_that_award_id_has_one_contract_number()
         self.assertEqual(("article", None, "pt"), (main["parent"], main["parent_id"], main["parent_lang"]))
         self.assertEqual(
             ("sub-article", "s1", "en", "translation", "WARNING"),
@@ -340,17 +335,6 @@ class TestAwardIdContent(TestFundingValidationBase):
                 translation["response"],
             ),
         )
-
-    def test_award_id_without_number(self):
-        (result,) = self._results("PIBIC")
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual({"award_id": "PIBIC"}, result["adv_params"])
-
-    def test_capes_finance_code_is_reported_without_suggested_number(self):
-        (result,) = self._results("Finance Code 001")
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual({"award_id": "Finance Code 001"}, result["adv_params"])
-        self.assertNotIn("<award-id>001</award-id>", result["advice"])
 
     def test_empty_award_id(self):
         (result,) = self._results("")
@@ -364,12 +348,12 @@ class TestAwardIdContent(TestFundingValidationBase):
         xml = """
             <article article-type="research-article" xml:lang="en">
                 <front><article-meta><funding-group><award-group>
-                    <funding-source>CNPq</funding-source><award-id>PQ 309102/2022-7</award-id>
+                    <funding-source>FAPESP</funding-source><award-id>2012/50157-0; 2018/13076-9</award-id>
                 </award-group></funding-group></article-meta></front>
             </article>
         """
         validator = FundingGroupValidation(etree.fromstring(xml), self.params)
-        (result,) = validator.validate_that_award_id_has_only_the_contract_number(error_level="ERROR")
+        (result,) = validator.validate_that_award_id_has_one_contract_number(error_level="ERROR")
         self.assertEqual("ERROR", result["response"])
 
 
@@ -1376,7 +1360,7 @@ class TestValidateFundingDataOrchestrator(TestFundingValidationBase):
     def test_orchestrator_propagates_award_id_content_error_level(self):
         from packtools.sps.validation.xml_validations import validate_funding_data
 
-        xml_tree = etree.fromstring(self.xml_full.replace("04/08142-0</award-id>", "PQ 04/08142-0</award-id>"))
+        xml_tree = etree.fromstring(self.xml_full.replace("04/08142-0</award-id>", "04/08142-0; 2018/13076-9</award-id>"))
         params = {"funding_data_rules": {"award_id_content_error_level": "ERROR"}}
         results = [r for r in validate_funding_data(xml_tree, params) if r["title"] == "award-id content"]
         self.assertEqual(["ERROR"], [r["response"] for r in results])

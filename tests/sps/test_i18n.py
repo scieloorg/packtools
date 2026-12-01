@@ -583,14 +583,14 @@ class I18nTest(unittest.TestCase):
         xml = """
             <article article-type="research-article" xml:lang="en">
                 <front><article-meta><funding-group><award-group>
-                    <funding-source>CNPq</funding-source>
-                    <award-id>PQ 309102/2022-7</award-id>
+                    <funding-source>FAPESP</funding-source>
+                    <award-id>2012/50157-0; 2018/13076-9</award-id>
                 </award-group></funding-group></article-meta></front>
             </article>
         """
         expected = {
-            "pt_BR": 'Confira o valor "{award_id}" e deixe apenas o número de contrato em <award-id>',
-            "es": 'Verifique el valor "{award_id}" y deje solo el número de contrato en <award-id>',
+            "pt_BR": "Marque cada número de contrato em um <award-id> próprio: {numbers}",
+            "es": "Marque cada número de contrato en su propio <award-id>: {numbers}",
         }
         for locale, adv_text in expected.items():
             with self.subTest(locale=locale):
@@ -598,7 +598,7 @@ class I18nTest(unittest.TestCase):
                 def validate():
                     i18n.set_locale(locale)
                     validator = FundingGroupValidation(etree.fromstring(xml))
-                    return list(validator.validate_that_award_id_has_only_the_contract_number())[0]
+                    return list(validator.validate_that_award_id_has_one_contract_number())[0]
 
                 result = Context().run(validate)
                 self.assertEqual(adv_text, result["adv_text"])
