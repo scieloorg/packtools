@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.funding_group import FundingGroupValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -577,9 +578,6 @@ class I18nTest(unittest.TestCase):
                 )
 
     def test_catalogs_translate_funding_statement_mismatch_advice(self):
-        from lxml import etree
-        from packtools.sps.validation.funding_group import FundingGroupValidation
-
         xml = """
             <article article-type="research-article" xml:lang="en">
                 <front><article-meta><funding-group>
