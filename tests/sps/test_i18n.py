@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.funding_group import FundingGroupValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -575,6 +576,30 @@ class I18nTest(unittest.TestCase):
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
                     result["adv_params"],
                 )
+
+    def test_catalogs_translate_award_id_advice(self):
+        xml = """
+            <article article-type="research-article" xml:lang="en">
+                <front><article-meta><funding-group><award-group>
+                    <funding-source>FAPESP</funding-source>
+                    <award-id>2012/50157-0; 2018/13076-9</award-id>
+                </award-group></funding-group></article-meta></front>
+            </article>
+        """
+        expected = {
+            "pt_BR": "Marque cada número de contrato em um <award-id> próprio: {numbers}",
+            "es": "Marque cada número de contrato en su propio <award-id>: {numbers}",
+        }
+        for locale, adv_text in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    validator = FundingGroupValidation(etree.fromstring(xml))
+                    return list(validator.validate_that_award_id_has_one_contract_number())[0]
+
+                result = Context().run(validate)
+                self.assertEqual(adv_text, result["adv_text"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation

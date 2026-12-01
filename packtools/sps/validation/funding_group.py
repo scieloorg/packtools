@@ -1,7 +1,27 @@
-from packtools.sps.models.funding_group import FundingGroup
+import re
+
+from packtools.sps.models.funding_group import (
+    FundingGroup,
+    award_id_numbers,
+    normalize_dashes,
+)
 from packtools.sps.validation.utils import build_response
 from packtools.sps.validation.similarity_utils import most_similar, similarity
 from packtools.sps import i18n
+
+AWARD_ID_SEPARATOR_WORDS = {"", "and", "e", "y"}
+
+
+def _are_clearly_separated_numbers(award_id, numbers):
+    """True if each number appears unchanged in award_id and only separators remain."""
+    remainder = normalize_dashes(award_id)
+    for number in sorted(numbers, key=len, reverse=True):
+        if number not in remainder:
+            return False
+        remainder = remainder.replace(number, " ")
+    words = re.split(r"[\s;,#&]+", remainder.lower())
+    return all(word in AWARD_ID_SEPARATOR_WORDS for word in words)
+
 
 def _callable_extern_validate_default(award_id):
     raise NotImplementedError
@@ -53,7 +73,11 @@ class FundingGroupValidation:
             funding_sources = item["funding-source"]
             award_ids = item["award-id"]
             found_award_ids.update(award_ids)
-            
+            for award_id in award_ids:
+                found_award_ids.update(
+                    award_id_numbers(award_id, self.params["special_chars_award_id"])
+                )
+
             if funding_sources and award_ids:
                 valid = True
                 advice = None
@@ -111,7 +135,7 @@ class FundingGroupValidation:
         numbers = set()
         for item in self.funding.look_like_award_ids:
             numbers.update(item["look-like-award-id"])
-        if numbers == found_award_ids:
+        if numbers <= found_award_ids:
             return
         for item in self.funding.look_like_award_ids:
             context = item["context"]
@@ -630,5 +654,54 @@ class FundingGroupValidation:
                     "num_awards": num_awards,
                 },
                 data=item,
+                error_level=error_level,
+            )
+
+    def validate_that_award_id_has_one_contract_number(self, error_level="WARNING"):
+        """Each <award-id> is filled in and has no more than one contract number."""
+        special_chars = self.params["special_chars_award_id"]
+
+        for item in self.funding.award_ids_with_context:
+            award_id = " ".join(item["award-id"].split())
+            parent = {key: item[key] for key in ("parent", "parent_id", "parent_lang", "parent_article_type")}
+            numbers = award_id_numbers(award_id, special_chars)
+            has_many_numbers = len(numbers) > 1 and _are_clearly_separated_numbers(award_id, numbers)
+            is_valid = bool(award_id) and not has_many_numbers
+
+            advice = None
+            advice_text = None
+            advice_params = {}
+            if is_valid:
+                message_text = i18n._("<award-id> has one contract number")
+            else:
+                message_text = i18n._("<award-id> must have one contract number")
+                if not award_id:
+                    advice = "<award-id> is empty. Mark the contract number or remove the element"
+                    advice_text = i18n._(
+                        "<award-id> is empty. Mark the contract number or remove the element"
+                    )
+                else:
+                    joined = ", ".join(numbers)
+                    advice = f"Mark each contract number in its own <award-id>: {joined}"
+                    advice_text = i18n._(
+                        "Mark each contract number in its own <award-id>: {numbers}"
+                    )
+                    advice_params = {"numbers": joined}
+
+            yield build_response(
+                title="award-id content",
+                parent=parent,
+                item="award-group",
+                sub_item="award-id",
+                validation_type="format",
+                is_valid=is_valid,
+                expected="one contract number in <award-id>",
+                obtained=award_id,
+                advice=advice,
+                advice_text=advice_text,
+                advice_params=advice_params,
+                message_text=message_text,
+                message_params={},
+                data={**item, "award_id": award_id, "contract_numbers": numbers},
                 error_level=error_level,
             )

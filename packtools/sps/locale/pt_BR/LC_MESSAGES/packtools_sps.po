@@ -1134,6 +1134,23 @@ msgstr "Marque o ID de localização com <elocation-id> ou a primeira página co
 msgid "Mark the sponsor institution with <funding-source> for <award-id> ({award_ids}). Consult SPS documentation for more detail"
 msgstr "Marque a instituição patrocinadora com <funding-source> para <award-id> ({award_ids}). Consulte a documentação SPS para mais detalhes"
 
+#: packtools/sps/validation/funding_group.py:671
+msgid "<award-id> has one contract number"
+msgstr "<award-id> tem um número de contrato"
+
+#: packtools/sps/validation/funding_group.py:673
+msgid "<award-id> must have one contract number"
+msgstr "<award-id> deve ter um número de contrato"
+
+#: packtools/sps/validation/funding_group.py:664
+msgid "<award-id> is empty. Mark the contract number or remove the element"
+msgstr "<award-id> está vazio. Marque o número de contrato ou remova o elemento"
+
+#: packtools/sps/validation/funding_group.py:670
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato em um <award-id> próprio: {numbers}"
+
 #: packtools/sps/validation/funding_group.py:80
 msgid "<award-group> contains <funding-source> without <award-id> (no contract number declared)"
 msgstr "<award-group> contém <funding-source> sem <award-id> (nenhum número de contrato declarado)"
