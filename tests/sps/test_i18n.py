@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.funding_group import FundingGroupValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -575,6 +576,37 @@ class I18nTest(unittest.TestCase):
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
                     result["adv_params"],
                 )
+
+    def test_catalogs_translate_funding_statement_mismatch_advice(self):
+        xml = """
+            <article article-type="research-article" xml:lang="en">
+                <front><article-meta><funding-group>
+                    <award-group><funding-source>FAPESP</funding-source></award-group>
+                    <funding-statement>Texto diferente</funding-statement>
+                </funding-group></article-meta></front>
+                <back><ack><p>Supported by FAPESP.</p></ack></back>
+            </article>
+        """
+        params = {
+            "funding_statement_error_level": "CRITICAL",
+            "special_chars_funding": [],
+            "special_chars_award_id": [],
+            "error_level": "ERROR",
+        }
+        expected = {
+            "pt_BR": "<funding-statement> não corresponde aos textos de financiamento do documento. O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa de financiamento deve ser replicado em <funding-statement>. Textos encontrados: {reference_texts}",
+            "es": "<funding-statement> no corresponde a los textos de financiamiento del documento. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {reference_texts}",
+        }
+        for locale, adv_text in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    validator = FundingGroupValidation(etree.fromstring(xml), params)
+                    return list(validator.validate_funding_statement_against_reference_texts())[0]
+
+                result = Context().run(validate)
+                self.assertEqual(adv_text, result["adv_text"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation

@@ -920,7 +920,7 @@ class TestCompleteValidExamples(TestFundingValidationBase):
 
 class TestValidateFundingStatement(TestFundingValidationBase):
     """
-    Tests for validate_funding_statement — covers the two bugs fixed on 06/03/2026:
+    Tests for validate_funding_statement_against_reference_texts — covers the two bugs fixed on 06/03/2026:
 
     C6 — second <funding-group> without <funding-statement> was silently skipped
          because the old implementation iterated statements_by_lang (one entry
@@ -1018,13 +1018,13 @@ class TestValidateFundingStatement(TestFundingValidationBase):
     def test_c6_second_funding_group_without_statement_is_flagged(self):
         """
         C6: When two <funding-group> exist and the second has no
-        <funding-statement>, validate_funding_statement must yield TWO results
+        <funding-statement>, validate_funding_statement_against_reference_texts must yield TWO results
         — one OK for the first group and one ERROR/CRITICAL for the second.
         The old implementation only yielded one result (silently skipping C6).
         """
         xml_tree = etree.fromstring(self.XML_TWO_FG_SECOND_MISSING)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_funding_statement_against_reference_texts())
 
         self.assertEqual(len(results), 2, "Must yield one result per <funding-group>")
         # First group has a matching statement → OK
@@ -1043,7 +1043,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(self.XML_WHITESPACE_FN)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_funding_statement_against_reference_texts())
 
         self.assertEqual(len(results), 1)
         result = results[0]
@@ -1059,15 +1059,107 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(self.XML_SINGLE_FG_VALID)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_funding_statement_against_reference_texts())
 
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["response"], "OK")
         self.assertIsNone(results[0]["advice"])
 
+    ACK = "The authors would like to thank the support of the Brazilian National Research Council."
+    FUNDING = (
+        "This study was supported by Fundação de Amparo à Pesquisa do Estado de São Paulo "
+        "(FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+    )
+
+    def _statement_results(self, funding_statement):
+        xml = f"""
+            <article article-type="research-article" xml:lang="en">
+                <front>
+                    <article-meta>
+                        <funding-group>
+                            <award-group>
+                                <funding-source>FAPESP</funding-source>
+                                <award-id>04/08142-0</award-id>
+                            </award-group>
+                            <funding-statement>{funding_statement}</funding-statement>
+                        </funding-group>
+                    </article-meta>
+                </front>
+                <back>
+                    <ack><title>Acknowledgements</title><p>{self.ACK}</p></ack>
+                    <fn-group>
+                        <fn fn-type="financial-disclosure">
+                            <label>Funding:</label>
+                            <p>{self.FUNDING}</p>
+                        </fn>
+                    </fn-group>
+                </back>
+            </article>
+        """
+        validator = FundingGroupValidation(etree.fromstring(xml), self.params)
+        return list(validator.validate_funding_statement_against_reference_texts())
+
+    def test_statement_with_ack_and_financial_disclosure_sps_example_8(self):
+        statement = (
+            f"{self.ACK}<bold>Funding:</bold>This study was supported in part by Coordenação de "
+            "Aperfeiçoamento de Pessoal de Nível Superior (Capes - Brasília,Brazil), Fundação de "
+            "Amparo à Pesquisa do Estado de São Paulo (FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+        )
+        (result,) = self._statement_results(statement)
+        self.assertEqual("OK", result["response"])
+
+    def test_statement_with_financial_disclosure_and_ack(self):
+        (result,) = self._statement_results(f"{self.FUNDING}. {self.ACK}")
+        self.assertEqual("OK", result["response"])
+
+    def test_statement_unrelated_to_reference_texts_is_reported(self):
+        (result,) = self._statement_results("Outro texto completamente diferente")
+        self.assertNotEqual("OK", result["response"])
+
+    def test_advice_cites_sps_rule_and_lists_ack_and_fn_texts(self):
+        (result,) = self._statement_results("Outro texto completamente diferente")
+        reference_texts = (
+            f'<ack>: "{self.ACK}"; '
+            f'<fn fn-type="financial-disclosure">: "Funding: {self.FUNDING}"'
+        )
+        self.assertEqual({"reference_texts": reference_texts}, result["adv_params"])
+        self.assertEqual(
+            result["adv_text"].format(**result["adv_params"]), result["advice"]
+        )
+        self.assertIn(
+            "must be replicated in <funding-statement>", result["advice"]
+        )
+
+    def test_advice_for_missing_statement_lists_ack_text(self):
+        xml = f"""
+            <article article-type="research-article" xml:lang="en">
+                <front>
+                    <article-meta>
+                        <funding-group>
+                            <award-group>
+                                <funding-source>FAPESP</funding-source>
+                                <award-id>04/08142-0</award-id>
+                            </award-group>
+                        </funding-group>
+                    </article-meta>
+                </front>
+                <back>
+                    <ack><title>Acknowledgements</title><p>{self.ACK}</p></ack>
+                </back>
+            </article>
+        """
+        validator = FundingGroupValidation(etree.fromstring(xml), self.params)
+        (result,) = validator.validate_funding_statement_against_reference_texts()
+        self.assertEqual(
+            {"reference_texts": f'<ack>: "{self.ACK}"'}, result["adv_params"]
+        )
+        self.assertEqual(
+            result["adv_text"].format(**result["adv_params"]), result["advice"]
+        )
+
     def test_early_exit_when_no_award_groups(self):
         """
-        When there are no <award-group> elements, validate_funding_statement
+        When there are no <award-group> elements, validate_funding_statement_against_reference_texts
         must yield nothing (early return).
         """
         xml = """
@@ -1083,7 +1175,7 @@ class TestValidateFundingStatement(TestFundingValidationBase):
         """
         xml_tree = etree.fromstring(xml)
         validator = FundingGroupValidation(xml_tree, self.params)
-        results = list(validator.validate_funding_statement())
+        results = list(validator.validate_funding_statement_against_reference_texts())
 
         self.assertEqual(len(results), 0, "No award-groups → no results expected")
 

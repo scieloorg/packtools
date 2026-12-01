@@ -1155,19 +1155,19 @@ msgstr "<award-group> debe contener <award-id> y <funding-source>"
 msgid "Found {missing} in {text} ({context}), if {missing} is a contract number, add <award-id>{missing}</award-id> and the corresponding funding institution with <funding-source> inside <award-group>. Consult the SPS documentation for more detail"
 msgstr "Encontré {missing} en {text} ({context}), si {missing} es un número de contrato, agregue <award-id>{missing}</award-id> y la institución financiadora correspondiente con <funding-source> dentro. <award-group>. Consulte la documentación de SPS para más detalles."
 
-#: packtools/sps/validation/funding_group.py:222
+#: packtools/sps/validation/funding_group.py:248
 #, python-brace-format
-msgid "Replace <funding-statement>{funding_statement}</funding-statement> by <funding-statement>{reference_text}</funding-statement>"
-msgstr "Reemplazar <funding-statement>{funding_statement}</funding-statement> por <funding-statement>{reference_text}</funding-statement>"
+msgid "<funding-statement> does not match the funding texts of the document. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {reference_texts}"
+msgstr "<funding-statement> no corresponde a los textos de financiamiento del documento. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {reference_texts}"
 
 #: packtools/sps/validation/funding_group.py:236
 msgid "No reference texts (fn/ack elements) were found to compare with <funding-statement>. Verify manually that the statement is correct."
 msgstr "No se encontraron textos de referencia (elementos fn/ack) para comparar con <funding-statement>. Verifique manualmente que la declaración sea correcta."
 
-#: packtools/sps/validation/funding_group.py:243
+#: packtools/sps/validation/funding_group.py:268
 #, python-brace-format
-msgid "Add <funding-statement>{reference_text}</funding-statement> in <funding-group>. Consult SPS documentation for more detail"
-msgstr "Agregue <funding-statement>{reference_text}</funding-statement> en <funding-group>. Consulte la documentación de SPS para obtener más detalles."
+msgid "Add <funding-statement> in <funding-group>. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {reference_texts}"
+msgstr "Agregue <funding-statement> en <funding-group>. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {reference_texts}"
 
 #: packtools/sps/validation/funding_group.py:251
 msgid "Add funding statement with <funding-statement> inside <funding-group>. Consult SPS documentation for more detail"
