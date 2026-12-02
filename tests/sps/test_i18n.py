@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.dates import DateValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -573,6 +574,29 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
+                    result["adv_params"],
+                )
+
+    def test_catalogs_translate_date_format_advice(self):
+        date_data = {"type": "pub", "year": "2024", "month": "1", "day": "5"}
+        params = {"parent": {"parent": "article"}}
+        expected = {
+            "pt_BR": 'Complete <{tag} date-type="{date_type}"><{label}> com {number} dígitos',
+            "es": 'Complete <{tag} date-type="{date_type}"><{label}> con {number} dígitos',
+        }
+        for locale, adv_text in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return next(
+                        DateValidation(date_data, params).validate_day_format()
+                    )
+
+                result = Context().run(validate)
+                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(
+                    {"tag": "pub-date", "date_type": "pub", "label": "day", "number": 2},
                     result["adv_params"],
                 )
 
