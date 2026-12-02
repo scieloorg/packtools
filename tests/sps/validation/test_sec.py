@@ -503,7 +503,7 @@ class TestSecValidationContent(unittest.TestCase):
             </body>
         </article>
         """
-        result = self._sec(xml).validate_regular_sec()
+        result = self._sec(xml).validate_regular_sec_content()
         self.assertEqual(result["response"], "OK")
         self.assertEqual(result["title"], "sec content")
         self.assertEqual(result["msg_text"], REGULAR_SEC_MESSAGE)
@@ -521,7 +521,7 @@ class TestSecValidationContent(unittest.TestCase):
             </body>
         </article>
         """
-        result = self._sec(xml).validate_regular_sec()
+        result = self._sec(xml).validate_regular_sec_content()
         self.assertEqual(result["response"], "WARNING")
         self.assertEqual(
             result["advice"],
@@ -551,7 +551,7 @@ class TestSecValidationContent(unittest.TestCase):
             </body>
         </article>
         """
-        result = self._sec(xml).validate_regular_sec()
+        result = self._sec(xml).validate_regular_sec_content()
         self.assertEqual(result["response"], "WARNING")
 
     def test_regular_sec_with_only_supplementary_material_fails(self):
@@ -569,8 +569,8 @@ class TestSecValidationContent(unittest.TestCase):
         </article>
         """
         sec = self._sec(xml)
-        self.assertEqual(sec.validate_regular_sec()["response"], "WARNING")
-        self.assertIsNone(sec.validate_sec_which_type_is_supplmat())
+        self.assertEqual(sec.validate_regular_sec_content()["response"], "WARNING")
+        self.assertIsNone(sec.validate_supplementary_material_content())
 
     def test_supplmat_sec_with_item_passes(self):
         xml = """
@@ -588,12 +588,12 @@ class TestSecValidationContent(unittest.TestCase):
         </article>
         """
         sec = self._sec(xml)
-        result = sec.validate_sec_which_type_is_supplmat()
+        result = sec.validate_supplementary_material_content()
         self.assertEqual(result["response"], "OK")
         self.assertEqual(result["title"], "supplementary material sec content")
         self.assertEqual(result["msg_text"], SUPPLMAT_SEC_MESSAGE)
         self.assertEqual(result["msg_params"], {"count": 1})
-        self.assertIsNone(sec.validate_regular_sec())
+        self.assertIsNone(sec.validate_regular_sec_content())
 
     def test_supplmat_sec_with_item_inside_paragraph_passes(self):
         xml = """
@@ -613,7 +613,7 @@ class TestSecValidationContent(unittest.TestCase):
             </back>
         </article>
         """
-        result = self._sec(xml).validate_sec_which_type_is_supplmat()
+        result = self._sec(xml).validate_supplementary_material_content()
         self.assertEqual(result["response"], "OK")
         self.assertEqual(result["msg_params"], {"count": 1})
 
@@ -627,7 +627,7 @@ class TestSecValidationContent(unittest.TestCase):
             </back>
         </article>
         """
-        result = self._sec(xml).validate_sec_which_type_is_supplmat()
+        result = self._sec(xml).validate_supplementary_material_content()
         self.assertEqual(result["response"], "WARNING")
         self.assertEqual(
             result["advice"],
@@ -653,7 +653,7 @@ class TestSecValidationContent(unittest.TestCase):
             </back>
         </article>
         """
-        result = self._sec(xml).validate_sec_which_type_is_supplmat()
+        result = self._sec(xml).validate_supplementary_material_content()
         self.assertEqual(result["response"], "WARNING")
 
 class TestXMLSecValidationDataAvailability(unittest.TestCase):

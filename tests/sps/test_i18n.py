@@ -15,6 +15,7 @@ from packtools.sps.validation.journal_meta import (
     JournalMetaPresenceValidation,
 )
 from packtools.sps.validation.product import ProductValidation
+from packtools.sps.validation.sec import SecValidation
 from packtools.sps.validation.utils import build_response, format_response
 
 
@@ -577,29 +578,27 @@ class I18nTest(unittest.TestCase):
                 )
 
     def test_catalogs_translate_sec_content_message_and_advice(self):
-        from packtools.sps.validation.sec import SecValidation
-
         cases = {
-            "validate_sec_which_type_is_supplmat": {
+            "validate_supplementary_material_content": {
                 "sec_type": "supplementary-material",
                 "supplementary_material_count": 0,
             },
-            "validate_regular_sec": {"paragraph_count": 0, "sub_sec_count": 0},
+            "validate_regular_sec_content": {"paragraph_count": 0, "sub_sec_count": 0},
         }
         expected = {
-            ("pt_BR", "validate_sec_which_type_is_supplmat"): (
+            ("pt_BR", "validate_supplementary_material_content"): (
                 "A seção de material suplementar tem {count} <supplementary-material>; esperado um para cada item suplementar",
                 "Marque cada item suplementar com <supplementary-material> dentro desta seção",
             ),
-            ("pt_BR", "validate_regular_sec"): (
+            ("pt_BR", "validate_regular_sec_content"): (
                 "A seção tem {paragraph_count} parágrafos <p> e {sub_sec_count} subseções <sec>; esperado pelo menos um parágrafo ou uma subseção",
                 "Marque o texto da seção com parágrafos <p> ou divida a seção em subseções <sec>",
             ),
-            ("es", "validate_sec_which_type_is_supplmat"): (
+            ("es", "validate_supplementary_material_content"): (
                 "La sección de material suplementario tiene {count} <supplementary-material>; se esperaba uno por cada ítem suplementario",
                 "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección",
             ),
-            ("es", "validate_regular_sec"): (
+            ("es", "validate_regular_sec_content"): (
                 "La sección tiene {paragraph_count} párrafos <p> y {sub_sec_count} subsecciones <sec>; se esperaba al menos un párrafo o una subsección",
                 "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>",
             ),

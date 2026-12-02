@@ -26,10 +26,10 @@ class SecValidation:
         result = self.validate_non_combinable()
         if result:
             yield result
-        result = self.validate_sec_which_type_is_supplmat()
+        result = self.validate_supplementary_material_content()
         if result:
             yield result
-        result = self.validate_regular_sec()
+        result = self.validate_regular_sec_content()
         if result:
             yield result
 
@@ -188,7 +188,7 @@ class SecValidation:
             error_level=self.params.get("non_combinable_error_level", "WARNING"),
         )
 
-    def validate_sec_which_type_is_supplmat(self):
+    def validate_supplementary_material_content(self):
         """<sec sec-type="supplementary-material"> must have one <supplementary-material> per item."""
         if self.data.get("sec_type") != "supplementary-material":
             return None
@@ -222,7 +222,7 @@ class SecValidation:
             error_level=self.params.get("content_error_level", "WARNING"),
         )
 
-    def validate_regular_sec(self):
+    def validate_regular_sec_content(self):
         """<sec> must have at least one paragraph <p> or one subsection <sec>."""
         if self.data.get("sec_type") == "supplementary-material":
             return None
