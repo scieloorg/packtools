@@ -262,8 +262,7 @@ class ArticleLicenseValidation:
             return
 
         for licenses in self.article_license.licenses:
-            obtained_link = licenses.get('link')
-            obtained_code = obtained_link.split('/')[4] if obtained_link else None
+            obtained_code = licenses.get("code") or None
             is_valid = expected_code == obtained_code
             yield build_response(
                 title='Article license code validation',

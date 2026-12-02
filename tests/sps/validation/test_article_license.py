@@ -1044,3 +1044,24 @@ class LicenseCodeWithoutJournalCodeTest(TestCase):
                 self.assertEqual("WARNING", license_code[0]["response"])
                 self.assertIsNone(license_code[0]["got_value"])
                 self.assertIn("edited-by", [item["title"] for item in results])
+
+    def test_incomplete_license_link_with_journal_code_is_critical_and_runs_the_other_validations(self):
+        for href in ("http://creativecommons.org", "license.pdf"):
+            with self.subTest(href=href):
+                xml = LICENSE_CODE_XML.replace(
+                    "http://creativecommons.org/licenses/by/4.0/", href
+                )
+                params = get_default_rules()
+                params["journal_data"] = {"license_code": "by"}
+
+                results = list(validate_open_science_actions(etree.fromstring(xml), params))
+                license_code = [
+                    item for item in results
+                    if item["title"] == "Article license code validation"
+                ]
+
+                self.assertEqual(1, len(license_code))
+                self.assertEqual("CRITICAL", license_code[0]["response"])
+                self.assertEqual("by", license_code[0]["expected_value"])
+                self.assertIsNone(license_code[0]["got_value"])
+                self.assertIn("edited-by", [item["title"] for item in results])
