@@ -468,15 +468,15 @@ msgstr "Não misture a taxonomia CRediT com outras taxonomias no mesmo contribui
 msgid "CRediT taxonomy must be used consistently: either ALL contributors use CRediT or NONE use it. Do not mix taxonomies in the document. SciELO Rule: 'tudo ou nada' (all or nothing)."
 msgstr "A taxonomia CRediT deve ser usada de forma consistente: TODOS os contribuidores usam CRediT ou NENHUM o usa. Não misture taxonomias no documento. Regra SciELO: 'tudo ou nada' (tudo ou nada)."
 
-#: packtools/sps/validation/article_contribs.py:1007
+#: packtools/sps/validation/article_contribs.py:1069
 #, python-brace-format
-msgid "Sub-article {sub_id} uses same @id as main article: {collisions}. If article uses id='collab', sub-article should use id='collab1'"
-msgstr "O subartigo {sub_id} usa o mesmo @id do artigo principal: {collisions}. Se o artigo usar id='collab', o subartigo deverá usar id='collab1'"
+msgid "The @id of <contrib> in sub-article {sub_id} repeats a value already used in the main article: {collisions}. Each @id must be unique in the XML. Use another value, for example \"{example}\""
+msgstr "O @id de <contrib> no subartigo {sub_id} repete um valor já usado no artigo principal: {collisions}. Cada @id deve ser único no XML. Use outro valor, por exemplo \"{example}\""
 
-#: packtools/sps/validation/article_contribs.py:1042
+#: packtools/sps/validation/article_contribs.py:1109
 #, python-brace-format
-msgid "Sub-article {sub_id} uses same @rid as main article: {collisions}. If article uses rid='collab', sub-article should use rid='collab1'"
-msgstr "O subartigo {sub_id} usa o mesmo @rid do artigo principal: {collisions}. Se o artigo usar rid='collab', o subartigo deverá usar rid='collab1'"
+msgid "The @rid of <contrib> in sub-article {sub_id} repeats a value already used in the main article: {collisions}. Use another value, for example \"{example}\""
+msgstr "O @rid de <contrib> no subartigo {sub_id} repete um valor já usado no artigo principal: {collisions}. Use outro valor, por exemplo \"{example}\""
 
 #: packtools/sps/validation/article_contribs.py:1172
 #, python-brace-format

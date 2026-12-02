@@ -631,7 +631,7 @@ class XMLContribsValidation:
         yield from credit_validator.validate_credit_consistency()
 
         # Nova validação: IDs únicos em sub-articles
-        subarticle_validator = SubArticleCollabIDValidation(self.xmltree, self.params)
+        subarticle_validator = SubArticleContribIDValidation(self.xmltree, self.params)
         yield from subarticle_validator.validate()
 
         validator = TextContribsValidation(
@@ -995,14 +995,13 @@ class DocumentCreditConsistencyValidation:
             )
 
 
-class SubArticleCollabIDValidation:
+class SubArticleContribIDValidation:
     """
-    Validates that collaboration IDs are unique between article and sub-articles.
+    Validates that the @id and @rid of <contrib> in each <sub-article> do not
+    repeat a value used by <contrib> in the main article.
 
-    SciELO Rule:
-    - If article uses id="collab", sub-article must use id="collab1"
-    - If article uses rid="collab", sub-article must use rid="collab1"
-    - Prevents ID collisions between translations and original
+    The rule applies to every <contrib> (person or collab) and to every
+    <sub-article>, whatever its @article-type.
     """
 
     def __init__(self, xmltree, params):
@@ -1015,68 +1014,66 @@ class SubArticleCollabIDValidation:
             "subarticle_collab_id_error_level": "ERROR",
         }
 
-    def collect_collab_ids(self, node, context="article"):
-        """Coleta todos os IDs de colaboração em um nó."""
+    def collect_contrib_ids(self, node, context="article"):
+        """Coleta o @id e o @rid dos <contrib> de um nó."""
         ids = {"id": set(), "rid": set()}
 
-        # Para article principal, excluir contrib dentro de sub-article
-        # Para sub-article, buscar normalmente
         if context == "article":
-            # Busca contrib[@id] que NÃO estão dentro de sub-article
             xpath_id = ".//contrib[@id][not(ancestor::sub-article)]"
             xpath_rid = ".//contrib[@rid][not(ancestor::sub-article)]"
         else:
-            # Para sub-articles, buscar normalmente
             xpath_id = ".//contrib[@id]"
             xpath_rid = ".//contrib[@rid]"
 
         for contrib in node.xpath(xpath_id):
-            collab_id = contrib.get("id")
-            if collab_id:
-                ids["id"].add((collab_id, context))
+            contrib_id = contrib.get("id")
+            if contrib_id:
+                ids["id"].add((contrib_id, context))
 
         for contrib in node.xpath(xpath_rid):
-            collab_rid = contrib.get("rid")
-            if collab_rid:
-                ids["rid"].add((collab_rid, context))
+            contrib_rid = contrib.get("rid")
+            if contrib_rid:
+                ids["rid"].add((contrib_rid, context))
 
         return ids
 
-    def validate(self):
-        """Valida unicidade de IDs entre article e sub-articles."""
-        # Coleta IDs do article principal
+    def _sub_articles_ids(self):
         article_node = self.xmltree.find(".//article")
         if article_node is None:
             article_node = self.xmltree
 
-        article_ids = self.collect_collab_ids(article_node, "article")
+        article_ids = self.collect_contrib_ids(article_node, "article")
 
-        # Para cada sub-article
         for sub_article in self.xmltree.findall(".//sub-article"):
             sub_article_type = sub_article.get("article-type", "")
             sub_article_id = sub_article.get("id", "unknown")
+            sub_ids = self.collect_contrib_ids(sub_article, f"sub-article({sub_article_id})")
+            parent = {"parent": "sub-article", "parent_id": sub_article_id, "parent_article_type": sub_article_type, "parent_lang": None}
+            yield article_ids, sub_ids, sub_article_id, parent
 
-            sub_ids = self.collect_collab_ids(sub_article, f"sub-article({sub_article_id})")
-
-            parent = {"parent": f"sub-article", "parent_id": sub_article_id, "parent_article_type": sub_article_type, "parent_lang": None}
-
-            # Verifica colisões de @id
+    def validate_that_contrib_id_is_not_repeated_in_sub_article(self):
+        for article_ids, sub_ids, sub_article_id, parent in self._sub_articles_ids():
             article_id_values = {id_val for id_val, _ in article_ids["id"]}
             sub_id_values = {id_val for id_val, _ in sub_ids["id"]}
             collisions_id = article_id_values & sub_id_values
 
             if collisions_id:
+                collisions = ", ".join(sorted(collisions_id))
+                example = f"{min(collisions_id)}-{sub_article_id}"
                 advice = (
-                    f"Sub-article {sub_article_id} uses same @id as main article: {list(collisions_id)}. "
-                    f"If article uses id='collab', sub-article should use id='collab1'"
+                    f"The @id of <contrib> in sub-article {sub_article_id} repeats a value already used "
+                    f"in the main article: {collisions}. Each @id must be unique in the XML. "
+                    f'Use another value, for example "{example}"'
                 )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @id as main article: {collisions}. "
-                    "If article uses id='collab', sub-article should use id='collab1'")
+                advice_text = i18n._(
+                    "The @id of <contrib> in sub-article {sub_id} repeats a value already used "
+                    "in the main article: {collisions}. Each @id must be unique in the XML. "
+                    'Use another value, for example "{example}"'
                 )
                 advice_params = {
                     "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_id)),
+                    "collisions": collisions,
+                    "example": example,
                 }
 
                 yield build_response(
@@ -1095,23 +1092,27 @@ class SubArticleCollabIDValidation:
                     advice_params=advice_params,
                 )
 
-            # Verifica colisões de @rid
+    def validate_that_contrib_rid_is_not_repeated_in_sub_article(self):
+        for article_ids, sub_ids, sub_article_id, parent in self._sub_articles_ids():
             article_rid_values = {rid_val for rid_val, _ in article_ids["rid"]}
             sub_rid_values = {rid_val for rid_val, _ in sub_ids["rid"]}
             collisions_rid = article_rid_values & sub_rid_values
 
             if collisions_rid:
+                collisions = ", ".join(sorted(collisions_rid))
+                example = f"{min(collisions_rid)}-{sub_article_id}"
                 advice = (
-                    f"Sub-article {sub_article_id} uses same @rid as main article: {list(collisions_rid)}. "
-                    f"If article uses rid='collab', sub-article should use rid='collab1'"
+                    f"The @rid of <contrib> in sub-article {sub_article_id} repeats a value already used "
+                    f'in the main article: {collisions}. Use another value, for example "{example}"'
                 )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @rid as main article: {collisions}. "
-                    "If article uses rid='collab', sub-article should use rid='collab1'")
+                advice_text = i18n._(
+                    "The @rid of <contrib> in sub-article {sub_id} repeats a value already used "
+                    'in the main article: {collisions}. Use another value, for example "{example}"'
                 )
                 advice_params = {
                     "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_rid)),
+                    "collisions": collisions,
+                    "example": example,
                 }
 
                 yield build_response(
@@ -1129,6 +1130,10 @@ class SubArticleCollabIDValidation:
                     advice_text=advice_text,
                     advice_params=advice_params,
                 )
+
+    def validate(self):
+        yield from self.validate_that_contrib_id_is_not_repeated_in_sub_article()
+        yield from self.validate_that_contrib_rid_is_not_repeated_in_sub_article()
 
 
 def _credit_uri_key(uri):
