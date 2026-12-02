@@ -468,12 +468,12 @@ msgstr "No mezcle la taxonomía CRediT con otras taxonomías en el mismo colabor
 msgid "CRediT taxonomy must be used consistently: either ALL contributors use CRediT or NONE use it. Do not mix taxonomies in the document. SciELO Rule: 'tudo ou nada' (all or nothing)."
 msgstr "La taxonomía CRediT debe usarse de manera consistente: TODOS los contribuyentes usan CRediT o NINGUNO la usa. No mezcle taxonomías en el documento. Regla SciELO: 'tudo ou nada' (todo o nada)."
 
-#: packtools/sps/validation/article_contribs.py:1077
+#: packtools/sps/validation/article_contribs.py:1069
 #, python-brace-format
 msgid "The @id of <contrib> in sub-article {sub_id} repeats a value already used in the main article: {collisions}. Each @id must be unique in the XML. Use another value, for example \"{example}\""
 msgstr "El @id de <contrib> en el subartículo {sub_id} repite un valor ya usado en el artículo principal: {collisions}. Cada @id debe ser único en el XML. Use otro valor, por ejemplo \"{example}\""
 
-#: packtools/sps/validation/article_contribs.py:1116
+#: packtools/sps/validation/article_contribs.py:1109
 #, python-brace-format
 msgid "The @rid of <contrib> in sub-article {sub_id} repeats a value already used in the main article: {collisions}. Use another value, for example \"{example}\""
 msgstr "El @rid de <contrib> en el subartículo {sub_id} repite un valor ya usado en el artículo principal: {collisions}. Use otro valor, por ejemplo \"{example}\""

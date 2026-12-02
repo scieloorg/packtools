@@ -10,7 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.article_contribs import SubArticleCollabIDValidation
+from packtools.sps.validation.article_contribs import SubArticleContribIDValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -603,7 +603,7 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return list(SubArticleCollabIDValidation(xmltree, {}).validate())
+                    return list(SubArticleContribIDValidation(xmltree, {}).validate())
 
                 results = Context().run(validate)
                 self.assertEqual(adv_texts, tuple(r["adv_text"] for r in results))

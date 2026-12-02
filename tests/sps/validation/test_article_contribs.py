@@ -10,7 +10,7 @@ from packtools.sps.validation.article_contribs import (
     ContribRoleValidation,
     ContribValidation,
     DocumentCreditConsistencyValidation,
-    SubArticleCollabIDValidation,
+    SubArticleContribIDValidation,
     TextContribsValidation,
     XMLContribsValidation,
 )
@@ -783,7 +783,7 @@ class TestDocumentCreditConsistencyValidation(unittest.TestCase):
         self.assertGreater(len(mixed_errors), 0)
 
 
-class TestSubArticleCollabIDValidation(unittest.TestCase):
+class TestSubArticleContribIDValidation(unittest.TestCase):
     def test_validate_unique_ids_success(self):
         """Test validate with unique IDs between article and sub-article"""
         xml_unique = """<?xml version="1.0" encoding="utf-8"?>
@@ -809,7 +809,7 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
         </article>
         """
         xmltree = etree.fromstring(xml_unique.encode('utf-8'))
-        validator = SubArticleCollabIDValidation(xmltree, {})
+        validator = SubArticleContribIDValidation(xmltree, {})
 
         results = list(validator.validate())
         errors = [r for r in results if r['response'] != 'OK']
@@ -840,7 +840,7 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
         </article>
         """
         xmltree = etree.fromstring(xml_duplicate.encode('utf-8'))
-        validator = SubArticleCollabIDValidation(xmltree, {})
+        validator = SubArticleContribIDValidation(xmltree, {})
 
         results = list(validator.validate())
         errors = [r for r in results if r['response'] != 'OK']
@@ -891,7 +891,7 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
         </article>
         """
         xmltree = etree.fromstring(xml_duplicate_rid.encode('utf-8'))
-        validator = SubArticleCollabIDValidation(xmltree, {})
+        validator = SubArticleContribIDValidation(xmltree, {})
 
         results = list(validator.validate())
         errors = [r for r in results if r['response'] != 'OK']
@@ -913,7 +913,7 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
             "</contrib-group></front-stub></sub-article>"
             "</article>"
         )
-        results = list(SubArticleCollabIDValidation(xmltree, {}).validate())
+        results = list(SubArticleContribIDValidation(xmltree, {}).validate())
 
         self.assertEqual(1, len(results))
         self.assertEqual(
@@ -938,7 +938,7 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
             "</contrib-group></front-stub></sub-article>"
             "</article>"
         )
-        results = list(SubArticleCollabIDValidation(xmltree, {}).validate())
+        results = list(SubArticleContribIDValidation(xmltree, {}).validate())
 
         self.assertEqual(1, len(results))
         self.assertEqual(
