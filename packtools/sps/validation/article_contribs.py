@@ -1066,17 +1066,22 @@ class SubArticleCollabIDValidation:
             collisions_id = article_id_values & sub_id_values
 
             if collisions_id:
+                collisions = ", ".join(sorted(collisions_id))
+                example = f"{min(collisions_id)}-{sub_article_id}"
                 advice = (
-                    f"Sub-article {sub_article_id} uses same @id as main article: {list(collisions_id)}. "
-                    f"If article uses id='collab', sub-article should use id='collab1'"
+                    f"The @id of <contrib> in sub-article {sub_article_id} repeats a value already used "
+                    f"in the main article: {collisions}. Each @id must be unique in the XML. "
+                    f'Use another value, for example "{example}"'
                 )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @id as main article: {collisions}. "
-                    "If article uses id='collab', sub-article should use id='collab1'")
+                advice_text = i18n._(
+                    "The @id of <contrib> in sub-article {sub_id} repeats a value already used "
+                    "in the main article: {collisions}. Each @id must be unique in the XML. "
+                    'Use another value, for example "{example}"'
                 )
                 advice_params = {
                     "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_id)),
+                    "collisions": collisions,
+                    "example": example,
                 }
 
                 yield build_response(
@@ -1101,17 +1106,20 @@ class SubArticleCollabIDValidation:
             collisions_rid = article_rid_values & sub_rid_values
 
             if collisions_rid:
+                collisions = ", ".join(sorted(collisions_rid))
+                example = f"{min(collisions_rid)}-{sub_article_id}"
                 advice = (
-                    f"Sub-article {sub_article_id} uses same @rid as main article: {list(collisions_rid)}. "
-                    f"If article uses rid='collab', sub-article should use rid='collab1'"
+                    f"The @rid of <contrib> in sub-article {sub_article_id} repeats a value already used "
+                    f'in the main article: {collisions}. Use another value, for example "{example}"'
                 )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @rid as main article: {collisions}. "
-                    "If article uses rid='collab', sub-article should use rid='collab1'")
+                advice_text = i18n._(
+                    "The @rid of <contrib> in sub-article {sub_id} repeats a value already used "
+                    'in the main article: {collisions}. Use another value, for example "{example}"'
                 )
                 advice_params = {
                     "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_rid)),
+                    "collisions": collisions,
+                    "example": example,
                 }
 
                 yield build_response(

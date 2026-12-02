@@ -902,6 +902,52 @@ class TestSubArticleCollabIDValidation(unittest.TestCase):
         self.assertGreater(len(rid_errors), 0)
 
 
+    def test_validate_duplicate_person_id_in_reviewer_report(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article">'
+            "<front><article-meta><contrib-group>"
+            '<contrib contrib-type="author" id="c1"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></article-meta></front>"
+            '<sub-article article-type="reviewer-report" id="s1"><front-stub><contrib-group>'
+            '<contrib contrib-type="author" id="c1"><name><surname>Souza</surname></name></contrib>'
+            "</contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        results = list(SubArticleCollabIDValidation(xmltree, {}).validate())
+
+        self.assertEqual(1, len(results))
+        self.assertEqual(
+            'The @id of <contrib> in sub-article s1 repeats a value already used '
+            'in the main article: c1. Each @id must be unique in the XML. '
+            'Use another value, for example "c1-s1"',
+            results[0]["advice"],
+        )
+        self.assertEqual(
+            {"sub_id": "s1", "collisions": "c1", "example": "c1-s1"},
+            results[0]["adv_params"],
+        )
+
+    def test_validate_duplicate_rid_advice_names_contrib(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article">'
+            "<front><article-meta><contrib-group>"
+            '<contrib contrib-type="author" rid="collab"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></article-meta></front>"
+            '<sub-article article-type="translation" id="s1"><front-stub><contrib-group>'
+            '<contrib contrib-type="author" rid="collab"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        results = list(SubArticleCollabIDValidation(xmltree, {}).validate())
+
+        self.assertEqual(1, len(results))
+        self.assertEqual(
+            'The @rid of <contrib> in sub-article s1 repeats a value already used '
+            'in the main article: collab. Use another value, for example "collab-s1"',
+            results[0]["advice"],
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
 

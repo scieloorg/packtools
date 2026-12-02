@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.article_contribs import SubArticleCollabIDValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -575,6 +576,37 @@ class I18nTest(unittest.TestCase):
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
                     result["adv_params"],
                 )
+
+    def test_catalogs_translate_repeated_contrib_id_advice(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article">'
+            "<front><article-meta><contrib-group>"
+            '<contrib id="c1" rid="x1"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></article-meta></front>"
+            '<sub-article article-type="reviewer-report" id="s1"><front-stub><contrib-group>'
+            '<contrib id="c1" rid="x1"><name><surname>Souza</surname></name></contrib>'
+            "</contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        expected = {
+            "pt_BR": (
+                'O @id de <contrib> no subartigo {sub_id} repete um valor já usado no artigo principal: {collisions}. Cada @id deve ser único no XML. Use outro valor, por exemplo "{example}"',
+                'O @rid de <contrib> no subartigo {sub_id} repete um valor já usado no artigo principal: {collisions}. Use outro valor, por exemplo "{example}"',
+            ),
+            "es": (
+                'El @id de <contrib> en el subartículo {sub_id} repite un valor ya usado en el artículo principal: {collisions}. Cada @id debe ser único en el XML. Use otro valor, por ejemplo "{example}"',
+                'El @rid de <contrib> en el subartículo {sub_id} repite un valor ya usado en el artículo principal: {collisions}. Use otro valor, por ejemplo "{example}"',
+            ),
+        }
+        for locale, adv_texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(SubArticleCollabIDValidation(xmltree, {}).validate())
+
+                results = Context().run(validate)
+                self.assertEqual(adv_texts, tuple(r["adv_text"] for r in results))
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
