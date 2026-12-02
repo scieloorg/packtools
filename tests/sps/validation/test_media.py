@@ -1,6 +1,7 @@
 import unittest
 
 from packtools.sps.validation.media import MediaValidation
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
 class MediaValidationTest(unittest.TestCase):
@@ -184,6 +185,52 @@ class MediaValidationTest(unittest.TestCase):
         validator = MediaValidation(data, self.params)
         result = validator.validate_id()
         self.assertEqual(result["response"], "OK")
+
+
+class MediaDefaultRulesTest(unittest.TestCase):
+    """Formatos aceitos pelas regras padrão (scieloorg/spsvalidator#71)."""
+
+    def setUp(self):
+        self.params = get_default_rules()["visual_resource_base_rules"]
+
+    def _media(self, mimetype, mime_subtype, xlink_href):
+        return {
+            "tag": "media",
+            "xml": "<media></media>",
+            "id": "m1",
+            "xlink_href": xlink_href,
+            "mimetype": mimetype,
+            "mime_subtype": mime_subtype,
+        }
+
+    def test_accepts_text_and_data_formats(self):
+        cases = [
+            ("text", "csv", "dados.csv"),
+            ("text", "plain", "dados.txt"),
+            ("text", "tab-separated-values", "dados.tsv"),
+            ("text", "html", "pagina.html"),
+            ("application", "xml", "dados.xml"),
+            ("application", "json", "dados.json"),
+            ("application", "rtf", "texto.rtf"),
+        ]
+        for mimetype, mime_subtype, xlink_href in cases:
+            with self.subTest(mimetype=mimetype, mime_subtype=mime_subtype):
+                validator = MediaValidation(
+                    self._media(mimetype, mime_subtype, xlink_href), self.params
+                )
+                self.assertEqual(
+                    validator.validate_mime_type_and_subtype()["response"], "OK"
+                )
+                self.assertEqual(validator.validate_xlink_href()["response"], "OK")
+
+    def test_format_outside_the_list_is_still_reported(self):
+        validator = MediaValidation(
+            self._media("application", "x-rar-compressed", "dados.rar"), self.params
+        )
+        self.assertEqual(
+            validator.validate_mime_type_and_subtype()["response"], "CRITICAL"
+        )
+        self.assertEqual(validator.validate_xlink_href()["response"], "CRITICAL")
 
 
 if __name__ == "__main__":

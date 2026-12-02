@@ -306,6 +306,32 @@ class TestSupplementaryMaterialValidation(unittest.TestCase):
         self.assertEqual(media_result["response"], "CRITICAL")
         self.assertEqual(graphic_result["response"], "ERROR")
 
+    def test_media_rules_default_accept_csv_in_supplementary_material(self):
+        """
+        <media> com text/csv em <supplementary-material> é aceito pelas
+        regras padrão (scieloorg/spsvalidator#71).
+        """
+        media_rules = get_default_rules()["visual_resource_base_rules"]
+        xml_tree = etree.fromstring(
+            """
+            <article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en">
+                <body>
+                    <sec sec-type="supplementary-material">
+                        <supplementary-material id="supp1">
+                            <label>Supplementary Material</label>
+                            <media id="m1" mimetype="text" mime-subtype="csv" xlink:href="dados.csv"/>
+                        </supplementary-material>
+                    </sec>
+                </body>
+            </article>
+            """
+        )
+        supplementary_data = list(XmlSupplementaryMaterials(xml_tree).items)[0]
+        validator = MediaValidation(supplementary_data, media_rules)
+
+        self.assertEqual(validator.validate_mime_type_and_subtype()["response"], "OK")
+        self.assertEqual(validator.validate_xlink_href()["response"], "OK")
+
 
 class TestSupplementaryMaterialVisualElem(unittest.TestCase):
     def setUp(self):
