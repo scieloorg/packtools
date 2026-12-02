@@ -15,6 +15,7 @@ from packtools.sps.validation.journal_meta import (
     JournalMetaPresenceValidation,
 )
 from packtools.sps.validation.product import ProductValidation
+from packtools.sps.validation.references import ReferenceValidation
 from packtools.sps.validation.utils import build_response, format_response
 
 
@@ -575,6 +576,26 @@ class I18nTest(unittest.TestCase):
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
                     result["adv_params"],
                 )
+
+    def test_catalogs_translate_reference_source_and_title_advice(self):
+        data = {"ref_id": "B12", "publication_type": "journal"}
+        params = {"publication_type_requires": {"journal": ["source", "article-title"]}}
+        expected = {
+            ("pt_BR", "validate_source"): "{info}: Marque a fonte da referência com <source>",
+            ("pt_BR", "validate_article_title"): "{info}: Marque o título do artigo com <article-title>",
+            ("es", "validate_source"): "{info}: Marque la fuente de la referencia con <source>",
+            ("es", "validate_article_title"): "{info}: Marque el título del artículo con <article-title>",
+        }
+        for (locale, method), adv_text in expected.items():
+            with self.subTest(locale=locale, method=method):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return next(getattr(ReferenceValidation(data, params), method)())
+
+                result = Context().run(validate)
+                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual("B12 (journal)", result["adv_params"]["info"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
