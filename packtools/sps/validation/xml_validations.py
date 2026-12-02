@@ -138,13 +138,11 @@ def validate_open_science_actions(xmltree, params):
     data_availability_rules = params["data_availability_rules"]
 
     validator = ArticleLicenseValidation(xmltree)
-    try:
-        yield from validator.validate_license_code(
-            expected_code=params["journal_data"]["license_code"],
-            error_level=license_rules["error_level"],
-        )
-    except (TypeError, KeyError):
-        pass
+    yield from validator.validate_license_code(
+        expected_code=(params.get("journal_data") or {}).get("license_code"),
+        error_level=license_rules["error_level"],
+        unchecked_error_level=license_rules["unchecked_code_error_level"],
+    )
 
     validator = DataAvailabilityValidation(xmltree, data_availability_rules)
     yield from validator.validate_data_availability()
