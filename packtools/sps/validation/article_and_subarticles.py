@@ -248,7 +248,7 @@ class ArticleTypeValidation:
             valid = article_type in most_similar_article_type
         
             xml_article_type = f'<article article-type="{article_type}"/>'
-            xml_subject = f'<subject-group subj-group-type="heading"><subject>{article_subject}</subject></subject-group>'
+            xml_subject = f'<subj-group subj-group-type="heading"><subject>{article_subject}</subject></subj-group>'
             
             data = {
                 "subject": article_subject,
