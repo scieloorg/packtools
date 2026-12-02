@@ -1562,6 +1562,14 @@ msgstr "Adicione o elemento <year> com o ano de publicação dentro de <product>
 msgid "Mark {label} with <{element_name}>"
 msgstr "Marque {label} com <{element_name}>"
 
+#: packtools/sps/validation/references.py:201
+msgid "Mark reference source with <source>"
+msgstr "Marque a fonte da referência com <source>"
+
+#: packtools/sps/validation/references.py:213
+msgid "Mark article title with <article-title>"
+msgstr "Marque o título do artigo com <article-title>"
+
 #: packtools/sps/validation/references.py:117
 #, python-brace-format
 msgid "Mark the reference year ({year}) with <year>; it must be earlier than or equal to {end_year}"

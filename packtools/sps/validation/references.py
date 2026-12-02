@@ -196,14 +196,23 @@ class ReferenceValidation:
         if "source" in self.requires:
             yield from self._validate_item(
                 "reference source",
-                "source", error_level=self.params["source_error_level"])
+                "source",
+                advice="Mark reference source with <source>",
+                advice_text=i18n._("Mark reference source with <source>"),
+                error_level=self.params["source_error_level"],
+            )
 
     def validate_article_title(self):
         if "article-title" in self.requires:
             article_title = self.data.get("article_title")
             yield from self._validate_item(
                 "article title",
-                "article_title", "article-title", error_level=self.params["article_title_error_level"])
+                "article_title",
+                "article-title",
+                advice="Mark article title with <article-title>",
+                advice_text=i18n._("Mark article title with <article-title>"),
+                error_level=self.params["article_title_error_level"],
+            )
 
     def validate_authors(self):
         if "person-group" in self.requires:
