@@ -53,6 +53,14 @@ class Sec:
         return self.element.findall("p")
 
     @property
+    def sub_secs(self):
+        return self.element.findall("sec")
+
+    @property
+    def supplementary_materials(self):
+        return self.element.xpath("supplementary-material | p/supplementary-material")
+
+    @property
     def is_first_level(self):
         parent = self.element.getparent()
         if parent is not None:
@@ -69,6 +77,8 @@ class Sec:
             "title": self.title,
             "has_title": self.title is not None,
             "paragraph_count": len(self.paragraphs),
+            "sub_sec_count": len(self.sub_secs),
+            "supplementary_material_count": len(self.supplementary_materials),
             "is_first_level": self.is_first_level,
         }
         d.update(self._parent_attribs)

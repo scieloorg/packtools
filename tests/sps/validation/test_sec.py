@@ -19,6 +19,17 @@ from packtools.sps.validation.sec import SecValidation, XMLSecValidation
 from packtools.sps.validation.xml_validations import validate_secs
 from packtools.sps.validation.xml_validator_rules import get_default_rules
 
+REGULAR_SEC_MESSAGE = (
+    "The section has {paragraph_count} paragraphs <p> and"
+    " {sub_sec_count} subsections <sec>; expected at least one"
+    " paragraph or one subsection"
+)
+SUPPLMAT_SEC_MESSAGE = (
+    "The supplementary material section has {count}"
+    " <supplementary-material>; expected one for each"
+    " supplementary item"
+)
+
 
 class TestSecValidationTitle(unittest.TestCase):
     """Test Rule 1: <title> is mandatory in <sec>."""
@@ -455,7 +466,7 @@ class TestSecValidationNonCombinable(unittest.TestCase):
 
 
 class TestSecValidationContent(unittest.TestCase):
-    """Test Rule 7: <sec> should contain at least one <p>."""
+    """Test Rule 7: content of regular and supplementary material sections."""
 
     def setUp(self):
         self.params = {
@@ -477,7 +488,11 @@ class TestSecValidationContent(unittest.TestCase):
             "data_availability_required_article_types": [],
         }
 
-    def test_sec_with_paragraph_passes(self):
+    def _sec(self, xml):
+        tree = etree.fromstring(xml.encode())
+        return SecValidation(list(ArticleSecs(tree).all_secs)[0], self.params)
+
+    def test_regular_sec_with_paragraph_passes(self):
         xml = """
         <article>
             <body>
@@ -488,13 +503,15 @@ class TestSecValidationContent(unittest.TestCase):
             </body>
         </article>
         """
-        tree = etree.fromstring(xml.encode())
-        secs = list(ArticleSecs(tree).all_secs)
-        validator = SecValidation(secs[0], self.params)
-        result = validator.validate_content()
+        result = self._sec(xml).validate_regular_sec_content()
         self.assertEqual(result["response"], "OK")
+        self.assertEqual(result["title"], "sec content")
+        self.assertEqual(result["msg_text"], REGULAR_SEC_MESSAGE)
+        self.assertEqual(
+            result["msg_params"], {"paragraph_count": 1, "sub_sec_count": 0}
+        )
 
-    def test_sec_without_paragraph_fails(self):
+    def test_regular_sec_without_paragraph_or_subsection_fails(self):
         xml = """
         <article>
             <body>
@@ -504,17 +521,140 @@ class TestSecValidationContent(unittest.TestCase):
             </body>
         </article>
         """
-        tree = etree.fromstring(xml.encode())
-        secs = list(ArticleSecs(tree).all_secs)
-        validator = SecValidation(secs[0], self.params)
-        result = validator.validate_content()
+        result = self._sec(xml).validate_regular_sec_content()
         self.assertEqual(result["response"], "WARNING")
-        self.assertIn("Add at least one <p>", result["advice"])
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
             result["advice"],
+            "Mark the section text with paragraphs <p>,"
+            " or divide the section into subsections <sec>",
+        )
+        self.assertEqual(result["adv_text"], result["advice"])
+        self.assertEqual(
+            result["expected_value"],
+            "at least one paragraph <p> or one subsection <sec>",
+        )
+        self.assertEqual(result["msg_text"], REGULAR_SEC_MESSAGE)
+        self.assertEqual(
+            result["msg_params"], {"paragraph_count": 0, "sub_sec_count": 0}
         )
 
+    def test_regular_sec_with_only_list_fails(self):
+        xml = """
+        <article>
+            <body>
+                <sec>
+                    <title>Highlights</title>
+                    <list list-type="bullet">
+                        <list-item><p>Item.</p></list-item>
+                    </list>
+                </sec>
+            </body>
+        </article>
+        """
+        result = self._sec(xml).validate_regular_sec_content()
+        self.assertEqual(result["response"], "WARNING")
+
+    def test_regular_sec_with_only_supplementary_material_fails(self):
+        xml = """
+        <article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <back>
+                <sec>
+                    <title>Appendix</title>
+                    <supplementary-material id="suppl1">
+                        <media mimetype="application" mime-subtype="pdf"
+                               xlink:href="suppl1.pdf"/>
+                    </supplementary-material>
+                </sec>
+            </back>
+        </article>
+        """
+        sec = self._sec(xml)
+        self.assertEqual(sec.validate_regular_sec_content()["response"], "WARNING")
+        self.assertIsNone(sec.validate_supplementary_material_content())
+
+    def test_supplmat_sec_with_item_passes(self):
+        xml = """
+        <article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <back>
+                <sec sec-type="supplementary-material">
+                    <title>Supplementary Materials</title>
+                    <supplementary-material id="suppl1">
+                        <label>PDF File</label>
+                        <media mimetype="application" mime-subtype="pdf"
+                               xlink:href="suppl1.pdf"/>
+                    </supplementary-material>
+                </sec>
+            </back>
+        </article>
+        """
+        sec = self._sec(xml)
+        result = sec.validate_supplementary_material_content()
+        self.assertEqual(result["response"], "OK")
+        self.assertEqual(result["title"], "supplementary material sec content")
+        self.assertEqual(result["msg_text"], SUPPLMAT_SEC_MESSAGE)
+        self.assertEqual(result["msg_params"], {"count": 1})
+        self.assertIsNone(sec.validate_regular_sec_content())
+
+    def test_supplmat_sec_with_item_inside_paragraph_passes(self):
+        xml = """
+        <article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <back>
+                <sec sec-type="supplementary-material">
+                    <title>Supplementary Material</title>
+                    <p>Supplementary material accompanies this paper.</p>
+                    <p>
+                        <supplementary-material id="suppl1">
+                            <label>Figure S1</label>
+                            <media mimetype="application" mime-subtype="pdf"
+                                   xlink:href="suppl1.pdf"/>
+                        </supplementary-material>
+                    </p>
+                </sec>
+            </back>
+        </article>
+        """
+        result = self._sec(xml).validate_supplementary_material_content()
+        self.assertEqual(result["response"], "OK")
+        self.assertEqual(result["msg_params"], {"count": 1})
+
+    def test_supplmat_sec_without_item_fails(self):
+        xml = """
+        <article>
+            <back>
+                <sec sec-type="supplementary-material">
+                    <title>Supplementary Materials</title>
+                </sec>
+            </back>
+        </article>
+        """
+        result = self._sec(xml).validate_supplementary_material_content()
+        self.assertEqual(result["response"], "WARNING")
+        self.assertEqual(
+            result["advice"],
+            "Mark each supplementary item with <supplementary-material>"
+            " inside this section",
+        )
+        self.assertEqual(result["adv_text"], result["advice"])
+        self.assertEqual(
+            result["expected_value"],
+            "one <supplementary-material> for each supplementary item",
+        )
+        self.assertEqual(result["msg_params"], {"count": 0})
+
+    def test_supplmat_sec_with_only_paragraph_fails(self):
+        xml = """
+        <article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <back>
+                <sec sec-type="supplementary-material">
+                    <title>Supplementary Material</title>
+                    <p>Available at <ext-link ext-link-type="uri"
+                        xlink:href="https://www.scielo.br/">https://www.scielo.br/</ext-link></p>
+                </sec>
+            </back>
+        </article>
+        """
+        result = self._sec(xml).validate_supplementary_material_content()
+        self.assertEqual(result["response"], "WARNING")
 
 class TestXMLSecValidationDataAvailability(unittest.TestCase):
     """Test Rule 4: data-availability section required for certain article types."""
@@ -712,12 +852,13 @@ class TestXMLSecValidationIntegration(unittest.TestCase):
         validator = XMLSecValidation(tree, self.params)
         results = [r for r in validator.validate() if r is not None]
 
-        # Parent sec has no direct <p> (only subsec), but subsec has <p>
-        # Filter only "sec content" results
         content_results = [r for r in results if r["title"] == "sec content"]
-        # The parent sec should have WARNING (no direct p), subsec should be OK
         parent_content = content_results[0]
-        self.assertEqual(parent_content["response"], "WARNING")
+        self.assertEqual(parent_content["response"], "OK")
+        self.assertEqual(parent_content["msg_text"], REGULAR_SEC_MESSAGE)
+        self.assertEqual(
+            parent_content["msg_params"], {"paragraph_count": 0, "sub_sec_count": 1}
+        )
         subsec_content = content_results[1]
         self.assertEqual(subsec_content["response"], "OK")
 

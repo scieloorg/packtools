@@ -26,7 +26,12 @@ class SecValidation:
         result = self.validate_non_combinable()
         if result:
             yield result
-        yield self.validate_content()
+        result = self.validate_supplementary_material_content()
+        if result:
+            yield result
+        result = self.validate_regular_sec_content()
+        if result:
+            yield result
 
     def validate_title(self):
         """Rule 1: <title> is mandatory in <sec> for accessibility."""
@@ -183,31 +188,77 @@ class SecValidation:
             error_level=self.params.get("non_combinable_error_level", "WARNING"),
         )
 
-    def validate_content(self):
-        """Rule 7: <sec> should contain at least one <p> after <title>."""
-        paragraph_count = self.data.get("paragraph_count", 0)
-        is_valid = paragraph_count > 0
+    def validate_supplementary_material_content(self):
+        """<sec sec-type="supplementary-material"> must have one <supplementary-material> per item."""
+        if self.data.get("sec_type") != "supplementary-material":
+            return None
 
+        count = self.data.get("supplementary_material_count", 0)
+        return build_response(
+            title="supplementary material sec content",
+            parent=self.data,
+            item="sec",
+            sub_item="supplementary-material",
+            validation_type="exist",
+            is_valid=count > 0,
+            expected="one <supplementary-material> for each supplementary item",
+            obtained=f"{count} <supplementary-material>",
+            advice=(
+                "Mark each supplementary item with <supplementary-material>"
+                " inside this section"
+            ),
+            advice_text=i18n._(
+                "Mark each supplementary item with <supplementary-material>"
+                " inside this section"
+            ),
+            advice_params={},
+            message_text=i18n._(
+                "The supplementary material section has {count}"
+                " <supplementary-material>; expected one for each"
+                " supplementary item"
+            ),
+            message_params={"count": count},
+            data=self.data,
+            error_level=self.params.get("content_error_level", "WARNING"),
+        )
+
+    def validate_regular_sec_content(self):
+        """<sec> must have at least one paragraph <p> or one subsection <sec>."""
+        if self.data.get("sec_type") == "supplementary-material":
+            return None
+
+        paragraph_count = self.data.get("paragraph_count", 0)
+        sub_sec_count = self.data.get("sub_sec_count", 0)
         return build_response(
             title="sec content",
             parent=self.data,
             item="sec",
             sub_item="p",
             validation_type="exist",
-            is_valid=is_valid,
-            expected="At least one <p> element in <sec>",
-            obtained=f"{paragraph_count} paragraphs",
-            advice="Add at least one <p> element to <sec>",
-            advice_text=i18n._("Add at least one <p> element to <sec>"),
+            is_valid=paragraph_count > 0 or sub_sec_count > 0,
+            expected="at least one paragraph <p> or one subsection <sec>",
+            obtained=f"{paragraph_count} <p>, {sub_sec_count} <sec>",
+            advice=(
+                "Mark the section text with paragraphs <p>,"
+                " or divide the section into subsections <sec>"
+            ),
+            advice_text=i18n._(
+                "Mark the section text with paragraphs <p>,"
+                " or divide the section into subsections <sec>"
+            ),
             advice_params={},
             message_text=i18n._(
-                "Found {count} paragraphs in <sec>; expected at least one <p>"
+                "The section has {paragraph_count} paragraphs <p> and"
+                " {sub_sec_count} subsections <sec>; expected at least one"
+                " paragraph or one subsection"
             ),
-            message_params={"count": paragraph_count},
+            message_params={
+                "paragraph_count": paragraph_count,
+                "sub_sec_count": sub_sec_count,
+            },
             data=self.data,
             error_level=self.params.get("content_error_level", "WARNING"),
         )
-
 
 class XMLSecValidation:
     """Validates all <sec> elements in the XML document."""
