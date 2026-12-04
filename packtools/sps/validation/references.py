@@ -719,7 +719,7 @@ class ReferencesValidation:
     def validate_ref_list_presence(self):
         article_type = self.xml_tree.find(".").get("article-type")
         exempt_types = self.params.get("ref_list_exempt_article_types", [
-            "correction", "retraction", "addendum",
+            "correction", "retraction", "partial-retraction", "addendum",
             "expression-of-concern", "reviewer-report",
         ])
 

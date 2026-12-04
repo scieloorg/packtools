@@ -2,6 +2,7 @@ from unittest import TestCase
 from lxml import etree
 
 from packtools.sps.validation.references import ReferenceValidation, ReferencesValidation
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
 class RefListPresenceValidationTest(TestCase):
@@ -130,6 +131,22 @@ class RefListPresenceValidationTest(TestCase):
         validation = ReferencesValidation(xmltree, self.params)
         results = list(validation.validate_ref_list_presence())
         self.assertEqual(0, len(results))
+
+
+    def test_ref_list_exempt_partial_retraction(self):
+        xml = """
+            <article xmlns:xlink="http://www.w3.org/1999/xlink"
+            article-type="partial-retraction" xml:lang="en">
+            <front><article-meta></article-meta></front>
+            <back/>
+            </article>
+        """
+        xmltree = etree.fromstring(xml)
+        for params in (self.params, get_default_rules()):
+            with self.subTest(default_rules="ref_list_exempt_article_types" in params):
+                validation = ReferencesValidation(xmltree, params)
+                results = list(validation.validate_ref_list_presence())
+                self.assertEqual(0, len(results))
 
 
 class RefPresenceValidationTest(TestCase):
