@@ -967,3 +967,39 @@ class TestResponseContribsValidation(unittest.TestCase):
         results = list(XMLContribsValidation(etree.fromstring(xml), {}).validate())
         self.assertTrue([r for r in results if r["parent"] == "article"])
         self.assertEqual([], [r for r in results if r["parent"] == "response"])
+
+
+class TestEachContribValidatedOnce(unittest.TestCase):
+    def test_each_contrib_is_validated_once(self):
+        contrib = (
+            '<contrib-group><contrib contrib-type="author">'
+            "<name><surname>A</surname><given-names>B</given-names></name>"
+            "</contrib></contrib-group>"
+        )
+        xml = (
+            '<article article-type="research-article" xml:lang="en">'
+            f"<front><article-meta>{contrib}</article-meta></front>"
+            '<sub-article article-type="translation" id="s1" xml:lang="pt">'
+            f"<front-stub>{contrib}</front-stub>"
+            '<sub-article article-type="reviewer-report" id="s2" xml:lang="pt">'
+            f"<front-stub>{contrib}</front-stub>"
+            "</sub-article>"
+            "</sub-article>"
+            '<response response-type="reply" id="r1" xml:lang="en">'
+            f"<front-stub>{contrib}</front-stub>"
+            "</response>"
+            "</article>"
+        )
+        results = XMLContribsValidation(etree.fromstring(xml), {}).validate()
+        orcid_parents = [
+            (r["parent"], r["parent_id"])
+            for r in results
+            if r and r["title"] == "ORCID format"
+        ]
+        expected = [
+            ("article", None),
+            ("sub-article", "s1"),
+            ("sub-article", "s2"),
+            ("response", "r1"),
+        ]
+        self.assertEqual(sorted(expected, key=str), sorted(orcid_parents, key=str))
