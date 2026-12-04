@@ -24,6 +24,16 @@ REF_TYPES = [
 ]
 
 
+BIBR_PRESENCE_EXEMPT_ARTICLE_TYPES = (
+    "addendum",
+    "correction",
+    "expression-of-concern",
+    "partial-retraction",
+    "retraction",
+    "reviewer-report",
+)
+
+
 class ArticleXrefValidation:
     def __init__(self, xml_tree, params=None):
         self.xml_tree = xml_tree
@@ -80,6 +90,7 @@ class ArticleXrefValidation:
             "ref_type_presence_error_level": "CRITICAL",
             "ref_type_value_error_level": "ERROR",
             "bibr_presence_error_level": "ERROR",
+            "bibr_presence_exempt_article_types": BIBR_PRESENCE_EXEMPT_ARTICLE_TYPES,
             "rid_id_correspondence_error_level": "ERROR",
             "transcript_xref_error_level": "WARNING",
             "aff_self_closing_error_level": "INFO",
@@ -186,6 +197,9 @@ class ArticleXrefValidation:
         dict
             Validation result for the bibr presence check.
         """
+        exempt_types = self.params["bibr_presence_exempt_article_types"]
+        if self.xml_tree.get("article-type") in exempt_types:
+            return
         error_level = self.params["bibr_presence_error_level"]
         all_xrefs = self.xml_cross_refs.all_xrefs()
         bibr_count = sum(1 for x in all_xrefs if x.get("ref-type") == "bibr")
