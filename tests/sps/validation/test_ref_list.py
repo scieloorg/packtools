@@ -148,6 +148,74 @@ class RefListPresenceValidationTest(TestCase):
                 results = list(validation.validate_ref_list_presence())
                 self.assertEqual(0, len(results))
 
+    def test_ref_list_presence_by_document(self):
+        xml = """
+            <article article-type="correction" xml:lang="en">
+            <front><article-meta></article-meta></front>
+            <back/>
+            <sub-article article-type="research-article" id="s1" xml:lang="pt">
+            <front-stub/><body><p>Sem referências.</p></body>
+            </sub-article>
+            </article>
+        """
+        xmltree = etree.fromstring(xml)
+        results = list(
+            ReferencesValidation(xmltree, self.params).validate_ref_list_presence()
+        )
+        self.assertEqual(
+            [("sub-article", "s1", "research-article", "CRITICAL")],
+            [
+                (r["parent"], r["parent_id"], r["parent_article_type"], r["response"])
+                for r in results
+            ],
+        )
+
+    def test_ref_list_of_sub_article_does_not_count_for_article(self):
+        xml = """
+            <article article-type="research-article" xml:lang="en">
+            <front><article-meta></article-meta></front>
+            <back/>
+            <sub-article article-type="reply" id="s1" xml:lang="en">
+            <front-stub/>
+            <back><ref-list><ref id="B1"><mixed-citation>Ref</mixed-citation></ref></ref-list></back>
+            </sub-article>
+            </article>
+        """
+        xmltree = etree.fromstring(xml)
+        results = list(
+            ReferencesValidation(xmltree, self.params).validate_ref_list_presence()
+        )
+        self.assertEqual(
+            [("article", "CRITICAL"), ("sub-article", "OK")],
+            [(r["parent"], r["response"]) for r in results],
+        )
+
+    def test_translation_uses_ref_list_of_its_document(self):
+        xml = """
+            <article article-type="letter" xml:lang="en">
+            <front><article-meta></article-meta></front>
+            <back><ref-list><ref id="B1"><mixed-citation>Ref</mixed-citation></ref></ref-list></back>
+            <sub-article article-type="reply" id="s1" xml:lang="en">
+            <front-stub/>
+            <back><ref-list><ref id="B2"><mixed-citation>Ref</mixed-citation></ref></ref-list></back>
+            </sub-article>
+            <sub-article article-type="translation" id="s2" xml:lang="pt">
+            <front-stub/><body><p>Tradução.</p></body>
+            <sub-article article-type="reply" id="s3" xml:lang="pt">
+            <front-stub/><body><p>Resposta traduzida.</p></body>
+            </sub-article>
+            </sub-article>
+            </article>
+        """
+        xmltree = etree.fromstring(xml)
+        results = list(
+            ReferencesValidation(xmltree, self.params).validate_ref_list_presence()
+        )
+        self.assertEqual(
+            [("article", None, "OK"), ("sub-article", "s1", "OK")],
+            [(r["parent"], r["parent_id"], r["response"]) for r in results],
+        )
+
 
 class RefPresenceValidationTest(TestCase):
     """Tests for Rule 2: ref presence in ref-list."""
