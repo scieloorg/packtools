@@ -53,23 +53,46 @@ class ReferenceValidationTest(TestCase):
     # Testes para validate_year
     def test_validate_year_fail_future_year(self):
         reference_data = self.reference_data.copy()
-        reference_data["year"] = "2015"  # ano posterior
-        
+        reference_data["year"] = "2016"  # dois anos depois do artigo (2014)
+
         validation = ReferenceValidation(reference_data, self.params)
         results = list(validation.validate_year())
-        
+
         self.assertEqual(1, len(results))
         result = results[0]
-        
+
         self.assertEqual("ERROR", result["response"])
-        self.assertEqual("2015", result["got_value"])
-        self.assertEqual("reference year (2015) previous or equal to 2014", result["expected_value"])
-        self.assertEqual("B1 (journal) : Mark the reference year (2015) with <year> and it must be previous or equal to 2014", result["advice"])
+        self.assertEqual("2016", result["got_value"])
+        self.assertEqual("reference year (2016) previous or equal to 2015", result["expected_value"])
+        self.assertEqual("B1 (journal) : Mark the reference year (2016) with <year> and it must be previous or equal to 2015", result["advice"])
         self.assertEqual(
-            "B1 (journal): Mark the reference year (2015) with <year>; "
-            "it must be earlier than or equal to 2014",
+            "B1 (journal): Mark the reference year (2016) with <year>; "
+            "it must be earlier than or equal to 2015",
             result["adv_text"].format(**result["adv_params"]),
         )
+
+    def test_validate_year_accepts_year_after_citing_year(self):
+        reference_data = self.reference_data.copy()
+        reference_data["year"] = "2015"  # ano seguinte ao do artigo (2014)
+
+        validation = ReferenceValidation(reference_data, self.params)
+        results = list(validation.validate_year())
+
+        self.assertEqual(1, len(results))
+        self.assertEqual("OK", results[0]["response"])
+
+    def test_validate_year_uses_max_years_after_citing_year_from_params(self):
+        reference_data = self.reference_data.copy()
+        reference_data["year"] = "2015"
+        params = {**self.params, "year_max_years_after_citing_year": 0}
+
+        validation = ReferenceValidation(reference_data, params)
+        results = list(validation.validate_year())
+
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("reference year (2015) previous or equal to 2014", result["expected_value"])
 
     def test_validate_year_fail_invalid_year(self):
         reference_data = self.reference_data.copy()
@@ -83,11 +106,11 @@ class ReferenceValidationTest(TestCase):
         
         self.assertEqual("ERROR", result["response"])
         self.assertEqual("201a", result["got_value"])
-        self.assertEqual("reference year (201a) previous or equal to 2014", result["expected_value"])
-        self.assertEqual("B1 (journal) : Mark the reference year (201a) with <year> and it must be previous or equal to 2014", result["advice"])
+        self.assertEqual("reference year (201a) previous or equal to 2015", result["expected_value"])
+        self.assertEqual("B1 (journal) : Mark the reference year (201a) with <year> and it must be previous or equal to 2015", result["advice"])
         self.assertEqual(
             "B1 (journal): Mark the reference year (201a) with <year>; "
-            "it must be earlier than or equal to 2014",
+            "it must be earlier than or equal to 2015",
             result["adv_text"].format(**result["adv_params"]),
         )
 
@@ -610,9 +633,10 @@ class ReferencesValidationTest(TestCase):
 
     def test_references_validation_year_future(self):
         """Testa validação com XML para ano futuro."""
-        xmltree = etree.fromstring(self.xml_complete)
-        
-        # O XML tem uma referência de 2015, mas o artigo é de 2014
+        # referência de 2016 num artigo de 2014: passa do limite de 2015
+        xmltree = etree.fromstring(
+            self.xml_complete.replace("<year>2015</year>", "<year>2016</year>")
+        )
         validation = ReferencesValidation(xmltree, self.params)
         results = list(validation.validate())
         
@@ -622,10 +646,10 @@ class ReferencesValidationTest(TestCase):
         
         result = year_results[0]
         self.assertEqual("ERROR", result["response"])
-        self.assertEqual("2015", result["got_value"])
-        self.assertEqual("reference year (2015) previous or equal to 2014", result["expected_value"])
+        self.assertEqual("2016", result["got_value"])
+        self.assertEqual("reference year (2016) previous or equal to 2015", result["expected_value"])
         # O advice vai conter informações da referência completa
-        self.assertEqual("B1 (journal) : Mark the reference year (2015) with <year> and it must be previous or equal to 2014", result["advice"])
+        self.assertEqual("B1 (journal) : Mark the reference year (2016) with <year> and it must be previous or equal to 2015", result["advice"])
 
     def test_references_validation_page_value(self):
         xmltree = etree.fromstring(

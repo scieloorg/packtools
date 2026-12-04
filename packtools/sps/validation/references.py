@@ -71,6 +71,7 @@ class ReferenceValidation:
         return {
             # Error levels for different validations
             "year_error_level": "ERROR",
+            "year_max_years_after_citing_year": 1,
             "source_error_level": "ERROR",
             "article_title_error_level": "ERROR",
             "authors_error_level": "ERROR",
@@ -147,9 +148,13 @@ class ReferenceValidation:
 
     def validate_year(self):
         # data do artigo que cita a referência
-        end_year = self.data["citing_pub_year"]
-        if not end_year:
+        citing_year = self.data["citing_pub_year"]
+        if not citing_year:
             raise ValueError("ReferenceValidation.validate_year requires valid value for end_year")
+        try:
+            end_year = str(int(citing_year) + int(self.params["year_max_years_after_citing_year"]))
+        except (TypeError, ValueError):
+            end_year = citing_year
         year = self.data.get("year")
         try:
             is_valid = int(year) <= int(end_year)

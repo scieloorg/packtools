@@ -8,6 +8,7 @@
             "ext-link"
         ],
         "year_error_level": "CRITICAL",
+        "year_max_years_after_citing_year": 1,
         "source_error_level": "CRITICAL",
         "article_title_error_level": "ERROR",
         "authors_error_level": "ERROR",
