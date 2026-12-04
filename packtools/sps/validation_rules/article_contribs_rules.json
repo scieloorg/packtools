@@ -2,6 +2,13 @@
     "article_contribs_rules": {
         "credit_taxonomy_uri_error_level": "CRITICAL",
         "orcid_format_error_level": "CRITICAL",
+        "orcid_exempt_article_types": [
+            "addendum",
+            "correction",
+            "expression-of-concern",
+            "partial-retraction",
+            "retraction"
+        ],
         "orcid_is_registered_error_level": "ERROR",
         "orcid_is_unique_error_level": "CRITICAL",
         "collab_list_error_level": "CRITICAL",
