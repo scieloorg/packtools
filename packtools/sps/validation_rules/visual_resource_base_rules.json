@@ -2,7 +2,10 @@
     "visual_resource_base_rules": {
         "media_attributes_error_level": "CRITICAL",
         "xlink_href_error_level": "CRITICAL",
-        "valid_extension": ["mp3", "mp4", "zip", "pdf", "xlsx", "docx", "pptx"],
+        "valid_extension": [
+            "mp3", "mp4", "zip", "pdf", "xlsx", "docx", "pptx",
+            "csv", "txt", "tsv", "html", "xml", "json", "rtf"
+        ],
         "mime_types_and_subtypes": [
             {"mimetype": "video", "mime-subtype": "mp4"},
             {"mimetype": "audio", "mime-subtype": "mp3"},
@@ -10,7 +13,14 @@
             {"mimetype": "application", "mime-subtype": "pdf"},
             {"mimetype": "application", "mime-subtype": "xlsx"},
             {"mimetype": "application", "mime-subtype": "docx"},
-            {"mimetype": "application", "mime-subtype": "pptx"}
+            {"mimetype": "application", "mime-subtype": "pptx"},
+            {"mimetype": "text", "mime-subtype": "csv"},
+            {"mimetype": "text", "mime-subtype": "plain"},
+            {"mimetype": "text", "mime-subtype": "tab-separated-values"},
+            {"mimetype": "text", "mime-subtype": "html"},
+            {"mimetype": "application", "mime-subtype": "xml"},
+            {"mimetype": "application", "mime-subtype": "json"},
+            {"mimetype": "application", "mime-subtype": "rtf"}
         ],
         "mime_type_error_level": "CRITICAL",
         "alt_text_exist_error_level": "WARNING",
