@@ -10,6 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation.file_name import validate_file_name, validate_folder_name
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -575,6 +576,47 @@ class I18nTest(unittest.TestCase):
                     {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
                     result["adv_params"],
                 )
+
+    def test_catalogs_translate_file_name_message_and_advice(self):
+        expected = {
+            "pt_BR": (
+                "O nome de arquivo \"{file_name}\" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais",
+                "Renomeie \"{file_name}\" usando apenas letras sem acento, números e hífen. Não permitidos: {characters}",
+            ),
+            "es": (
+                "El nombre de archivo \"{file_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales",
+                "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion. No permitidos: {characters}",
+            ),
+        }
+        for locale, (msg_text, adv_text) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return validate_file_name(
+                        "gf_1.jpg", {}, "graphic", "@xlink:href", "CRITICAL"
+                    )
+
+                result = Context().run(validate)
+                self.assertEqual(msg_text, result["msg_text"])
+                self.assertEqual(adv_text, result["adv_text"])
+
+    def test_catalogs_translate_folder_name_message(self):
+        expected = {
+            "pt_BR": "O nome de pasta \"{folder_name}\" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais",
+            "es": "El nombre de carpeta \"{folder_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales",
+        }
+        for locale, msg_text in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return validate_folder_name(
+                        "pasta.errada", {}, "package", None, "CRITICAL"
+                    )
+
+                result = Context().run(validate)
+                self.assertEqual(msg_text, result["msg_text"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
