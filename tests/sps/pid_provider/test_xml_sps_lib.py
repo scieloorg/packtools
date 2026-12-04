@@ -4,6 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from zipfile import ZipFile, ZIP_DEFLATED
 
+from packtools.sps.pid_provider import xml_sps_lib
 from packtools.sps.pid_provider.xml_sps_lib import (
     XMLWithPre,
     XMLWithPreArticlePublicationDateError,
@@ -2902,3 +2903,44 @@ class TestCollection(XMLWithPreTestMixin, TestCase):
 if __name__ == "__main__":
     import unittest
     unittest.main()
+
+
+class TestGetXmlWithPreKeepsLineNumbers(TestCase):
+    """sourceline dos nós é a linha do arquivo original, não do xml sem o pre."""
+
+    def test_declaration_and_doctype(self):
+        xml_with_pre = xml_sps_lib.get_xml_with_pre(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN"\n'
+            '  "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">\n'
+            "<article>\n"
+            "<body>\n"
+            "<fig/>\n"
+            "</body>\n"
+            "</article>"
+        )
+        self.assertEqual(4, xml_with_pre.xmltree.find(".").sourceline)
+        self.assertEqual(6, xml_with_pre.xmltree.find(".//fig").sourceline)
+
+    def test_blank_lines_before_xml(self):
+        xml_with_pre = xml_sps_lib.get_xml_with_pre("\n\n<article><body/></article>")
+        self.assertEqual(3, xml_with_pre.xmltree.find("body").sourceline)
+
+    def test_without_pre(self):
+        xml_with_pre = xml_sps_lib.get_xml_with_pre("<article>\n<body/></article>")
+        self.assertEqual(2, xml_with_pre.xmltree.find("body").sourceline)
+
+    def test_jats_namespace_removed(self):
+        xml_with_pre = xml_sps_lib.get_xml_with_pre(
+            '<?xml version="1.0"?>\n\n'
+            '<article xmlns="http://jats.nlm.nih.gov" >\n<body/></article>'
+        )
+        self.assertEqual(4, xml_with_pre.xmltree.find("body").sourceline)
+
+    def test_tostring_is_unchanged(self):
+        content = (
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            "<article><body/></article>"
+        )
+        xml_with_pre = xml_sps_lib.get_xml_with_pre(content)
+        self.assertEqual(content, xml_with_pre.tostring())

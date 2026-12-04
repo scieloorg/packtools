@@ -262,5 +262,25 @@ class RelationsTest(BaseTest):
         )
 
 
+class LineOfTheOriginalFileTest(unittest.TestCase):
+    def test_line_counts_declaration_and_doctype(self):
+        from packtools.sps.pid_provider.xml_sps_lib import get_xml_with_pre
+
+        xml_with_pre = get_xml_with_pre(
+            '<?xml version="1.0" encoding="utf-8"?>\n'
+            '<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN"\n'
+            '  "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">\n'
+            "<article>\n"
+            "<body>\n"
+            '<fig fig-type="photo"/>\n'
+            "</body>\n"
+            "</article>"
+        )
+        fig = xml_with_pre.xmltree.find(".//fig")
+        response = checks.required_attribute(fig, "id", "CRITICAL")
+        self.assertEqual(6, response["line"])
+        self.assertTrue(response["message"].startswith("Line 6: "))
+
+
 if __name__ == "__main__":
     unittest.main()
