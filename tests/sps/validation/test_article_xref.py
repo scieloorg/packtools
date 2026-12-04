@@ -470,6 +470,56 @@ class TestValidateBibrPresence(TestCase):
         results = list(validator.validate_bibr_presence())
         self.assertEqual("ERROR", results[0]["response"])
 
+    def test_bibr_presence_by_document(self):
+        xml_tree = etree.fromstring(
+            '<article article-type="correction" xml:lang="en">'
+            "<body><p>Errata.</p></body>"
+            '<sub-article article-type="research-article" id="s1" xml:lang="pt">'
+            "<body><p>Sem citação.</p></body>"
+            "</sub-article>"
+            "</article>"
+        )
+        results = list(ArticleXrefValidation(xml_tree).validate_bibr_presence())
+        self.assertEqual(
+            [("sub-article", "s1", "research-article", "ERROR")],
+            [
+                (r["parent"], r["parent_id"], r["parent_article_type"], r["response"])
+                for r in results
+            ],
+        )
+
+    def test_bibr_of_sub_article_does_not_count_for_article(self):
+        xml_tree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<body><p>Sem citação.</p></body>"
+            '<sub-article article-type="reply" id="s1" xml:lang="en">'
+            '<body><p><xref ref-type="bibr" rid="B1">1</xref></p></body>'
+            "</sub-article>"
+            "</article>"
+        )
+        results = list(ArticleXrefValidation(xml_tree).validate_bibr_presence())
+        self.assertEqual(
+            [("article", "ERROR"), ("sub-article", "OK")],
+            [(r["parent"], r["response"]) for r in results],
+        )
+
+    def test_bibr_of_translation_counts_for_its_document(self):
+        xml_tree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            '<body><p><xref ref-type="bibr" rid="B1">1</xref></p></body>'
+            '<sub-article article-type="translation" id="s1" xml:lang="pt">'
+            "<body><p>Sem citação.</p></body>"
+            '<sub-article article-type="reviewer-report" id="s2" xml:lang="pt">'
+            "<body><p>Parecer.</p></body>"
+            "</sub-article>"
+            "</sub-article>"
+            "</article>"
+        )
+        results = list(ArticleXrefValidation(xml_tree).validate_bibr_presence())
+        self.assertEqual(
+            [("article", "OK")], [(r["parent"], r["response"]) for r in results]
+        )
+
     def test_has_other_xref_but_no_bibr(self):
         xml_tree = etree.fromstring(
             '<article article-type="research-article" xml:lang="pt">'
