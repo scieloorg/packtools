@@ -1966,28 +1966,28 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
 
-#: packtools/sps/validation/file_name.py:52
+#: packtools/sps/validation/file_name.py:53
 #, python-brace-format
 msgid "The file name \"{file_name}\" follows SPS"
 msgstr "O nome de arquivo \"{file_name}\" segue o SPS"
 
-#: packtools/sps/validation/file_name.py:54
+#: packtools/sps/validation/file_name.py:55
 #, python-brace-format
 msgid "The file name \"{file_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
 msgstr "O nome de arquivo \"{file_name}\" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais"
 
-#: packtools/sps/validation/file_name.py:75
-#: packtools/sps/validation/file_name.py:113
+#: packtools/sps/validation/file_name.py:76
+#: packtools/sps/validation/file_name.py:114
 #, python-brace-format
 msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
 msgstr "Renomeie \"{file_name}\" usando apenas letras sem acento, números e hífen. Não permitidos: {characters}"
 
-#: packtools/sps/validation/file_name.py:90
+#: packtools/sps/validation/file_name.py:91
 #, python-brace-format
 msgid "The folder name \"{folder_name}\" follows SPS"
 msgstr "O nome de pasta \"{folder_name}\" segue o SPS"
 
-#: packtools/sps/validation/file_name.py:92
+#: packtools/sps/validation/file_name.py:93
 #, python-brace-format
 msgid "The folder name \"{folder_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
 msgstr "O nome de pasta \"{folder_name}\" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais"

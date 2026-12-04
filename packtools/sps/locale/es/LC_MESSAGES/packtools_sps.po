@@ -1966,28 +1966,28 @@ msgstr "{identifier} inigualable: {value}. Se esperaba uno de {expected}"
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} inigualable: {value}. Esperado {expected}"
 
-#: packtools/sps/validation/file_name.py:52
+#: packtools/sps/validation/file_name.py:53
 #, python-brace-format
 msgid "The file name \"{file_name}\" follows SPS"
 msgstr "El nombre de archivo \"{file_name}\" sigue el SPS"
 
-#: packtools/sps/validation/file_name.py:54
+#: packtools/sps/validation/file_name.py:55
 #, python-brace-format
 msgid "The file name \"{file_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
 msgstr "El nombre de archivo \"{file_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales"
 
-#: packtools/sps/validation/file_name.py:75
-#: packtools/sps/validation/file_name.py:113
+#: packtools/sps/validation/file_name.py:76
+#: packtools/sps/validation/file_name.py:114
 #, python-brace-format
 msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
 msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion. No permitidos: {characters}"
 
-#: packtools/sps/validation/file_name.py:90
+#: packtools/sps/validation/file_name.py:91
 #, python-brace-format
 msgid "The folder name \"{folder_name}\" follows SPS"
 msgstr "El nombre de carpeta \"{folder_name}\" sigue el SPS"
 
-#: packtools/sps/validation/file_name.py:92
+#: packtools/sps/validation/file_name.py:93
 #, python-brace-format
 msgid "The folder name \"{folder_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
 msgstr "El nombre de carpeta \"{folder_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales"

@@ -2,7 +2,10 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.file_name import XMLFileNameValidation
+from packtools.sps.validation.file_name import (
+    XMLFileNameValidation,
+    validate_package_file_names,
+)
 from packtools.sps.validation.xml_validations import validate_file_names
 from packtools.sps.validation.xml_validator_rules import get_default_rules
 
@@ -114,6 +117,80 @@ class XlinkHrefFileNameTest(unittest.TestCase):
         xmltree = article('<graphic xlink:href="gf_1.jpg"/>')
         results = list(validate_file_names(xmltree, get_default_rules()))
         self.assertEqual("CRITICAL", results[0]["response"])
+
+
+class PackageFileNamesTest(unittest.TestCase):
+    def responses(self, paths):
+        return [
+            (result["title"], result["got_value"], result["response"])
+            for result in validate_package_file_names(paths)
+        ]
+
+    def test_each_package_file_name_is_checked(self):
+        self.assertEqual(
+            [
+                ("file name", "0103-2003-resr-64-e 305708n.zip", "CRITICAL"),
+                ("file name", "0103-2003-resr-64-e305708n.xml", "OK"),
+                ("file name", "0103-2003-resr-64-e305708n-pt.pdf", "OK"),
+                ("file name", "0103-2003-resr-64-e305708n_en.pdf", "CRITICAL"),
+            ],
+            self.responses([
+                "0103-2003-resr-64-e 305708n.zip",
+                "0103-2003-resr-64-e305708n.xml",
+                "0103-2003-resr-64-e305708n-pt.pdf",
+                "0103-2003-resr-64-e305708n_en.pdf",
+            ]),
+        )
+
+    def test_folders_in_the_path_are_checked_once(self):
+        self.assertEqual(
+            [
+                ("folder name", "pasta_errada", "CRITICAL"),
+                ("file name", "artigo.xml", "OK"),
+                ("file name", "artigo.pdf", "OK"),
+                ("folder name", "pasta errada", "CRITICAL"),
+                ("file name", "artigo.pdf", "OK"),
+            ],
+            self.responses([
+                "pasta_errada/artigo.xml",
+                "pasta_errada/artigo.pdf",
+                "pasta errada/artigo.pdf",
+            ]),
+        )
+
+    def test_dot_is_not_allowed_in_folder_name(self):
+        self.assertEqual(
+            [("folder name", "pasta.errada", "CRITICAL")],
+            self.responses(["pasta.errada/"]),
+        )
+        self.assertEqual(
+            [("folder name", "pasta-certa", "OK"), ("folder name", "sub.pasta", "CRITICAL")],
+            self.responses(["pasta-certa/sub.pasta/"]),
+        )
+
+    def test_dot_at_the_end_of_a_file_name_is_not_allowed(self):
+        self.assertEqual(
+            [("file name", "artigo.", "CRITICAL")],
+            self.responses(["artigo."]),
+        )
+
+    def test_name_without_slash_is_a_file(self):
+        self.assertEqual(
+            [("file name", "pasta.errada", "OK")],
+            self.responses(["pasta.errada"]),
+        )
+
+    def test_folder_advice_lists_the_characters(self):
+        result = next(validate_package_file_names(["pasta errada/"]))
+        self.assertEqual(
+            {"file_name": "pasta errada", "characters": '" "'},
+            result["adv_params"],
+        )
+        self.assertEqual({"folder_name": "pasta errada"}, result["msg_params"])
+
+    def test_error_level_can_be_given(self):
+        results = list(validate_package_file_names(["a_b.xml"], error_level="ERROR"))
+        self.assertEqual("ERROR", results[0]["response"])
 
 
 if __name__ == "__main__":

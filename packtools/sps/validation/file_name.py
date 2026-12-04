@@ -4,6 +4,7 @@ import re
 from packtools.sps import i18n
 from packtools.sps.models.article_and_subarticles import Fulltext
 from packtools.sps.validation.utils import build_response
+from packtools.sps.validation.xml_validator_rules import get_group_rules
 
 ALLOWED_NAME = re.compile(r"[A-Za-z0-9-]+")
 URL_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
@@ -136,6 +137,30 @@ def validate_path(path, parent, item, sub_item, error_level, checked_folders):
             )
     if file_name:
         yield validate_file_name(file_name, parent, item, sub_item, error_level, path)
+
+
+def validate_package_file_names(paths, error_level=None):
+    """
+    Checks the names of the package folders and files, such as the .zip, the
+    XML and the PDF files, which get_validation_results cannot see because it
+    receives only the XML.
+
+    paths follows ZipFile.namelist() (see validate_path). Each folder is
+    checked once.
+    """
+    if error_level is None:
+        rules = get_group_rules("file_name")["file_name_rules"]
+        error_level = rules["file_name_error_level"]
+    checked_folders = set()
+    for path in paths:
+        yield from validate_path(
+            path,
+            parent={},
+            item="package",
+            sub_item=None,
+            error_level=error_level,
+            checked_folders=checked_folders,
+        )
 
 
 class XMLFileNameValidation:
