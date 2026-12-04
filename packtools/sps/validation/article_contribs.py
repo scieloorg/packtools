@@ -650,7 +650,7 @@ class TextContribsValidation:
         self.affs_by_id = affs_by_id
 
     def validate(self):
-        for contrib in self.text_contribs.items:
+        for contrib in self.text_contribs.main_contribs:
             contrib = add_contrib_affs(contrib, self.affs_by_id)
             yield from ContribValidation(contrib, self.params).validate()
 
