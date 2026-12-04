@@ -1,3 +1,4 @@
+from packtools.sps.utils.xml_utils import get_document_of, get_documents, get_parent_data
 from packtools.sps.validation.models.article_xref import XMLCrossReference
 from packtools.sps.validation.utils import build_response
 from packtools.sps import i18n
@@ -22,6 +23,16 @@ REF_TYPES = [
     "table",
     "table-fn",
 ]
+
+
+BIBR_PRESENCE_EXEMPT_ARTICLE_TYPES = (
+    "addendum",
+    "correction",
+    "expression-of-concern",
+    "partial-retraction",
+    "retraction",
+    "reviewer-report",
+)
 
 
 class ArticleXrefValidation:
@@ -80,6 +91,7 @@ class ArticleXrefValidation:
             "ref_type_presence_error_level": "CRITICAL",
             "ref_type_value_error_level": "ERROR",
             "bibr_presence_error_level": "ERROR",
+            "bibr_presence_exempt_article_types": BIBR_PRESENCE_EXEMPT_ARTICLE_TYPES,
             "rid_id_correspondence_error_level": "ERROR",
             "transcript_xref_error_level": "WARNING",
             "aff_self_closing_error_level": "INFO",
@@ -178,33 +190,40 @@ class ArticleXrefValidation:
 
     def validate_bibr_presence(self):
         """
-        Validates that the document contains at least one <xref ref-type="bibr">.
-        SciELO Brasil criterion.
+        Validates that each document (<article> or <sub-article>) contains at
+        least one <xref ref-type="bibr">. SciELO Brasil criterion.
 
         Yields
         ------
         dict
-            Validation result for the bibr presence check.
+            Validation result for the bibr presence check of each document.
         """
+        exempt_types = self.params["bibr_presence_exempt_article_types"]
         error_level = self.params["bibr_presence_error_level"]
-        all_xrefs = self.xml_cross_refs.all_xrefs()
-        bibr_count = sum(1 for x in all_xrefs if x.get("ref-type") == "bibr")
-        is_valid = bibr_count > 0
-        yield build_response(
-            title="xref @ref-type bibr",
-            parent=self._parent,
-            item="xref",
-            sub_item='@ref-type="bibr"',
-            validation_type="exist",
-            is_valid=is_valid,
-            expected='at least one <xref ref-type="bibr">',
-            obtained=f"{bibr_count} found",
-            advice='Add at least one <xref ref-type="bibr"> to the document (SciELO Brasil criterion)',
-            data={"bibr_count": bibr_count},
-            error_level=error_level,
-            advice_text=i18n._('Add at least one <xref ref-type="bibr"> to the document (SciELO Brasil criterion)'),
-            advice_params={},
-        )
+        documents = list(get_documents(self.xml_tree))
+        bibr_xrefs = self.xml_tree.xpath('.//xref[@ref-type="bibr"]')
+        for document in documents:
+            if document.get("article-type") in exempt_types:
+                continue
+            bibr_count = sum(
+                1 for xref in bibr_xrefs if get_document_of(xref, documents) is document
+            )
+            is_valid = bibr_count > 0
+            yield build_response(
+                title="xref @ref-type bibr",
+                parent=get_parent_data(document),
+                item="xref",
+                sub_item='@ref-type="bibr"',
+                validation_type="exist",
+                is_valid=is_valid,
+                expected='at least one <xref ref-type="bibr">',
+                obtained=f"{bibr_count} found",
+                advice='Add at least one <xref ref-type="bibr"> to the document (SciELO Brasil criterion)',
+                data={"bibr_count": bibr_count},
+                error_level=error_level,
+                advice_text=i18n._('Add at least one <xref ref-type="bibr"> to the document (SciELO Brasil criterion)'),
+                advice_params={},
+            )
 
     def validate_rid_has_corresponding_id(self):
         """

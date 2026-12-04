@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, Mock, patch
 from lxml import etree
 
 from packtools.sps.models.article_contribs import XMLContribs
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 from packtools.sps.validation.article_contribs import (
     CollabGroupValidation,
     CollabListValidation,
@@ -210,6 +211,55 @@ class TestContribValidation(unittest.TestCase):
         results = self._orcid_format_results("0000–0002-1694-233X")
         self.assertEqual(["ERROR"], [r["response"] for r in results])
         self.assertIn("Fix ORCID format", results[0]["advice"])
+
+    def _missing_orcid_results(self, article_type, orcid=None):
+        contrib_data = self.contrib_data.copy()
+        contrib_data["contrib_ids"] = {"orcid": orcid} if orcid else {}
+        contrib_data["parent_article_type"] = article_type
+        validator = ContribValidation(contrib_data, {})
+        return [r["response"] for r in validator.validate_orcid_format()]
+
+    def test_validate_orcid_format_missing_orcid_in_exempt_article_types(self):
+        for article_type in (
+            "addendum",
+            "correction",
+            "expression-of-concern",
+            "partial-retraction",
+            "retraction",
+        ):
+            with self.subTest(article_type=article_type):
+                self.assertEqual([], self._missing_orcid_results(article_type))
+
+    def test_validate_orcid_format_missing_orcid_in_reviewer_report(self):
+        self.assertEqual(["ERROR"], self._missing_orcid_results("reviewer-report"))
+
+    def test_validate_orcid_format_invalid_orcid_in_exempt_article_type(self):
+        self.assertEqual(
+            ["ERROR"], self._missing_orcid_results("correction", "invalid-orcid")
+        )
+
+    def test_validate_orcid_format_exempt_article_types_from_rules(self):
+        rules = get_default_rules()["article_contribs_rules"]
+        xmltree = etree.fromstring(
+            '<article article-type="correction" xml:lang="pt"><front><article-meta>'
+            '<contrib-group><contrib contrib-type="author">'
+            "<name><surname>Smith</surname><given-names>John</given-names></name>"
+            "</contrib></contrib-group></article-meta></front>"
+            '<sub-article article-type="translation" id="s2" xml:lang="en">'
+            '<front-stub><contrib-group><contrib contrib-type="author">'
+            "<name><surname>Smith</surname><given-names>John</given-names></name>"
+            "</contrib></contrib-group></front-stub></sub-article>"
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="pt">'
+            '<front-stub><contrib-group><contrib contrib-type="author">'
+            "<name><surname>Silva</surname><given-names>Ana</given-names></name>"
+            "</contrib></contrib-group></front-stub></sub-article></article>"
+        )
+        results = {
+            (r["parent_article_type"], r["response"])
+            for r in XMLContribsValidation(xmltree, rules).validate()
+            if r["title"] == "ORCID format"
+        }
+        self.assertEqual({("reviewer-report", "CRITICAL")}, results)
 
     def test_validate_orcid_format_uses_configured_error_level(self):
         contrib_data = self.contrib_data.copy()

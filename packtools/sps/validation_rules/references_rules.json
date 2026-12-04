@@ -32,6 +32,7 @@
         "ref_list_exempt_article_types": [
             "correction",
             "retraction",
+            "partial-retraction",
             "addendum",
             "expression-of-concern",
             "reviewer-report"

@@ -1,6 +1,7 @@
 import re
 
 from packtools.sps.models.references import XMLReferences
+from packtools.sps.utils.xml_utils import get_documents, get_parent_data
 from packtools.sps.validation.exceptions import ValidationReferencesException
 from packtools.sps.validation.utils import build_crossref_max_length_responses, build_response
 from packtools.sps import i18n
@@ -717,33 +718,34 @@ class ReferencesValidation:
         }
 
     def validate_ref_list_presence(self):
-        article_type = self.xml_tree.find(".").get("article-type")
         exempt_types = self.params.get("ref_list_exempt_article_types", [
-            "correction", "retraction", "addendum",
+            "correction", "retraction", "partial-retraction", "addendum",
             "expression-of-concern", "reviewer-report",
         ])
+        error_level = self.params.get("ref_list_presence_error_level", "CRITICAL")
 
-        if article_type in exempt_types:
-            return
+        for document in get_documents(self.xml_tree):
+            if document.get("article-type") in exempt_types:
+                continue
 
-        ref_lists = self.xml_tree.xpath(".//back/ref-list")
-        is_valid = len(ref_lists) > 0
+            is_valid = bool(document.xpath("./back/ref-list"))
+            parent_data = get_parent_data(document)
 
-        yield build_response(
-            title="ref-list presence",
-            parent=self._get_parent_data(),
-            item="back",
-            sub_item="ref-list",
-            is_valid=is_valid,
-            validation_type="exist",
-            expected="<ref-list> in <back>",
-            obtained="<ref-list>" if is_valid else None,
-            advice="Add <ref-list> to <back> with at least one <ref>",
-            advice_text=i18n._("Add <ref-list> to <back> with at least one <ref>"),
-            advice_params={},
-            data=self._get_parent_data(),
-            error_level=self.params.get("ref_list_presence_error_level", "CRITICAL"),
-        )
+            yield build_response(
+                title="ref-list presence",
+                parent=parent_data,
+                item="back",
+                sub_item="ref-list",
+                is_valid=is_valid,
+                validation_type="exist",
+                expected="<ref-list> in <back>",
+                obtained="<ref-list>" if is_valid else None,
+                advice="Add <ref-list> to <back> with at least one <ref>",
+                advice_text=i18n._("Add <ref-list> to <back> with at least one <ref>"),
+                advice_params={},
+                data=parent_data,
+                error_level=error_level,
+            )
 
     def validate_ref_presence(self):
         ref_lists = self.xml_tree.xpath(".//back/ref-list/descendant-or-self::ref-list")

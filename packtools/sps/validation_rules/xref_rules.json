@@ -7,6 +7,14 @@
         "ref_type_presence_error_level": "CRITICAL",
         "ref_type_value_error_level": "ERROR",
         "bibr_presence_error_level": "ERROR",
+        "bibr_presence_exempt_article_types": [
+            "addendum",
+            "correction",
+            "expression-of-concern",
+            "partial-retraction",
+            "retraction",
+            "reviewer-report"
+        ],
         "rid_id_correspondence_error_level": "ERROR",
         "transcript_xref_error_level": "WARNING",
         "aff_self_closing_error_level": "INFO",

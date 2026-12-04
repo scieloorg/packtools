@@ -44,6 +44,15 @@ def orcid_format_problem(orcid):
     return None
 
 
+ORCID_EXEMPT_ARTICLE_TYPES = (
+    "addendum",
+    "correction",
+    "expression-of-concern",
+    "partial-retraction",
+    "retraction",
+)
+
+
 class ContribValidation:
     """Validates contributor information in scientific article XML."""
 
@@ -80,6 +89,9 @@ class ContribValidation:
 
             # Contrib type validation
             "contrib_type_list": ["author", "compiler"],
+
+            # Document types that do not require authorship (SPS)
+            "orcid_exempt_article_types": ORCID_EXEMPT_ARTICLE_TYPES,
         }
 
     def validate_contrib_type(self):
@@ -252,6 +264,12 @@ class ContribValidation:
             return
 
         _orcid = self.contrib.get("contrib_ids", {}).get("orcid") or ""
+        exempt_types = self.data["orcid_exempt_article_types"]
+        article_type = self.contrib.get("original_article_type") or self.contrib.get(
+            "parent_article_type"
+        )
+        if not _orcid and article_type in exempt_types:
+            return
 
         # NOVA VERIFICAÇÃO: Detecta URLs
         if _orcid and ("http://" in _orcid or "https://" in _orcid or "orcid.org" in _orcid):

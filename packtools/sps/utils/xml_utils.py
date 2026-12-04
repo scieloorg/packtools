@@ -543,3 +543,20 @@ def get_parents(xmltree):
         yield get_parent_data(node)
         for sub_node in node.xpath("./sub-article"):
             yield get_parent_data(sub_node)
+
+
+def get_documents(xmltree):
+    root = xmltree.xpath(".")[0]
+    yield root
+    yield from root.xpath(
+        ".//sub-article[not(ancestor-or-self::sub-article[@article-type='translation'])]"
+    )
+
+
+def get_document_of(node, documents):
+    for ancestor in node.iterancestors():
+        if ancestor in documents:
+            return ancestor
+        if ancestor.tag == "sub-article" and ancestor.get("article-type") != "translation":
+            return None
+    return None
