@@ -489,6 +489,15 @@ class TestArticleTypeValidation(unittest.TestCase):
         self.assertIn("Check <article article-type=\"research-article\"/>", result['advice'])
         self.assertIn("seems to be more suitable", result['advice'])
 
+    def test_validate_article_type_vs_subject_similarity_advice_uses_subj_group(self):
+        validator = ArticleTypeValidation(self.mismatch_subject_xmltree, None)
+        result = list(validator.validate_article_type_vs_subject_similarity())[0]
+
+        xml_subject = '<subj-group subj-group-type="heading"><subject>Editorial</subject></subj-group>'
+        self.assertIn(xml_subject, result["advice"])
+        self.assertEqual(xml_subject, result["adv_params"]["xml_subject"])
+        self.assertNotIn("subject-group", result["advice"])
+
     def test_validate_article_type_vs_subject_similarity_with_no_subject(self):
         # Test with no subject (should not yield any results)
         validator = ArticleTypeValidation(self.no_subject_xmltree, None)
