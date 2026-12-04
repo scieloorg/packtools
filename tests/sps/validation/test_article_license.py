@@ -1,7 +1,10 @@
+import json
 from unittest import TestCase
 from lxml import etree
 
 from packtools.sps.validation.article_license import ArticleLicenseValidation
+from packtools.sps.validation.xml_validations import validate_open_science_actions
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
 class ArticleLicenseValidationTest(TestCase):
@@ -958,3 +961,107 @@ class ArticleLicenseValidationTest(TestCase):
         for i, item in enumerate(expected):
             with self.subTest(i):
                 self.assertDictEqual(obtained[i], item)
+
+
+LICENSE_CODE_XML = """
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
+    <front>
+        <article-meta>
+            <permissions>
+                <license license-type="open-access" xlink:href="http://creativecommons.org/licenses/by/4.0/" xml:lang="en">
+                    <license-p>This is an article published in open access under a Creative Commons license.</license-p>
+                </license>
+            </permissions>
+        </article-meta>
+    </front>
+</article>
+"""
+
+
+class LicenseCodeWithoutJournalCodeTest(TestCase):
+    def _license_code_results(self, journal_data):
+        params = get_default_rules()
+        params["journal_data"] = journal_data
+        return [
+            item
+            for item in validate_open_science_actions(etree.fromstring(LICENSE_CODE_XML), params)
+            if item["title"] == "Article license code validation"
+        ]
+
+    def test_without_journal_data_warns_that_license_code_was_not_checked(self):
+        results = self._license_code_results(None)
+
+        self.assertEqual(1, len(results))
+        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual("by", results[0]["got_value"])
+        self.assertEqual(
+            "Unable to check the license code because the journal license code was not provided",
+            results[0]["advice"],
+        )
+
+    def test_journal_data_without_license_code_warns_that_license_code_was_not_checked(self):
+        results = self._license_code_results({"issues": []})
+
+        self.assertEqual(1, len(results))
+        self.assertEqual("WARNING", results[0]["response"])
+
+    def test_with_journal_license_code_checks_the_code(self):
+        results = self._license_code_results({"license_code": "by-nc"})
+
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("by-nc", results[0]["expected_value"])
+
+    def test_validate_license_code_without_expected_code_warns(self):
+        validator = ArticleLicenseValidation(etree.fromstring(LICENSE_CODE_XML))
+
+        results = list(validator.validate_license_code(None))
+
+        self.assertEqual(1, len(results))
+        self.assertEqual("WARNING", results[0]["response"])
+
+    def test_warning_without_journal_code_is_json_serializable(self):
+        results = self._license_code_results(None)
+
+        self.assertEqual(results[0], json.loads(json.dumps(results[0])))
+
+    def test_incomplete_license_link_still_warns_and_runs_the_other_validations(self):
+        for href in ("http://creativecommons.org", "license.pdf"):
+            with self.subTest(href=href):
+                xml = LICENSE_CODE_XML.replace(
+                    "http://creativecommons.org/licenses/by/4.0/", href
+                )
+                params = get_default_rules()
+                params["journal_data"] = None
+
+                results = list(validate_open_science_actions(etree.fromstring(xml), params))
+                license_code = [
+                    item for item in results
+                    if item["title"] == "Article license code validation"
+                ]
+
+                self.assertEqual(1, len(license_code))
+                self.assertEqual("WARNING", license_code[0]["response"])
+                self.assertIsNone(license_code[0]["got_value"])
+                self.assertIn("edited-by", [item["title"] for item in results])
+
+    def test_incomplete_license_link_with_journal_code_is_critical_and_runs_the_other_validations(self):
+        for href in ("http://creativecommons.org", "license.pdf"):
+            with self.subTest(href=href):
+                xml = LICENSE_CODE_XML.replace(
+                    "http://creativecommons.org/licenses/by/4.0/", href
+                )
+                params = get_default_rules()
+                params["journal_data"] = {"license_code": "by"}
+
+                results = list(validate_open_science_actions(etree.fromstring(xml), params))
+                license_code = [
+                    item for item in results
+                    if item["title"] == "Article license code validation"
+                ]
+
+                self.assertEqual(1, len(license_code))
+                self.assertEqual("CRITICAL", license_code[0]["response"])
+                self.assertEqual("by", license_code[0]["expected_value"])
+                self.assertIsNone(license_code[0]["got_value"])
+                self.assertIn("edited-by", [item["title"] for item in results])

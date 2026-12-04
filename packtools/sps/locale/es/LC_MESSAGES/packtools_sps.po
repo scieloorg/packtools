@@ -554,6 +554,15 @@ msgstr "Proporcionar datos de licencia que sean consistentes con el idioma: {lan
 msgid "Mark license information with <license license-type=\"open-access\" xlink:href={link} xml:lang={lang}><license-p>{license_p}</license-p></license>"
 msgstr "Marque información de licencia con <license license-type=\"open-access\" xlink:href={link} xml:lang={lang}><license-p>{license_p}</license-p></license>"
 
+#: packtools/sps/validation/article_license.py:196
+#, python-brace-format
+msgid "Got {obtained}, but the license code could not be checked because the journal license code was not provided"
+msgstr "Se obtuvo {obtained}, pero no se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista"
+
+#: packtools/sps/validation/article_license.py:201
+msgid "Unable to check the license code because the journal license code was not provided"
+msgstr "No se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista"
+
 #: packtools/sps/validation/article_license.py:252
 #, python-brace-format
 msgid "add <permissions><license xlink:href=\"http://creativecommons.org/licenses/VALUE/4.0/\"> and replace VALUE with {code}"

@@ -1,6 +1,7 @@
 {
     "license_rules": {
         "error_level": "CRITICAL",
+        "unchecked_code_error_level": "WARNING",
         "expected_data": {
             "en": {
                 "lang": "en",
