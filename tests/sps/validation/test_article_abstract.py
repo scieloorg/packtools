@@ -125,6 +125,44 @@ class SummaryAbstractValidationTest(TestCase):
         self.assertEqual(len(p_validations), 0)
 
 
+class SummaryRulesTest(TestCase):
+    """
+    The error levels of In Brief (summary) come from summary_rules.json.
+    """
+
+    xml = """
+        <article article-type="research-article" dtd-version="1.1" specific-use="sps-1.10" xml:lang="en">
+            <front>
+                <article-meta>
+                    <abstract abstract-type="summary" xml:lang="en">
+                        <p>Brief summary text about the research.</p>
+                    </abstract>
+                    <kwd-group xml:lang="en">
+                        <kwd>keyword1</kwd>
+                    </kwd-group>
+                </article-meta>
+            </front>
+        </article>
+    """
+
+    def test_default_rules_include_summary_rules(self):
+        self.assertEqual(
+            {"kwd_error_level": "ERROR", "title_error_level": "ERROR"},
+            get_default_rules()["summary_rules"],
+        )
+
+    def test_summary_error_levels_follow_summary_rules(self):
+        rules = get_default_rules()
+        rules["summary_rules"]["kwd_error_level"] = "CRITICAL"
+        rules["summary_rules"]["title_error_level"] = "WARNING"
+
+        results = list(XMLAbstractsValidation(ET.fromstring(self.xml), rules).validate())
+        response_by_title = {r["title"]: r["response"] for r in results}
+
+        self.assertEqual("CRITICAL", response_by_title["unexpected kwd"])
+        self.assertEqual("WARNING", response_by_title["title"])
+
+
 class SimpleAbstractValidationTest(TestCase):
     """
     Tests for simple/structured abstract validation (no @abstract-type).
