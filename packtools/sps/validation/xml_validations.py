@@ -182,8 +182,10 @@ def validate_bibliographic_strip(xmltree, params):
     validator = IssueValidation(xmltree, rules)
     yield from validator.validate()
 
-    validator = PaginationValidation(xmltree, rules)
-    yield validator.validate()
+    # PaginationValidation.validate() retorna um resultado ou None
+    response = PaginationValidation(xmltree, rules).validate()
+    if response:
+        yield response
 
 
 def validate_funding_data(xmltree, params):

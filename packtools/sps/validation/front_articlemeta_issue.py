@@ -428,6 +428,10 @@ class IssueValidation:
         self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
+        # algumas verificações não se aplicam e retornam None
+        yield from filter(None, self._validate())
+
+    def _validate(self):
         article_meta = _article_meta(self.xml_tree)
         if article_meta is None:
             return

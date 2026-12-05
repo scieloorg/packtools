@@ -1,5 +1,25 @@
 # History
 
+## Unreleased
+
+* Validações (`packtools.sps.validation`) refatoradas para validar direto na
+  árvore XML, sem `packtools.sps.models` (épico #1535). Cada resultado ganha
+  `xpath`, `line`, `xml` e `related`, e as mensagens trazem a linha, o problema
+  e como corrigir, em inglês, português e espanhol. As chaves anteriores do
+  resultado continuam; mudam o texto de `message`/`advice` e o conteúdo de
+  `data`.
+* `xml_node.with_file_lines(xml_with_pre)` faz `line` ser a linha do arquivo
+  XML original.
+* Novo grupo de validação "alternatives"; verificações duplicadas entre
+  módulos passam a ser informadas uma vez só; dezenas de correções.
+* `article_doi_rules["skip_doi_check"]` passa a ser respeitado (o Crossref não
+  é mais consultado por padrão).
+* Removidos `validation/article.py`, `article_license.py`, `journal.py`,
+  `preprint.py`, `basefn.py`, `bibliographic_strip_rules.json` e as classes de
+  validação por item; obsoletas `utils.build_response`, `format_response` e
+  `format_advice`.
+* Guia de migração: `docs/validation_migration.rst`.
+
 ## 2.7.2 (2021-06-28)
 
 * Considere there are more allowed children elements of `xref` (#267)

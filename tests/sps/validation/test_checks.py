@@ -158,6 +158,22 @@ class ValueTest(BaseTest):
         )
         self.assertEqual("OK", response["response"])
 
+    def test_allowed_value_ok_message_lists_values(self):
+        response = checks.allowed_value(
+            self.figs[2], "fig-type", ["graphic", "chart"], "ERROR"
+        )
+        self.assertEqual("Line 6: Got chart, expected graphic, chart", response["message"])
+
+    def test_allowed_value_accepts_example(self):
+        response = checks.allowed_value(
+            self.figs[1], "fig-type", ["chart"], "ERROR", example='<fig fig-type="chart">'
+        )
+        self.assertTrue(response["advice"].endswith('Example: <fig fig-type="chart">'))
+        response = checks.allowed_value(
+            self.figs[0], "fig-type", ["chart"], "ERROR", example='<fig fig-type="chart">'
+        )
+        self.assertEqual("ERROR", response["response"])
+
     def test_allowed_value_absent_and_optional(self):
         self.assertIsNone(
             checks.allowed_value(self.figs[1], "fig-type", ["chart"], "ERROR", required=False)
