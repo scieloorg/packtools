@@ -72,6 +72,76 @@ def metadata_by_lang(xmltree):
     return found
 
 
+def validate_metadata_lang_has_title(lang, nodes, error_level="ERROR"):
+    """Cada idioma dos metadados tem título (``<article-title>`` ou ``<trans-title-group>``)."""
+    abstracts = nodes["abstract"]
+    kwd_groups = nodes["kwd-group"]
+    others = abstracts + kwd_groups
+    if nodes["title"]:
+        return None
+    return result(
+        (nodes["document"] or others)[0],
+        title="title in the language of the metadata",
+        item="article-title",
+        sub_item=lang,
+        validation_type="match",
+        is_valid=False,
+        error_level=error_level,
+        problem=N_('{element} is in the language "{lang}", but there is no title in "{lang}"'),
+        advice=N_('Add the title in "{lang}". In <article> and in <sub-article> use <article-title>; for other languages, use <trans-title-group xml:lang="{lang}"><trans-title>...</trans-title></trans-title-group> in <title-group>'),
+        params={"lang": lang},
+        expected=f"title in {lang}",
+        obtained=None,
+        related=others[1:] if not nodes["document"] else others,
+    )
+
+
+def validate_abstract_has_kwd_group_in_same_lang(lang, nodes, error_level="ERROR"):
+    """Resumo tem ``<kwd-group>`` no mesmo idioma."""
+    abstracts = nodes["abstract"]
+    kwd_groups = nodes["kwd-group"]
+    if not abstracts or kwd_groups:
+        return None
+    return result(
+        abstracts[0],
+        title="keywords in the language of the abstract",
+        item="kwd-group",
+        sub_item=lang,
+        validation_type="match",
+        is_valid=False,
+        error_level=error_level,
+        problem=N_('{element} is the abstract in "{lang}", but there are no keywords in "{lang}"'),
+        advice=N_('Add the keywords in "{lang}" after the abstract. Example: <kwd-group xml:lang="{lang}"><title>Keywords</title><kwd>...</kwd></kwd-group>'),
+        params={"lang": lang},
+        expected=f"kwd-group in {lang}",
+        obtained=None,
+        related=abstracts[1:],
+    )
+
+
+def validate_kwd_group_has_abstract_in_same_lang(lang, nodes, error_level="ERROR"):
+    """``<kwd-group>`` tem resumo no mesmo idioma."""
+    abstracts = nodes["abstract"]
+    kwd_groups = nodes["kwd-group"]
+    if not kwd_groups or abstracts:
+        return None
+    return result(
+        kwd_groups[0],
+        title="abstract in the language of the keywords",
+        item="abstract",
+        sub_item=lang,
+        validation_type="match",
+        is_valid=False,
+        error_level=error_level,
+        problem=N_('{element} has keywords in "{lang}", but there is no abstract in "{lang}"'),
+        advice=N_('Add the abstract in "{lang}" (<abstract> or <trans-abstract xml:lang="{lang}">) or, if the document has no abstract in "{lang}", remove these keywords'),
+        params={"lang": lang},
+        expected=f"abstract in {lang}",
+        obtained=None,
+        related=kwd_groups[1:],
+    )
+
+
 class MetadataLanguagesValidation:
     """Valida a correspondência de idiomas entre título, resumo e palavras-chave."""
 
@@ -80,56 +150,10 @@ class MetadataLanguagesValidation:
 
     def validate(self, error_level="ERROR"):
         for lang, nodes in metadata_by_lang(self.xml_tree).items():
-            titles = nodes["title"]
-            abstracts = nodes["abstract"]
-            kwd_groups = nodes["kwd-group"]
-            others = abstracts + kwd_groups
-
-            if not titles:
-                yield result(
-                    (nodes["document"] or others)[0],
-                    title="title in the language of the metadata",
-                    item="article-title",
-                    sub_item=lang,
-                    validation_type="match",
-                    is_valid=False,
-                    error_level=error_level,
-                    problem=N_('{element} is in the language "{lang}", but there is no title in "{lang}"'),
-                    advice=N_('Add the title in "{lang}". In <article> and in <sub-article> use <article-title>; for other languages, use <trans-title-group xml:lang="{lang}"><trans-title>...</trans-title></trans-title-group> in <title-group>'),
-                    params={"lang": lang},
-                    expected=f"title in {lang}",
-                    obtained=None,
-                    related=others[1:] if not nodes["document"] else others,
-                )
-            if abstracts and not kwd_groups:
-                yield result(
-                    abstracts[0],
-                    title="keywords in the language of the abstract",
-                    item="kwd-group",
-                    sub_item=lang,
-                    validation_type="match",
-                    is_valid=False,
-                    error_level=error_level,
-                    problem=N_('{element} is the abstract in "{lang}", but there are no keywords in "{lang}"'),
-                    advice=N_('Add the keywords in "{lang}" after the abstract. Example: <kwd-group xml:lang="{lang}"><title>Keywords</title><kwd>...</kwd></kwd-group>'),
-                    params={"lang": lang},
-                    expected=f"kwd-group in {lang}",
-                    obtained=None,
-                    related=abstracts[1:],
-                )
-            if kwd_groups and not abstracts:
-                yield result(
-                    kwd_groups[0],
-                    title="abstract in the language of the keywords",
-                    item="abstract",
-                    sub_item=lang,
-                    validation_type="match",
-                    is_valid=False,
-                    error_level=error_level,
-                    problem=N_('{element} has keywords in "{lang}", but there is no abstract in "{lang}"'),
-                    advice=N_('Add the abstract in "{lang}" (<abstract> or <trans-abstract xml:lang="{lang}">) or, if the document has no abstract in "{lang}", remove these keywords'),
-                    params={"lang": lang},
-                    expected=f"abstract in {lang}",
-                    obtained=None,
-                    related=kwd_groups[1:],
-                )
+            for response in (
+                validate_metadata_lang_has_title(lang, nodes, error_level),
+                validate_abstract_has_kwd_group_in_same_lang(lang, nodes, error_level),
+                validate_kwd_group_has_abstract_in_same_lang(lang, nodes, error_level),
+            ):
+                if response:
+                    yield response
