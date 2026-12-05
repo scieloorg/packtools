@@ -2089,3 +2089,180 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "\"{value}\" looks like an article number: identify it with <elocation-id> instead of {tag}. Example: <elocation-id>{value}</elocation-id>"
+msgstr "\"{value}\" parece um número de artigo: identifique-o com <elocation-id> em vez de {tag}. Exemplo: <elocation-id>{value}</elocation-id>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "\"{value}\" has more than one page: identify the first page with <fpage> and the last page with <lpage>"
+msgstr "\"{value}\" tem mais de uma página: identifique a primeira página com <fpage> e a última com <lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep in {tag} only the page number, for example <fpage>15</fpage>, and remove the other characters"
+msgstr "Deixe em {tag} só o número da página, por exemplo <fpage>15</fpage>, e remova os demais caracteres"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If \"{value}\" is the article number, identify it with <elocation-id> instead of <fpage>: <elocation-id>{value}</elocation-id>. Otherwise, add <lpage> with the last page"
+msgstr "Se \"{value}\" é o número do artigo, identifique-o com <elocation-id> em vez de <fpage>: <elocation-id>{value}</elocation-id>. Caso contrário, acrescente <lpage> com a última página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If \"{value}\" is the total number of pages, identify it with <size units=\"pages\"> instead of <fpage>: <size units=\"pages\">{value}</size>. Otherwise, add <lpage> with the last page"
+msgstr "Se \"{value}\" é o total de páginas, identifique-o com <size units=\"pages\"> em vez de <fpage>: <size units=\"pages\">{value}</size>. Caso contrário, acrescente <lpage> com a última página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add <lpage> with the last page after {element}. If the reference has only one page, repeat it: <lpage>{value}</lpage>"
+msgstr "Acrescente <lpage> com a última página depois de {element}. Se a referência tem uma só página, repita-a: <lpage>{value}</lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The text \"{text}\" before {element} is not identified"
+msgstr "O texto \"{text}\" antes de {element} não está identificado"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Put the text and the link inside <comment>. Example: <comment>{text} {ext_link}</comment>"
+msgstr "Coloque o texto e o link dentro de <comment>. Exemplo: <comment>{text} {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} does not have a list of references (<ref-list> in <back>)"
+msgstr "{element} não tem lista de referências (<ref-list> em <back>)"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add <ref-list> to <back> with the references cited in the document, each one in a <ref>. If the document has no references, check whether article-type=\"{article_type}\" is correct"
+msgstr "Acrescente <ref-list> em <back> com as referências citadas no documento, cada uma em um <ref>. Se o documento não tem referências, verifique se article-type=\"{article_type}\" está correto"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has no <ref>"
+msgstr "{element} não tem <ref>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add the references inside {element}, each one in a <ref>, or remove the empty {element}"
+msgstr "Acrescente as referências dentro de {element}, cada uma em um <ref>, ou remova o {element} vazio"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The reference year {year} is later than {limit}: the document was published in {citing_year} and a reference can be at most {max_years} year(s) later"
+msgstr "O ano da referência, {year}, é posterior a {limit}: o documento foi publicado em {citing_year} e uma referência pode ser no máximo {max_years} ano(s) posterior"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Check the year of the reference. If {year} is correct, check the publication year of the document in <pub-date>"
+msgstr "Confira o ano da referência. Se {year} está correto, confira o ano de publicação do documento em <pub-date>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} is empty and the text \"{text}\" before the link is outside it"
+msgstr "{element} está vazio e o texto \"{text}\" antes do link está fora dele"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Move the text and the link into <comment>. Example: <comment>{text} {ext_link}</comment>"
+msgstr "Mova o texto e o link para dentro de <comment>. Exemplo: <comment>{text} {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Remove the empty <comment> or put inside it the text that comes before the link, together with the link. Example: <comment>Available from: {ext_link}</comment>"
+msgstr "Remova o <comment> vazio ou coloque nele o texto que vem antes do link, junto com o link. Exemplo: <comment>Disponível em: {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has the link but no text before it"
+msgstr "{element} tem o link, mas nenhum texto antes dele"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If the reference has a text before the link (for example, \"Available from:\"), put it inside <comment> before the link. Otherwise, remove <comment> and keep only {ext_link}"
+msgstr "Se a referência tem um texto antes do link (por exemplo, \"Disponível em:\"), coloque-o dentro de <comment> antes do link. Caso contrário, remova <comment> e mantenha só {ext_link}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}) and remove the others"
+msgstr "Mantenha só um {child} em {container} (linhas {lines}) e remova os demais"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add {child} inside {element}, with each part of the reference (authors, title, source, year...) identified by its own element"
+msgstr "Acrescente {child} dentro de {element}, com cada parte da referência (autores, título, fonte, ano...) identificada pelo seu elemento"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add {child} inside {element} with the full text of the reference, as it appears in the document"
+msgstr "Acrescente {child} dentro de {element} com o texto completo da referência, como aparece no documento"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has no authors"
+msgstr "{element} não tem autores"
+
+#: packtools/sps/validation/references.py
+msgid "Identify the authors inside <person-group person-group-type=\"author\">: each person with <name> (<surname> and <given-names>) and each institution with <collab>"
+msgstr "Identifique os autores dentro de <person-group person-group-type=\"author\">: cada pessoa com <name> (<surname> e <given-names>) e cada instituição com <collab>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The reference has {element} but no <lpage>"
+msgstr "A referência tem {element}, mas não tem <lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has {length} characters, but Crossref accepts at most {max_length}"
+msgstr "{element} tem {length} caracteres, mas o Crossref aceita no máximo {max_length}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep only the value of {tag} (at most {max_length} characters). If \"{value}\" has other information, identify it with the appropriate element or move it to <comment>"
+msgstr "Deixe só o valor de {tag} (no máximo {max_length} caracteres). Se \"{value}\" tem outras informações, identifique-as com o elemento adequado ou mova-as para <comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "In documents with DTD version {dtd_version}, the title of a part of a book is identified with <part-title>, not with {element}"
+msgstr "Em documentos com a versão {dtd_version} da DTD, o título de uma parte de livro é identificado com <part-title>, e não com {element}"
+
+#: packtools/sps/validation/references.py
+msgid "Replace <chapter-title> with <part-title>"
+msgstr "Substitua <chapter-title> por <part-title>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} is not allowed in <mixed-citation>"
+msgstr "{element} não é permitido em <mixed-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Remove the tag {tag} and keep its text. In <mixed-citation> only these elements are allowed: {allowed}"
+msgstr "Remova a marcação {tag} e mantenha o texto dela. Em <mixed-citation> só são permitidos estes elementos: {allowed}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The text \"{text}\" of {element} is not identified in <element-citation>"
+msgstr "O texto \"{text}\" de {element} não está identificado em <element-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Check whether \"{text}\" is part of the reference (for example, a page, a volume, a title or a DOI) and identify it with the corresponding element inside <element-citation>"
+msgstr "Verifique se \"{text}\" faz parte da referência (por exemplo, página, volume, título ou DOI) e identifique-o com o elemento correspondente dentro de <element-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a page number"
+msgstr "O conteúdo \"{value}\" de {element} não é um número de página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} does not have <surname>"
+msgstr "{element} não tem <surname>"
+
+#: packtools/sps/validation/references.py
+msgid "Identify the author's last name with <surname> inside <name>. Example: <name><surname>Silva</surname><given-names>J</given-names></name>"
+msgstr "Identifique o sobrenome do autor com <surname> dentro de <name>. Exemplo: <name><surname>Silva</surname><given-names>J</given-names></name>"
