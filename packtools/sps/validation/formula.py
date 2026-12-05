@@ -57,7 +57,36 @@ def _id_with_prefix(node, prefix, error_level, title="@id prefix"):
     )
 
 
-def validate_codification(formula, rules):
+def formula_nodes(xml_tree, tag):
+    """Nós ``tag`` do artigo e de cada ``<sub-article>``, cada um uma só vez."""
+    return [node for doc in documents(xml_tree) for node in own(doc, f".//{tag}")]
+
+
+def validate_formula_has_id(formula, rules):
+    """``<disp-formula>`` e ``<inline-formula>`` devem ter ``@id``."""
+    example_id = "e1" if formula.tag == "disp-formula" else "if1"
+    yield checks.required_attribute(
+        formula, "id", rules["id_error_level"], example=f'<{formula.tag} id="{example_id}">'
+    )
+
+
+def validate_disp_formula_id_format(formula, rules):
+    """O ``@id`` de ``<disp-formula>`` deve começar por "e"."""
+    if formula.tag == "disp-formula":
+        response = _id_with_prefix(formula, "e", rules["id_prefix_error_level"])
+        if response:
+            yield response
+
+
+def validate_disp_formula_has_label(formula, rules):
+    """``<disp-formula>`` deve ter ``<label>``."""
+    if formula.tag == "disp-formula":
+        yield checks.required_element(
+            formula, "label", rules["label_error_level"], example="<label>(1)</label>"
+        )
+
+
+def validate_formula_has_mml_math_or_tex_math(formula, rules):
     """A fórmula deve estar codificada em ``<mml:math>`` ou ``<tex-math>``."""
     yield checks.required_element(
         formula,
@@ -70,38 +99,51 @@ def validate_codification(formula, rules):
         advice=N_("Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"),
     )
 
-    for math in formula.xpath(".//mml:math", namespaces=NAMESPACES):
-        yield checks.required_attribute(
-            math, "id", rules["mml_math_id_error_level"], example='<mml:math id="m1">',
-            title="mml:math @id",
-        )
-        response = _id_with_prefix(
-            math, "m", rules["mml_math_id_prefix_error_level"], title="mml:math @id prefix"
-        )
-        if response:
-            yield response
 
+def validate_mml_math_has_id(math, rules):
+    """``<mml:math>`` deve ter ``@id``."""
+    yield checks.required_attribute(
+        math, "id", rules["mml_math_id_error_level"], example='<mml:math id="m1">',
+        title="mml:math @id",
+    )
+
+
+def validate_mml_math_id_format(math, rules):
+    """O ``@id`` de ``<mml:math>`` deve começar por "m"."""
+    response = _id_with_prefix(
+        math, "m", rules["mml_math_id_prefix_error_level"], title="mml:math @id prefix"
+    )
+    if response:
+        yield response
+
+
+def validate_formula_has_mml_math_with_tex_math(formula, rules):
+    """
+    Fórmula em ``<tex-math>`` deve ter também ``<mml:math>``, legível por
+    leitores de tela.
+    """
     tex = formula.find(".//tex-math")
-    if tex is not None:
-        maths = formula.xpath(".//mml:math", namespaces=NAMESPACES)
-        yield result(
-            tex,
-            title="MathML recommendation",
-            item=formula.tag,
-            sub_item="mml:math",
-            validation_type="exist",
-            is_valid=bool(maths),
-            error_level=rules["mathml_error_level"],
-            expected="<mml:math>",
-            obtained=start_tag(maths[0]) if maths else None,
-            related=[formula],
-            problem=N_("{container} has the formula only in LaTeX ({element}), which screen readers cannot read"),
-            advice=N_("For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"),
-            params={"container": start_tag(formula)},
-        )
+    if tex is None:
+        return
+    maths = formula.xpath(".//mml:math", namespaces=NAMESPACES)
+    yield result(
+        tex,
+        title="MathML recommendation",
+        item=formula.tag,
+        sub_item="mml:math",
+        validation_type="exist",
+        is_valid=bool(maths),
+        error_level=rules["mathml_error_level"],
+        expected="<mml:math>",
+        obtained=start_tag(maths[0]) if maths else None,
+        related=[formula],
+        problem=N_("{container} has the formula only in LaTeX ({element}), which screen readers cannot read"),
+        advice=N_("For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"),
+        params={"container": start_tag(formula)},
+    )
 
 
-def validate_alternatives(formula, rules):
+def validate_formula_versions_are_inside_alternatives(formula, rules):
     """Duas ou mais representações da fórmula devem estar em ``<alternatives>``."""
     loose = formula.xpath(REPRESENTATIONS, namespaces=NAMESPACES)
     if len(loose) > 1:
@@ -126,21 +168,23 @@ def validate_alternatives(formula, rules):
         )
 
 
-def validate_formula(formula, rules):
-    """Valida um ``<disp-formula>`` ou ``<inline-formula>``."""
-    example_id = "e1" if formula.tag == "disp-formula" else "if1"
-    yield checks.required_attribute(
-        formula, "id", rules["id_error_level"], example=f'<{formula.tag} id="{example_id}">'
-    )
-    if formula.tag == "disp-formula":
-        response = _id_with_prefix(formula, "e", rules["id_prefix_error_level"])
-        if response:
-            yield response
+def validate_document_has_formula(xml_tree, formula_tag, rules):
+    """
+    Documentos dos tipos em ``rules["article_types_requires"]`` devem ter
+    ``formula_tag`` (``disp-formula`` ou ``inline-formula``).
+    """
+    root = root_of(xml_tree)
+    if article_type(root) in rules["article_types_requires"] and not formula_nodes(xml_tree, formula_tag):
         yield checks.required_element(
-            formula, "label", rules["label_error_level"], example="<label>(1)</label>"
+            root,
+            f".//{formula_tag}",
+            rules["absent_error_level"],
+            title=formula_tag,
+            item=formula_tag,
+            problem=N_("{element} has no {child}, but documents of type {article_type} usually have formulas"),
+            advice=N_("If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"),
+            params={"article_type": article_type(root)},
         )
-    yield from validate_codification(formula, rules)
-    yield from validate_alternatives(formula, rules)
 
 
 class _ArticleFormulaValidation:
@@ -151,24 +195,17 @@ class _ArticleFormulaValidation:
         self.rules = {**DEFAULT_RULES, **(rules or {})}
 
     def validate(self):
-        formulas = [
-            node for doc in documents(self.xml_tree) for node in own(doc, f".//{self.tag}")
-        ]
-        for formula in formulas:
-            yield from validate_formula(formula, self.rules)
-
-        root = root_of(self.xml_tree)
-        if not formulas and article_type(root) in self.rules["article_types_requires"]:
-            yield checks.required_element(
-                root,
-                f".//{self.tag}",
-                self.rules["absent_error_level"],
-                title=self.tag,
-                item=self.tag,
-                problem=N_("{element} has no {child}, but documents of type {article_type} usually have formulas"),
-                advice=N_("If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"),
-                params={"article_type": article_type(root)},
-            )
+        for formula in formula_nodes(self.xml_tree, self.tag):
+            yield from validate_formula_has_id(formula, self.rules)
+            yield from validate_disp_formula_id_format(formula, self.rules)
+            yield from validate_disp_formula_has_label(formula, self.rules)
+            yield from validate_formula_has_mml_math_or_tex_math(formula, self.rules)
+            for math in formula.xpath(".//mml:math", namespaces=NAMESPACES):
+                yield from validate_mml_math_has_id(math, self.rules)
+                yield from validate_mml_math_id_format(math, self.rules)
+            yield from validate_formula_has_mml_math_with_tex_math(formula, self.rules)
+            yield from validate_formula_versions_are_inside_alternatives(formula, self.rules)
+        yield from validate_document_has_formula(self.xml_tree, self.tag, self.rules)
 
 
 class ArticleDispFormulaValidation(_ArticleFormulaValidation):
