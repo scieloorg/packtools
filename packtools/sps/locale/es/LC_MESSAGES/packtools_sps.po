@@ -1974,3 +1974,243 @@ msgstr "{identifier} inigualable: {value}. Se esperaba uno de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} inigualable: {value}. Esperado {expected}"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Línea {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} no tiene el atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Agregue el atributo {attribute} a {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} no tiene {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Agregue {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Sustituya \"{value}\" por uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "El contenido \"{value}\" de {element} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vacío"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Complete {element} con uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que también se usa en la(s) línea(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} debe usarse una sola vez. Cambie \"{value}\" para que sea diferente en cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} hace referencia a \"{rid}\", pero no existe ningún elemento con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique que \"{rid}\" esté escrito exactamente como el id del elemento referenciado. Si ese elemento no existe, agréguelo con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tiene {count} {child}, pero solo se permite uno"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenga solo un {child} en {container} (líneas {lines}): una los contenidos o elimine los sobrantes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} no está permitido en {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The day \"{value}\" of {date} does not exist in {month}/{year}"
+msgstr "El día \"{value}\" de {date} no existe en {month}/{year}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <day> of {date} with a day that exists in {month}/{year}"
+msgstr "Corrija <day> de {date} con un día que exista en {month}/{year}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "{element} does not have the publication date of the document (<pub-date date-type=\"pub\">)"
+msgstr "{element} no tiene la fecha de publicación del documento (<pub-date date-type=\"pub\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "{element} does not have the date of the issue (<pub-date date-type=\"collection\">)"
+msgstr "{element} no tiene la fecha del número (<pub-date date-type=\"collection\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The publication date {date} is later than {limit} (today, {today}, plus {days} days)"
+msgstr "La fecha de publicación {date} es posterior a {limit} (hoy, {today}, más {days} días)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check <day>, <month> and <year> of {element}: a document with a future publication date is not shown on the website"
+msgstr "Verifique <day>, <month> y <year> de {element}: un documento con fecha de publicación futura no aparece en el sitio"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The publication date {date} is more than {months} months before the year of the issue ({year}, in <pub-date date-type=\"collection\">)"
+msgstr "La fecha de publicación {date} es más de {months} meses anterior al año del número ({year}, en <pub-date date-type=\"collection\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check the publication date in {element} and the year of the issue in <pub-date date-type=\"collection\">: one of them may be wrong"
+msgstr "Verifique la fecha de publicación en {element} y el año del número en <pub-date date-type=\"collection\">: uno de ellos puede estar equivocado"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The month \"{value}\" of {date} does not exist"
+msgstr "El mes \"{value}\" de {date} no existe"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <month> of {date} with a number from 01 to 12"
+msgstr "Corrija <month> de {date} con un número de 01 a 12"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "There is more than one <pub-date date-type=\"{date_type}\"> (lines {lines}); only one is allowed"
+msgstr "Hay más de un <pub-date date-type=\"{date_type}\"> (líneas {lines}); solo se permite uno"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Keep only one <pub-date date-type=\"{date_type}\"> and remove the others"
+msgstr "Mantenga solo un <pub-date date-type=\"{date_type}\"> y elimine los demás"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The year {year} of the issue is later than {limit}"
+msgstr "El año {year} del número es posterior a {limit}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check the year of the issue in {date}: it can be at most the next year ({limit})"
+msgstr "Verifique el año del número en {date}: puede ser como máximo el año próximo ({limit})"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than {limit} (the validation date, {today}, plus {days} days)"
+msgstr "La fecha {date} de {element} es posterior a {limit} (la fecha de la validación, {today}, más {days} días)"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than the publication date of the document ({limit}, in <pub-date date-type=\"pub\">)"
+msgstr "La fecha {date} de {element} es posterior a la fecha de publicación del documento ({limit}, en <pub-date date-type=\"pub\">)"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than the limit date {limit} defined in the validation rules"
+msgstr "La fecha {date} de {element} es posterior a la fecha límite {limit} definida en las reglas de validación"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check <day>, <month> and <year> of {element}. If the date is correct, check the publication date of the document"
+msgstr "Verifique <day>, <month> y <year> de {element}. Si la fecha es correcta, verifique la fecha de publicación del documento"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required for documents of type {article_type}"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria para documentos del tipo {article_type}"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required because the document has <related-article related-article-type=\"{related_type}\">"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria porque el documento tiene <related-article related-article-type=\"{related_type}\">"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Add the date inside <history>. Example: <history>{example}</history>"
+msgstr "Agregue la fecha dentro de <history>. Ejemplo: <history>{example}</history>"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have {child}; this type of date must have day, month and year"
+msgstr "{element} no tiene {child}; este tipo de fecha debe tener día, mes y año"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is earlier than {other_date} of <date date-type=\"{other_type}\">, but \"{other_type}\" comes before \"{date_type}\""
+msgstr "La fecha {date} de {element} es anterior a {other_date} de <date date-type=\"{other_type}\">, pero \"{other_type}\" va antes de \"{date_type}\""
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}"
+msgstr "Verifique las fechas de {element} y de <date date-type=\"{other_type}\">. Los eventos de <history> siguen este orden: {order}"
