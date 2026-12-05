@@ -29,11 +29,7 @@ from packtools.sps.validation.front_articlemeta_issue import (
     IssueValidation,
 )
 from packtools.sps.validation.funding_group import FundingGroupValidation
-from packtools.sps.validation.journal_meta import (
-    JournalIdValidation,
-    PublisherNameValidation,
-    TitleValidation,
-)
+from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.metadata_langs import MetadataLanguagesValidation
 from packtools.sps.validation.peer_review import XMLPeerReviewValidation
 from packtools.sps.validation.references import ReferencesValidation
@@ -254,37 +250,10 @@ def validate_funding_data(xmltree, params):
 
 
 def validate_journal_meta(xmltree, params):
-    # FIXME nome dos métodos devem ser verbos validate()
-
-    try:
-        journal_data = params["journal_data"]
-        if not journal_data:
-            return
-    except KeyError:
-        return
-
-    journal_rules = params["journal_rules"]
-    validator = TitleValidation(xmltree)
-
-    yield from validator.abbreviated_journal_title_validation(
-        expected_value=journal_data["abbrev_journal_title"],
-        error_level=journal_rules["abbrev_journal_title_error_level"],
+    validator = XMLJournalMetaValidation(
+        xmltree, params.get("journal_rules"), params.get("journal_data")
     )
-
-    validator = PublisherNameValidation(xmltree)
-    yield from validator.validate_publisher_names(
-        publisher_name_list=journal_data["publisher_name_list"],
-        error_level=journal_rules["publisher_name_error_level"],
-    )
-
-    try:
-        validator = JournalIdValidation(xmltree)
-        yield from validator.nlm_ta_id_validation(
-            expected_value=journal_data["nlm_journal_title"],
-            error_level=journal_rules["nlm_journal_title_error_level"],
-        )
-    except (TypeError, KeyError):
-        pass
+    yield from validator.validate()
 
 
 def validate_metadata_languages(xmltree, params):

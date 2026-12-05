@@ -2089,3 +2089,53 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", but the journal is registered with \"{expected}\""
+msgstr "{element} tem \"{value}\", mas o periódico está registrado com \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with \"{expected}\""
+msgstr "Substitua \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Correct \"{value}\": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X"
+msgstr "Corrija \"{value}\": o ISSN tem 4 dígitos, um hífen e mais 4 caracteres (dígitos, ou X como o último), por exemplo 1234-567X"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Keep only one <issn pub-type=\"{value}\">. Use pub-type=\"epub\" for the electronic ISSN and pub-type=\"ppub\" for the print ISSN"
+msgstr "Mantenha apenas um <issn pub-type=\"{value}\">. Use pub-type=\"epub\" para o ISSN eletrônico e pub-type=\"ppub\" para o ISSN impresso"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <journal-id journal-id-type=\"nlm-ta\">, but the journal is registered with the NLM title \"{expected}\""
+msgstr "{element} não tem <journal-id journal-id-type=\"nlm-ta\">, mas o periódico está registrado com o título NLM \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> inside {element}"
+msgstr "Adicione <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> dentro de {element}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not a publisher registered for the journal ({registered})"
+msgstr "{element} tem \"{value}\", que não é uma editora registrada para o periódico ({registered})"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the publisher name exactly as registered: {registered}"
+msgstr "Substitua \"{value}\" pelo nome da editora exatamente como registrado: {registered}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have the publisher \"{expected}\", registered for the journal"
+msgstr "{element} não tem a editora \"{expected}\", registrada para o periódico"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <publisher-name>{expected}</publisher-name> inside {element}"
+msgstr "Adicione <publisher-name>{expected}</publisher-name> dentro de {element}"
