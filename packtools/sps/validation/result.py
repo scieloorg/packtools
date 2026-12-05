@@ -1,0 +1,118 @@
+"""
+Resultado de uma validação.
+
+Todo resultado tem as chaves:
+
+- ``title``, ``item``, ``sub_item``, ``validation_type``: identificam a
+  verificação;
+- ``response``: ``OK`` ou o nível do problema (``CRITICAL``, ``ERROR``,
+  ``WARNING``, ``INFO``);
+- ``parent``, ``parent_id``, ``parent_article_type``, ``parent_lang``: o
+  documento (``<article>``, ``<sub-article>``, ``<response>``) a que o nó
+  pertence;
+- ``xpath``, ``line``, ``xml``: o nó com problema (``xml`` é a marca de
+  abertura) e ``related``: os nós relacionados;
+- ``expected_value``, ``got_value``: o valor esperado e o encontrado;
+- ``message``: o problema, começando pela linha do XML, e ``advice``: como
+  corrigir (``None`` nos resultados ``OK``). Já vêm formatados no idioma
+  ativo (``packtools.sps.i18n.set_locale``; inglês se nenhum foi escolhido).
+"""
+
+from packtools.sps import i18n
+from packtools.sps.validation.utils import _normalize_message_value
+from packtools.sps.validation.xml_node import context, location
+
+
+def N_(message):
+    """
+    Marca ``message`` para extração pelo Babel sem traduzir; a tradução é
+    feita por ``result``.
+    """
+    return message
+
+
+LINE = N_("Line {line}:")
+OK = N_("Got {obtained}, expected {expected}")
+
+
+def _format(template, params):
+    try:
+        return template.format(**params)
+    except (KeyError, IndexError, ValueError):
+        return template
+
+
+def _text(template, params, prefix=None):
+    """Texto no idioma ativo, formatado com ``params``."""
+    text = f"{i18n._(prefix)} {i18n._(template)}" if prefix else i18n._(template)
+    return _format(text, params)
+
+
+def result(
+    node,
+    *,
+    title,
+    item,
+    validation_type,
+    is_valid,
+    error_level,
+    problem,
+    advice,
+    params=None,
+    sub_item=None,
+    expected=None,
+    obtained=None,
+    related=None,
+):
+    """
+    Monta o resultado da validação de ``node``.
+
+    Parameters
+    ----------
+    node : lxml.etree._Element
+        O nó com problema (ou, se algo falta, o elemento onde deveria estar).
+    problem, advice : str
+        Modelos em inglês (marcados com ``N_``) da descrição do problema e da
+        orientação de correção. Podem usar ``{line}``, ``{element}`` (marca
+        de abertura de ``node``) e as chaves de ``params``.
+    related : list of lxml.etree._Element
+        Outros nós envolvidos no problema (o ``@id`` repetido, o destino de
+        um ``<xref>``, o original de uma tradução...).
+    """
+    where = location(node)
+    params = {
+        "line": where["line"],
+        "element": where["xml"],
+        **(params or {}),
+    }
+    params = _normalize_message_value(params)
+
+    if is_valid:
+        message = _text(
+            OK,
+            {
+                "line": where["line"],
+                "obtained": _normalize_message_value(str(obtained)),
+                "expected": _normalize_message_value(str(expected)),
+            },
+            LINE,
+        )
+        advice_text = None
+    else:
+        message = _text(problem, params, LINE)
+        advice_text = _text(advice, params)
+
+    return {
+        "title": title,
+        **context(node),
+        "item": item,
+        "sub_item": sub_item,
+        "validation_type": validation_type,
+        "response": "OK" if is_valid else error_level,
+        "expected_value": expected,
+        "got_value": obtained,
+        "message": message,
+        "advice": advice_text,
+        **where,
+        "related": [location(other) for other in related or [] if other is not None],
+    }
