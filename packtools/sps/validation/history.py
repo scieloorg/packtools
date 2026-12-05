@@ -1,33 +1,62 @@
 """
-Validations for the <history> element according to SPS 1.10 specification.
+Validação de ``<history>`` e de suas ``<date>`` (SPS 1.10).
 
-This module implements validations for the <history> element, which groups
-historical dates for documents (received, accepted, revised, preprint, corrections,
-retractions, etc.).
+Em cada documento (``<article-meta>`` do artigo e ``<front-stub>`` de cada
+``<sub-article>``/``<response>``):
 
-Reference: https://docs.google.com/document/d/1GTv4Inc2LS_AXY-ToHT3HmO66UT0VAHWJNOIqzBNSgA/edit?tab=t.0#heading=h.history
+- no máximo um ``<history>``;
+- ``@date-type`` presente, com valor permitido e sem repetição;
+- ``<year>`` em toda data; dia, mês e ano nas datas de
+  ``complete_date_required_types``; formato das partes e data existente
+  (``dates.validate_date_parts``);
+- datas obrigatórias: as de ``date_list`` com ``required`` (exceto nos tipos
+  de documento isentos), ``required_events``, a do tipo de documento
+  (``required_history_events_for_article_type``) e as exigidas por
+  ``<related-article>`` (``required_history_events_for_related_article_type``).
+  Uma tradução sem ``<history>`` usa as datas do original e não é cobrada;
+- datas anteriores à publicação (``pre_pub_ordered_events``) até a data de
+  publicação; as demais até a data limite (``limit_date`` ou hoje mais
+  ``limit_date_tolerance_days`` dias);
+- eventos em ordem cronológica (``pre_pub_ordered_events`` seguido de
+  ``pos_pub_ordered_events``).
+
+``<pub-date>`` é validado em ``dates.py``.
 """
 
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
+from datetime import date, timedelta
 
+from packtools.sps.validation import checks
+from packtools.sps.validation.dates import (
+    DEFAULT_RULES as DATE_RULES,
+    date_value,
+    publication_date,
+    today,
+    validate_date_parts,
+)
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    article_type,
+    documents,
+    is_translation,
+    metadata,
+)
 
-# Allowed values for @date-type according to SPS 1.10
+# valores de @date-type segundo SPS 1.10
 ALLOWED_DATE_TYPES = [
-    "received",  # Date manuscript was received
-    "accepted",  # Date manuscript was accepted
-    "corrected",  # Date of approval of Errata or Addendum
-    "expression-of-concern",  # Date of approval of Expression of Concern
-    "pub",  # Publication date
-    "preprint",  # Date published as preprint
-    "resubmitted",  # Date manuscript was resubmitted
-    "retracted",  # Date of approval of retraction
-    "rev-recd",  # Date revised manuscript was received
-    "rev-request",  # Date revisions were requested
-    "reviewer-report-received",  # Date reviewer report was received (exclusive for @article-type="reviewer-report")
+    "received",
+    "accepted",
+    "corrected",
+    "expression-of-concern",
+    "pub",
+    "preprint",
+    "resubmitted",
+    "retracted",
+    "rev-recd",
+    "rev-request",
+    "reviewer-report-received",
 ]
 
-# Date types that require complete date (day, month, year)
+# tipos de data que exigem dia, mês e ano
 COMPLETE_DATE_REQUIRED_TYPES = [
     "received",
     "accepted",
@@ -36,9 +65,9 @@ COMPLETE_DATE_REQUIRED_TYPES = [
     "expression-of-concern",
 ]
 
-# Article types that are exempt from received/accepted requirements
+# tipos de documento sem as datas obrigatórias de date_list
 EXEMPT_ARTICLE_TYPES = [
-    "correction",  # errata
+    "correction",
     "retraction",
     "partial-retraction",
     "addendum",
@@ -46,554 +75,315 @@ EXEMPT_ARTICLE_TYPES = [
     "reviewer-report",
 ]
 
-XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+# níveis que, sem valor próprio, assumem rules["error_level"]
+HISTORY_LEVELS = (
+    "history_uniqueness_error_level",
+    "date_type_presence_error_level",
+    "date_type_value_error_level",
+    "date_type_uniqueness_error_level",
+    "required_date_error_level",
+    "complete_date_error_level",
+    "year_presence_error_level",
+)
+
+DEFAULT_RULES = {
+    **{key: value for key, value in DATE_RULES.items() if "format" in key or "value" in key},
+    "history_uniqueness_error_level": "ERROR",
+    "date_type_presence_error_level": "CRITICAL",
+    "date_type_value_error_level": "CRITICAL",
+    "date_type_uniqueness_error_level": "ERROR",
+    "required_date_error_level": "CRITICAL",
+    "missing_events_error_level": "CRITICAL",
+    "complete_date_error_level": "CRITICAL",
+    "year_presence_error_level": "CRITICAL",
+    "limit_error_level": "CRITICAL",
+    "history_order_error_level": "CRITICAL",
+    "allowed_date_types": ALLOWED_DATE_TYPES,
+    "complete_date_required_types": COMPLETE_DATE_REQUIRED_TYPES,
+    "exempt_article_types": EXEMPT_ARTICLE_TYPES,
+    "date_list": [
+        {"type": "received", "required": True},
+        {"type": "accepted", "required": True},
+    ],
+    "required_events": [],
+    "required_history_events_for_article_type": {
+        "reviewer-report": "reviewer-report-received",
+    },
+    "required_history_events_for_related_article_type": {
+        "addendum": "corrected",
+        "correction-forward": "corrected",
+        "retraction-forward": "retracted",
+        "partial-retraction": "retracted",
+        "expression-of-concern": "expression-of-concern",
+        "preprint": "preprint",
+    },
+    "pre_pub_ordered_events": [
+        "preprint", "received", "rev-request", "rev-recd", "revised",
+        "reviewer-report-received", "accepted",
+    ],
+    "pos_pub_ordered_events": [
+        "pub", "resubmitted", "corrected", "expression-of-concern", "retracted",
+    ],
+    "limit_date": None,
+    "limit_date_tolerance_days": 60,
+    "today": None,
+}
+
+DATE_EXAMPLE = '<date date-type="{date_type}"><day>15</day><month>03</month><year>2024</year></date>'
+
+
+def get_rules(params=None):
+    """
+    Mescla ``params`` com ``DEFAULT_RULES``. ``params["error_level"]``
+    (``history_dates_rules``) vale para os níveis de ``HISTORY_LEVELS`` que
+    não forem informados.
+    """
+    params = params or {}
+    rules = dict(DEFAULT_RULES)
+    if params.get("error_level"):
+        rules.update({key: params["error_level"] for key in HISTORY_LEVELS})
+    rules.update(params)
+    return rules
+
+
+# ---------------------------------------------------------------------------
+# cada <date>
+# ---------------------------------------------------------------------------
+
+
+def validate_date(node, rules):
+    """``@date-type``, ``<year>``, data completa e formato das partes."""
+    date_type = node.get("date-type")
+    yield checks.required_attribute(
+        node,
+        "date-type",
+        rules["date_type_presence_error_level"],
+        example='<date date-type="received">',
+        title="date-type presence",
+    )
+    response = checks.allowed_value(
+        node,
+        "date-type",
+        rules["allowed_date_types"],
+        rules["date_type_value_error_level"],
+        required=False,
+        title="date-type value",
+    )
+    if response:
+        yield response
+    yield checks.required_element(
+        node, "year", rules["year_presence_error_level"], title=f"year presence for {date_type}"
+    )
+    if date_type in rules["complete_date_required_types"]:
+        for name in ("month", "day"):
+            yield checks.required_element(
+                node,
+                name,
+                rules["complete_date_error_level"],
+                title=f"complete date for {date_type}",
+                problem=N_("{element} does not have {child}; this type of date must have day, month and year"),
+            )
+    yield from validate_date_parts(node, rules)
+
+
+def _limit(date_type, pub_date, rules, current):
+    """Retorna a data máxima e o modelo de mensagem que explica sua origem."""
+    if pub_date and date_type in rules["pre_pub_ordered_events"]:
+        return pub_date, N_('The date {date} of {element} is later than the publication date of the document ({limit}, in <pub-date date-type="pub">)')
+    if rules.get("limit_date"):
+        return date.fromisoformat(rules["limit_date"]), N_("The date {date} of {element} is later than the limit date {limit} defined in the validation rules")
+    days = rules["limit_date_tolerance_days"]
+    return current + timedelta(days=days), N_("The date {date} of {element} is later than {limit} (the validation date, {today}, plus {days} days)")
+
+
+def validate_date_limit(node, pub_date, rules, current):
+    value = date_value(node)
+    if not value:
+        return
+    limit, problem = _limit(node.get("date-type"), pub_date, rules, current)
+    yield result(
+        node,
+        title="history date limit",
+        item="date",
+        sub_item=node.get("date-type"),
+        validation_type="value",
+        is_valid=value <= limit,
+        error_level=rules["limit_error_level"],
+        expected=f"until {limit.isoformat()}",
+        obtained=value.isoformat(),
+        problem=problem,
+        advice=N_("Check <day>, <month> and <year> of {element}. If the date is correct, check the publication date of the document"),
+        params={
+            "date": value.isoformat(),
+            "limit": limit.isoformat(),
+            "today": current.isoformat(),
+            "days": rules["limit_date_tolerance_days"],
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# <history> de cada documento
+# ---------------------------------------------------------------------------
+
+
+def required_events(document, rules):
+    """
+    Retorna ``[(date_type, motivo, nó relacionado)]`` das datas obrigatórias
+    do documento. ``motivo``: ``"default"``, ``"article-type"`` ou o
+    ``@related-article-type``.
+    """
+    meta = metadata(document)
+    doc_type = article_type(document)
+    events = []
+    if doc_type not in rules["exempt_article_types"]:
+        events.extend(
+            (item["type"], "default", None)
+            for item in rules["date_list"]
+            if item.get("required")
+        )
+    events.extend((event, "default", None) for event in rules["required_events"])
+    if event := rules["required_history_events_for_article_type"].get(doc_type):
+        events.append((event, "article-type", None))
+    for related in meta.xpath(".//related-article[@related-article-type]"):
+        related_type = related.get("related-article-type")
+        if event := rules["required_history_events_for_related_article_type"].get(related_type):
+            events.append((event, related_type, related))
+
+    unique, seen = [], set()
+    for event in events:
+        if event[0] not in seen:
+            seen.add(event[0])
+            unique.append(event)
+    return unique
+
+
+def validate_required_dates(document, dates, rules):
+    meta = metadata(document)
+    history = meta.find("history")
+    if history is None and is_translation(document):
+        return
+    found = {}
+    for node in dates:
+        found.setdefault(node.get("date-type"), node)
+    for date_type, reason, related in required_events(document, rules):
+        present = found.get(date_type)
+        if reason == "default":
+            problem = N_('{element} does not have <date date-type="{date_type}">, which is required')
+        elif reason == "article-type":
+            problem = N_('{element} does not have <date date-type="{date_type}">, which is required for documents of type {article_type}')
+        else:
+            problem = N_('{element} does not have <date date-type="{date_type}">, which is required because the document has <related-article related-article-type="{related_type}">')
+        yield result(
+            present if present is not None else (history if history is not None else meta),
+            title=f"required date: {date_type}",
+            item="history",
+            sub_item=f"date[@date-type='{date_type}']",
+            validation_type="exist",
+            is_valid=present is not None,
+            error_level=(
+                rules["required_date_error_level"]
+                if reason == "default"
+                else rules["missing_events_error_level"]
+            ),
+            expected=f'<date date-type="{date_type}">',
+            obtained=f'<date date-type="{date_type}">' if present is not None else None,
+            problem=problem,
+            advice=N_("Add the date inside <history>. Example: <history>{example}</history>"),
+            params={
+                "date_type": date_type,
+                "article_type": article_type(document),
+                "related_type": reason,
+                "example": DATE_EXAMPLE.format(date_type=date_type),
+            },
+            related=[related] if related is not None else None,
+        )
+
+
+def validate_order(history, dates, rules):
+    """Os eventos devem seguir a ordem cronológica esperada."""
+    order = rules["pre_pub_ordered_events"] + rules["pos_pub_ordered_events"]
+    events = [
+        (order.index(node.get("date-type")), date_value(node), node)
+        for node in dates
+        if node.get("date-type") in order and date_value(node)
+    ]
+    if len(events) < 2:
+        return
+    problems = 0
+    for index, value, node in events:
+        for other_index, other_value, other in events:
+            if other_index < index and other_value > value:
+                problems += 1
+                yield result(
+                    node,
+                    title="ordered events",
+                    item="history",
+                    sub_item=node.get("date-type"),
+                    validation_type="match",
+                    is_valid=False,
+                    error_level=rules["history_order_error_level"],
+                    expected=", ".join(order),
+                    obtained=value.isoformat(),
+                    problem=N_('The date {date} of {element} is earlier than {other_date} of <date date-type="{other_type}">, but "{other_type}" comes before "{date_type}"'),
+                    advice=N_("Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}"),
+                    params={
+                        "date": value.isoformat(),
+                        "other_date": other_value.isoformat(),
+                        "other_type": other.get("date-type"),
+                        "date_type": node.get("date-type"),
+                        "order": ", ".join(order),
+                    },
+                    related=[other],
+                )
+    if not problems:
+        yield result(
+            history,
+            title="ordered events",
+            item="history",
+            validation_type="match",
+            is_valid=True,
+            error_level=rules["history_order_error_level"],
+            expected="events in chronological order",
+            obtained="events in chronological order",
+            problem="",
+            advice="",
+        )
+
+
+def validate_document_history(document, rules, current):
+    """``<history>`` de um documento."""
+    meta = metadata(document)
+    if meta is None:
+        return
+    yield from checks.at_most_one(
+        meta, "history", rules["history_uniqueness_error_level"], title="history uniqueness"
+    )
+    dates = meta.findall("history/date")
+    pub_date = publication_date(document)
+    for node in dates:
+        yield from validate_date(node, rules)
+        yield from validate_date_limit(node, pub_date, rules, current)
+    yield from checks.unique(
+        dates,
+        lambda node: node.get("date-type"),
+        rules["date_type_uniqueness_error_level"],
+        label="date-type",
+    )
+    yield from validate_required_dates(document, dates, rules)
+    history = meta.find("history")
+    if history is not None:
+        yield from validate_order(history, dates, rules)
 
 
 class HistoryValidation:
-    """
-    Validates the <history> element according to SPS 1.10 rules.
-
-    Each validation method iterates independently over every relevant container
-    (<article-meta> for the main article and each <front-stub> for sub-articles),
-    so that exemption logic, uniqueness checks, and required-date checks are all
-    evaluated in the correct per-document scope.
-
-    Validation rules:
-    - Uniqueness of <history> element (per container)
-    - Presence of @date-type attribute
-    - Allowed values for @date-type
-    - Required dates (driven by ``date_list`` in the rules JSON) with exceptions
-      per container article-type
-    - Complete date requirements for critical date types
-    - Minimum year requirement for all dates
-    """
+    """Valida ``<history>`` do artigo e dos ``<sub-article>``/``<response>``."""
 
     def __init__(self, xmltree, params=None):
-        """
-        Initialize HistoryValidation.
-
-        Args:
-            xmltree: XML tree containing the article
-            params: Optional dictionary of validation parameters.
-
-                    When provided by the orchestrator via ``xml_validations.py``,
-                    this dict is the content of the ``history_dates_rules`` key
-                    from the pipeline configuration JSON, which has the shape::
-
-                        {
-                            "error_level": "CRITICAL",
-                            "date_list": [
-                                {"type": "received",  "required": true},
-                                {"type": "accepted",  "required": true},
-                                ...
-                            ]
-                        }
-
-                    ``error_level`` is used as the default severity for every
-                    validation rule.  ``date_list`` drives which date types are
-                    considered required (replaces the formerly hardcoded pair
-                    received/accepted).
-
-                    Individual rule levels can still be overridden with the
-                    explicit keys below (all optional):
-                    - history_uniqueness_error_level
-                    - date_type_presence_error_level
-                    - date_type_value_error_level
-                    - required_date_error_level
-                    - complete_date_error_level
-                    - year_presence_error_level
-        """
         self.xmltree = xmltree
-        self.params = params or {}
-
-        # Use the JSON's single error_level as the default for every rule;
-        # fall back to hard-coded sensible defaults when the key is absent.
-        default_error_level = self.params.get("error_level", "CRITICAL")
-        default_uniqueness_level = self.params.get("error_level", "ERROR")
-
-        self.params.setdefault("history_uniqueness_error_level", default_uniqueness_level)
-        self.params.setdefault("date_type_presence_error_level", default_error_level)
-        self.params.setdefault("date_type_value_error_level", default_error_level)
-        self.params.setdefault("required_date_error_level", default_error_level)
-        self.params.setdefault("complete_date_error_level", default_error_level)
-        self.params.setdefault("year_presence_error_level", default_error_level)
-
-        # Build the set of required date types from date_list.
-        # Falls back to {"received", "accepted"} when no date_list is provided.
-        date_list = self.params.get("date_list", [])
-        if date_list:
-            self.required_date_types = [
-                d["type"] for d in date_list if d.get("required", False)
-            ]
-        else:
-            self.required_date_types = ["received", "accepted"]
-
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
-
-    def _get_contexts(self):
-        """
-        Yield one context dict per validatable container in the document.
-
-        Each context represents either:
-        - the main article's <front/article-meta>, or
-        - a <sub-article>'s <front-stub>.
-
-        Yields:
-            dict with keys:
-                container     - the article-meta or front-stub Element
-                article_type  - @article-type of the owning article/sub-article
-                lang          - @xml:lang of the owning article/sub-article
-                parent        - "article" or "sub-article"
-                parent_id     - value of @id on <sub-article>, or None
-        """
-        root = self.xmltree.find(".")
-        if root is not None:
-            article_meta = root.find("front/article-meta")
-            if article_meta is not None:
-                yield {
-                    "container": article_meta,
-                    "article_type": root.get("article-type"),
-                    "lang": root.get(XML_LANG),
-                    "parent": "article",
-                    "parent_id": None,
-                }
-
-        for sub_article in self.xmltree.xpath(".//sub-article"):
-            front_stub = sub_article.find("front-stub")
-            if front_stub is not None:
-                yield {
-                    "container": front_stub,
-                    "article_type": sub_article.get("article-type"),
-                    "lang": sub_article.get(XML_LANG),
-                    "parent": "sub-article",
-                    "parent_id": sub_article.get("id"),
-                }
-
-    def _build_parent_info(self, ctx):
-        """
-        Build a parent information dict compatible with build_response()
-        from a context yielded by _get_contexts().
-
-        The ``parent`` field identifies the container document ("article" or
-        "sub-article"), matching the convention used by other validators such
-        as ArticleDoiValidation and XMLPeerReviewValidation.
-        """
-        return {
-            "parent": ctx["parent"],
-            "parent_id": ctx["parent_id"],
-            "parent_article_type": ctx["article_type"],
-            "parent_lang": ctx["lang"],
-        }
-
-    # ------------------------------------------------------------------
-    # Validation rules
-    # ------------------------------------------------------------------
-
-    def validate_history_uniqueness(self):
-        """
-        Rule 1: Validate that <history> appears at most once per container.
-
-        The <history> element must appear at most once inside <article-meta>
-        and at most once inside each <front-stub>.  A valid document may have
-        one <history> in <article-meta> **and** one in each sub-article's
-        <front-stub> without triggering this rule.
-
-        Yields:
-            dict: Validation result (one per container)
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            parent = self._build_parent_info(ctx)
-
-            history_count = len(container.findall("history"))
-            is_valid = history_count <= 1
-
-            advice = None
-            if not is_valid:
-                advice = (
-                    f"Remove duplicate <history> elements. "
-                    f"Found {history_count} occurrences, expected at most 1."
-                )
-
-            yield build_response(
-                title="history uniqueness",
-                parent=parent,
-                item="history",
-                sub_item=None,
-                validation_type="uniqueness",
-                is_valid=is_valid,
-                expected="at most one <history> element",
-                obtained=f"{history_count} <history> element(s)",
-                advice=advice,
-                advice_text=(
-                    i18n._("Remove duplicate <history> elements. Found {count} "
-                    "occurrences, expected at most 1.")
-                ),
-                advice_params={"count": history_count},
-                data={"history_count": history_count},
-                error_level=self.params["history_uniqueness_error_level"],
-            )
-
-    def validate_date_type_presence(self):
-        """
-        Rule 2: Validate that all <date> elements within <history> have @date-type.
-
-        The @date-type attribute is required for all <date> elements within
-        <history>.  Validation is scoped per container.
-
-        Yields:
-            dict: Validation result for each <date> element
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            parent = self._build_parent_info(ctx)
-
-            for date_elem in container.findall("history/date"):
-                date_type = date_elem.get("date-type")
-                has_date_type = date_type is not None and date_type.strip() != ""
-
-                day = date_elem.findtext("day")
-                month = date_elem.findtext("month")
-                year = date_elem.findtext("year")
-                date_parts = {"day": day, "month": month, "year": year}
-
-                advice = None
-                if not has_date_type:
-                    advice = (
-                        f"Add @date-type attribute to <date> element. "
-                        f"Date parts: {date_parts}"
-                    )
-
-                yield build_response(
-                    title="date-type presence",
-                    parent=parent,
-                    item="date",
-                    sub_item="@date-type",
-                    validation_type="exist",
-                    is_valid=has_date_type,
-                    expected="@date-type attribute present",
-                    obtained=date_type if has_date_type else "missing",
-                    advice=advice,
-                    advice_text=(
-                        i18n._("Add @date-type attribute to <date> element. "
-                        "Date parts: {date_parts}")
-                    ),
-                    advice_params={"date_parts": date_parts},
-                    message_text=(
-                        i18n._("The @date-type attribute is present")
-                        if has_date_type
-                        else i18n._("The @date-type attribute is required")
-                    ),
-                    message_params={},
-                    data=date_parts,
-                    error_level=self.params["date_type_presence_error_level"],
-                )
-
-    def validate_date_type_values(self):
-        """
-        Rule 3: Validate that @date-type has allowed values.
-
-        The @date-type attribute must have one of the allowed values according
-        to SPS 1.10.  Dates without @date-type are skipped here (covered by
-        Rule 2).  Validation is scoped per container.
-
-        Yields:
-            dict: Validation result for each <date> element
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            parent = self._build_parent_info(ctx)
-
-            for date_elem in container.findall("history/date"):
-                date_type = date_elem.get("date-type")
-
-                if date_type is None or date_type.strip() == "":
-                    continue
-
-                is_valid = date_type in ALLOWED_DATE_TYPES
-
-                day = date_elem.findtext("day")
-                month = date_elem.findtext("month")
-                year = date_elem.findtext("year")
-                date_parts = {
-                    "day": day,
-                    "month": month,
-                    "year": year,
-                    "date-type": date_type,
-                }
-
-                advice = None
-                if not is_valid:
-                    advice = (
-                        f"Change @date-type='{date_type}' to one of the "
-                        f"allowed values: {', '.join(ALLOWED_DATE_TYPES)}"
-                    )
-
-                yield build_response(
-                    title="date-type value",
-                    parent=parent,
-                    item="date",
-                    sub_item="@date-type",
-                    validation_type="value in list",
-                    is_valid=is_valid,
-                    expected=ALLOWED_DATE_TYPES,
-                    obtained=date_type,
-                    advice=advice,
-                    advice_text=(
-                        i18n._("Change @date-type='{date_type}' to one of the "
-                        "allowed values: {allowed_values}")
-                    ),
-                    advice_params={
-                        "date_type": date_type,
-                        "allowed_values": ", ".join(ALLOWED_DATE_TYPES),
-                    },
-                    data=date_parts,
-                    error_level=self.params["date_type_value_error_level"],
-                )
-
-    def validate_required_dates(self):
-        """
-        Validate presence of required dates.
-
-        Which date types are required is driven by ``date_list`` in the
-        ``history_dates_rules`` JSON configuration (entries with
-        ``"required": true``).  When no configuration is provided the
-        validator falls back to requiring ``received`` and ``accepted``.
-
-        Exempt article types (EXEMPT_ARTICLE_TYPES) are never required to
-        carry any of these dates.  Each container is evaluated independently
-        using *its own* @article-type, so a ``reviewer-report`` sub-article
-        is correctly exempt even when the parent article is a
-        ``research-article``.  A ``translation`` sub-article without
-        <history> shares the dates of the original document and is skipped.
-
-        Yields:
-            dict: One validation result per (container, required_date_type)
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            article_type = ctx["article_type"]
-            parent = self._build_parent_info(ctx)
-
-            is_exempt = article_type in EXEMPT_ARTICLE_TYPES
-            if article_type == "translation" and container.find("history") is None:
-                continue
-
-            found_date_types = [
-                d.get("date-type")
-                for d in container.findall("history/date")
-                if d.get("date-type")
-            ]
-
-            for required_type in self.required_date_types:
-                has_date = required_type in found_date_types
-                date_required = not is_exempt
-                is_valid = has_date or not date_required
-
-                advice = None
-                if not is_valid:
-                    advice = (
-                        f'Add <date date-type="{required_type}"> '
-                        "to <history>"
-                    )
-
-                if has_date:
-                    message_text = i18n._(
-                        'The required <date date-type="{date_type}"> is present'
-                    )
-                elif date_required:
-                    message_text = i18n._(
-                        'The required <date date-type="{date_type}"> is missing'
-                    )
-                else:
-                    message_text = i18n._(
-                        '<date date-type="{date_type}"> is not required for '
-                        "article type {article_type}"
-                    )
-
-                yield build_response(
-                    title=f"required date: {required_type}",
-                    parent=parent,
-                    item="history",
-                    sub_item=f"date[@date-type='{required_type}']",
-                    validation_type="exist",
-                    is_valid=is_valid,
-                    expected=(
-                        f'<date date-type="{required_type}"> present'
-                        if date_required
-                        else "not required (exempt article type)"
-                    ),
-                    obtained="present" if has_date else "missing",
-                    advice=advice,
-                    advice_text=i18n._('Add <date date-type="{date_type}"> to <history>'),
-                    advice_params={"date_type": required_type},
-                    message_text=message_text,
-                    message_params={
-                        "date_type": required_type,
-                        "article_type": article_type,
-                    },
-                    data={
-                        "article_type": article_type,
-                        "is_exempt": is_exempt,
-                        "found_date_types": found_date_types,
-                    },
-                    error_level=(
-                        self.params["required_date_error_level"]
-                        if date_required
-                        else "OK"
-                    ),
-                )
-
-    def validate_complete_date_for_critical_types(self):
-        """
-        Rule 6: Validate complete dates for critical date types.
-
-        For received, accepted, corrected, retracted, expression-of-concern:
-        <day>, <month>, and <year> are required.  Validation is scoped per
-        container.
-
-        Yields:
-            dict: Validation result for each critical date
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            parent = self._build_parent_info(ctx)
-
-            for date_elem in container.findall("history/date"):
-                date_type = date_elem.get("date-type")
-
-                if date_type not in COMPLETE_DATE_REQUIRED_TYPES:
-                    continue
-
-                day = date_elem.findtext("day")
-                month = date_elem.findtext("month")
-                year = date_elem.findtext("year")
-
-                has_day = day is not None and day.strip() != ""
-                has_month = month is not None and month.strip() != ""
-                has_year = year is not None and year.strip() != ""
-
-                is_complete = has_day and has_month and has_year
-
-                date_parts = {
-                    "day": day,
-                    "month": month,
-                    "year": year,
-                    "date-type": date_type,
-                }
-
-                missing_parts = []
-                if not has_day:
-                    missing_parts.append("day")
-                if not has_month:
-                    missing_parts.append("month")
-                if not has_year:
-                    missing_parts.append("year")
-
-                advice = None
-                if not is_complete:
-                    advice = (
-                        f'Add missing elements to <date date-type="{date_type}">: '
-                        f"{', '.join(missing_parts)}"
-                    )
-
-                yield build_response(
-                    title=f"complete date for {date_type}",
-                    parent=parent,
-                    item="date",
-                    sub_item=f"@date-type='{date_type}'",
-                    validation_type="format",
-                    is_valid=is_complete,
-                    expected="complete date with day, month, and year",
-                    obtained=f"day={day}, month={month}, year={year}",
-                    advice=advice,
-                    advice_text=(
-                        i18n._('Add missing elements to <date date-type="{date_type}">: '
-                        "{missing_parts}")
-                    ),
-                    advice_params={
-                        "date_type": date_type,
-                        "missing_parts": ", ".join(missing_parts),
-                    },
-                    data=date_parts,
-                    error_level=self.params["complete_date_error_level"],
-                )
-
-    def validate_year_presence(self):
-        """
-        Rule 7: Validate that all dates have at least <year>.
-
-        For all date types, at least <year> must be present.  Validation is
-        scoped per container.
-
-        Yields:
-            dict: Validation result for each date
-        """
-        for ctx in self._get_contexts():
-            container = ctx["container"]
-            parent = self._build_parent_info(ctx)
-
-            for date_elem in container.findall("history/date"):
-                date_type = date_elem.get("date-type")
-                year = date_elem.findtext("year")
-
-                has_year = year is not None and year.strip() != ""
-
-                day = date_elem.findtext("day")
-                month = date_elem.findtext("month")
-                date_parts = {
-                    "day": day,
-                    "month": month,
-                    "year": year,
-                    "date-type": date_type,
-                }
-
-                advice = None
-                if not has_year:
-                    advice = (
-                        f'Add <year> element to <date date-type="{date_type}">'
-                    )
-
-                yield build_response(
-                    title=f"year presence for {date_type}",
-                    parent=parent,
-                    item="date",
-                    sub_item="year",
-                    validation_type="exist",
-                    is_valid=has_year,
-                    expected="<year> element present",
-                    obtained=year if has_year else "missing",
-                    advice=advice,
-                    advice_text=i18n._('Add <year> element to <date date-type="{date_type}">'),
-                    advice_params={"date_type": date_type},
-                    message_text=(
-                        i18n._(
-                            "<year> is present in "
-                            '<date date-type="{date_type}">'
-                        )
-                        if has_year
-                        else i18n._(
-                            "<year> is required in "
-                            '<date date-type="{date_type}">'
-                        )
-                    ),
-                    message_params={"date_type": date_type},
-                    data=date_parts,
-                    error_level=self.params["year_presence_error_level"],
-                )
+        self.params = get_rules(params)
 
     def validate(self):
-        """
-        Perform all history validations.
-
-        Yields:
-            Generator of validation results for all checks
-        """
-        yield from self.validate_history_uniqueness()
-        yield from self.validate_date_type_presence()
-        yield from self.validate_date_type_values()
-        yield from self.validate_required_dates()
-        yield from self.validate_complete_date_for_critical_types()
-        yield from self.validate_year_presence()
+        current = today(self.params)
+        for document in documents(self.xmltree):
+            yield from validate_document_history(document, self.params, current)
