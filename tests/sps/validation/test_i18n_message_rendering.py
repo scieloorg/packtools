@@ -157,15 +157,9 @@ class I18nMessageRenderingTest(unittest.TestCase):
 
                 result = Context().run(validate)
 
-                self.assertEqual(
-                    'Add <source> inside <element-citation publication-type="other">',
-                    result["advice"],
-                )
-                self.assertEqual(translated_message, render_message(result))
-                self.assertEqual(
-                    translated_advice,
-                    result["adv_text"].format(**result["adv_params"]),
-                )
+                # message e advice já vêm no idioma ativo
+                self.assertEqual(translated_message, result["message"])
+                self.assertEqual(translated_advice, result["advice"])
 
     def test_missing_data_availability_message_is_localized(self):
         xmltree = etree.fromstring(
