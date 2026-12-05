@@ -11,9 +11,9 @@ conflito de interesses) ficam em ``fn.py``. A presença de
 from packtools.sps.validation import checks
 from packtools.sps.validation.fn import (
     own_xpath,
-    validate_conflict,
-    validate_fn_type_value,
-    validate_label,
+    validate_fn_type_conflict_matches_dtd_version,
+    validate_fn_type_is_allowed,
+    validate_note_has_label,
 )
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import documents
@@ -68,9 +68,9 @@ REPLACED_FN_TYPES = {
 }
 
 
-def validate_author_notes_fn(fn, rules):
-    """Valida um ``<fn>`` de ``<author-notes>``."""
-    yield checks.required_attribute(
+def validate_author_notes_fn_has_fn_type(fn, rules):
+    """``<fn>`` de ``<author-notes>`` deve ter ``@fn-type``."""
+    return checks.required_attribute(
         fn,
         "fn-type",
         rules["fn_type_error_level"],
@@ -78,10 +78,17 @@ def validate_author_notes_fn(fn, rules):
         title="@fn-type attribute presence",
         problem=N_("{element} is inside <author-notes> and does not have the attribute {attribute}, which identifies the type of the note"),
     )
+
+
+def validate_author_notes_fn_type_is_allowed(fn, rules):
+    """
+    ``@fn-type`` de ``<fn>`` de ``<author-notes>`` não pode ser um dos
+    substituídos (``REPLACED_FN_TYPES``) e deve estar entre os permitidos.
+    """
     fn_type = fn.get("fn-type")
     if fn_type in REPLACED_FN_TYPES:
         error_level, problem, advice = REPLACED_FN_TYPES[fn_type]
-        yield result(
+        return result(
             fn,
             title=f"unexpected {fn_type}",
             item="fn",
@@ -94,10 +101,28 @@ def validate_author_notes_fn(fn, rules):
             problem=problem,
             advice=advice,
         )
-    else:
-        yield validate_fn_type_value(fn, rules)
-    yield from validate_label(fn, rules)
-    yield validate_conflict(fn, rules)
+    return validate_fn_type_is_allowed(fn, rules)
+
+
+def validate_author_notes_fn(fn, rules):
+    """
+    Valida um ``<fn>`` de ``<author-notes>``: presença e valor de
+    ``@fn-type``, rótulo e tipo da declaração de conflito de interesses.
+    """
+    yield validate_author_notes_fn_has_fn_type(fn, rules)
+    yield validate_author_notes_fn_type_is_allowed(fn, rules)
+    yield from validate_note_has_label(fn, rules)
+    yield validate_fn_type_conflict_matches_dtd_version(fn, rules)
+
+
+def validate_author_notes_occurs_at_most_once(doc, rules):
+    """No máximo um ``<author-notes>`` por documento."""
+    yield from checks.at_most_one(
+        doc,
+        own_xpath(doc, ".//author-notes"),
+        rules["author_notes_occurrence_error_level"],
+        title="author-notes uniqueness",
+    )
 
 
 class XMLAuthorNotesValidation:
@@ -109,15 +134,10 @@ class XMLAuthorNotesValidation:
 
     def validate(self):
         for doc in documents(self.xml_tree):
-            yield from checks.at_most_one(
-                doc,
-                own_xpath(doc, ".//author-notes"),
-                self.rules["author_notes_occurrence_error_level"],
-                title="author-notes uniqueness",
-            )
+            yield from validate_author_notes_occurs_at_most_once(doc, self.rules)
             for author_notes in doc.xpath(own_xpath(doc, ".//author-notes")):
                 for corresp in author_notes.findall("corresp"):
-                    yield from validate_label(corresp, self.rules, label_required=False)
+                    yield from validate_note_has_label(corresp, self.rules, label_required=False)
                 for fn in author_notes.findall("fn"):
                     for response in validate_author_notes_fn(fn, self.rules):
                         if response:

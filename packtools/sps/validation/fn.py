@@ -87,7 +87,7 @@ def dtd_version(node):
 # ---------------------------------------------------------------------------
 
 
-def validate_label(note, rules, label_required=True):
+def validate_note_has_label(note, rules, label_required=True):
     """
     O rótulo da nota (``<fn>`` ou ``<corresp>``) deve ser marcado com
     ``<label>``, e não com ``<title>`` ou ``<bold>``. A regra de cada caso é
@@ -134,7 +134,7 @@ def validate_label(note, rules, label_required=True):
         )
 
 
-def validate_fn_type_value(fn, rules):
+def validate_fn_type_is_allowed(fn, rules):
     """O valor de ``@fn-type``, se houver, deve estar entre os permitidos."""
     return checks.allowed_value(
         fn,
@@ -146,7 +146,7 @@ def validate_fn_type_value(fn, rules):
     )
 
 
-def validate_conflict(fn, rules):
+def validate_fn_type_conflict_matches_dtd_version(fn, rules):
     """
     A declaração de conflito de interesses usa ``fn-type="conflict"`` em
     documentos com ``dtd-version`` menor que 1.3 e ``fn-type="coi-statement"``
@@ -177,22 +177,43 @@ def validate_conflict(fn, rules):
     )
 
 
+def validate_fn_has_fn_type(fn, rules):
+    """``<fn>`` de ``<fn-group>`` deve ter ``@fn-type``."""
+    return checks.required_attribute(
+        fn,
+        "fn-type",
+        rules["fn_type_error_level"],
+        example='<fn fn-type="other">',
+        title="@fn-type attribute presence in fn-group",
+        problem=N_("{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"),
+    )
+
+
 def validate_fn(fn, rules):
-    """Valida um ``<fn>`` de ``<fn-group>``."""
-    in_table = fn.xpath("ancestor::table-wrap-foot")
-    if not in_table:
+    """
+    Valida um ``<fn>`` de ``<fn-group>``: presença e valor de ``@fn-type``
+    (exceto em notas de tabela), rótulo e tipo da declaração de conflito de
+    interesses.
+    """
+    if not fn.xpath("ancestor::table-wrap-foot"):
         # notas de tabela não precisam de @fn-type
-        yield checks.required_attribute(
-            fn,
-            "fn-type",
-            rules["fn_type_error_level"],
-            example='<fn fn-type="other">',
-            title="@fn-type attribute presence in fn-group",
-            problem=N_("{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"),
-        )
-        yield validate_fn_type_value(fn, rules)
-    yield from validate_label(fn, rules)
-    yield validate_conflict(fn, rules)
+        yield validate_fn_has_fn_type(fn, rules)
+        yield validate_fn_type_is_allowed(fn, rules)
+    yield from validate_note_has_label(fn, rules)
+    yield validate_fn_type_conflict_matches_dtd_version(fn, rules)
+
+
+def validate_fn_group_occurs_at_most_once(doc, rules):
+    """
+    No máximo um ``<fn-group>`` por documento (sem contar os de
+    ``<table-wrap-foot>``).
+    """
+    yield from checks.at_most_one(
+        doc,
+        own_xpath(doc, ".//fn-group" + NOT_IN_TABLE),
+        rules["fn_group_occurrence_error_level"],
+        title="fn-group uniqueness",
+    )
 
 
 class XMLFnGroupValidation:
@@ -204,12 +225,7 @@ class XMLFnGroupValidation:
 
     def validate(self):
         for doc in documents(self.xml_tree):
-            yield from checks.at_most_one(
-                doc,
-                own_xpath(doc, ".//fn-group" + NOT_IN_TABLE),
-                self.rules["fn_group_occurrence_error_level"],
-                title="fn-group uniqueness",
-            )
+            yield from validate_fn_group_occurs_at_most_once(doc, self.rules)
             for fn_group in doc.xpath(own_xpath(doc, ".//fn-group")):
                 for fn in fn_group.findall("fn"):
                     for response in validate_fn(fn, self.rules):
