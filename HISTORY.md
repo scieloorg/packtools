@@ -1,5 +1,36 @@
 # History
 
+## Unreleased
+
+* Validações (`packtools.sps.validation`) refatoradas para validar direto na
+  árvore XML, sem `packtools.sps.models` (épico #1535). Cada resultado ganha
+  `xpath`, `line`, `xml` e `related`, e as mensagens trazem a linha, o problema
+  e como corrigir, em inglês, português e espanhol. Muda o texto de
+  `message`/`advice` (e de vários `title`).
+* `xml_node.with_file_lines(xml_with_pre)` faz `line` ser a linha do arquivo
+  XML original.
+* Novo grupo de validação "alternatives"; verificações duplicadas entre
+  módulos passam a ser informadas uma vez só; dezenas de correções.
+* `article_doi_rules["skip_doi_check"]` passa a ser respeitado (o Crossref não
+  é mais consultado por padrão).
+* Removidos `validation/article.py`, `article_license.py`, `journal.py`,
+  `preprint.py`, `basefn.py`, `bibliographic_strip_rules.json` e as classes de
+  validação por item; obsoletas `utils.build_response`, `format_response` e
+  `format_advice`.
+* Cada aspecto validado é uma função com nome explícito
+  (`validate_<elemento>_<aspecto>`, ex.: `validate_fig_has_id`,
+  `validate_media_mime_type_is_allowed`), chamada pelo `validate()` da classe
+  do módulo.
+* Resultado mais enxuto: removidas as chaves `msg_text`, `msg_params`,
+  `adv_text`, `adv_params` e `data`; `message` e `advice` já vêm traduzidos
+  no idioma de `packtools.sps.i18n.set_locale` (inglês por padrão).
+* `packtools.data_checker`: o CSV passa a ter as colunas `line`, `xpath`,
+  `element` (marca de abertura do nó), `title` e `message`; `xml` continua
+  sendo o caminho do arquivo; a coluna `detail` (vinha de `data`) foi
+  removida.
+* Guia de migração: `docs/validation_migration.rst` (inclui a tabela de
+  títulos (`title`) que mudaram).
+
 ## 2.7.2 (2021-06-28)
 
 * Considere there are more allowed children elements of `xref` (#267)

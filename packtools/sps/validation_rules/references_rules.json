@@ -30,6 +30,9 @@
         "size_units_error_level": "ERROR",
         "date_in_citation_content_type_error_level": "ERROR",
         "surname_error_level": "ERROR",
+        "allowed_date_in_citation_content_types": [
+            "access-date"
+        ],
         "ref_list_exempt_article_types": [
             "correction",
             "retraction",

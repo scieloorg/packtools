@@ -1,571 +1,288 @@
-from unittest import TestCase
+import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.permissions import PermissionsValidation
+from packtools.sps.validation.permissions import PermissionsValidation, license_code
 
 
-def _make_xmltree(permissions_xml="", article_type="research-article", lang="en"):
-    """Helper to build a minimal article XML tree with the given permissions block."""
-    return etree.fromstring(
-        f"""<article xmlns:xlink="http://www.w3.org/1999/xlink"
-                     xmlns:mml="http://www.w3.org/1998/Math/MathML"
-                     dtd-version="1.0"
-                     article-type="{article_type}"
-                     xml:lang="{lang}">
-            <front>
-                <article-meta>
-                    {permissions_xml}
-                </article-meta>
-            </front>
-        </article>"""
+LICENSE_EN = (
+    '<license license-type="open-access" '
+    'xlink:href="https://creativecommons.org/licenses/by/4.0/" xml:lang="en">'
+    "<license-p>Open access.</license-p></license>"
+)
+
+
+def validate(article_meta, sub_articles="", rules=None):
+    xml = (
+        '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'article-type="research-article" xml:lang="en">\n'
+        f"<front><article-meta>\n{article_meta}\n</article-meta></front>\n"
+        f"{sub_articles}"
+        "</article>"
     )
+    rules = {"journal_license_code": "by"} if rules is None else rules
+    return list(PermissionsValidation(etree.fromstring(xml), rules).validate())
 
 
-VALID_PERMISSIONS_EN = """
-<permissions>
-    <license license-type="open-access"
-             xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-             xml:lang="en">
-        <license-p>This is an open-access article distributed under the terms of the Creative Commons Attribution License</license-p>
-    </license>
-</permissions>
-"""
-
-VALID_PERMISSIONS_PT = """
-<permissions>
-    <license license-type="open-access"
-             xlink:href="https://creativecommons.org/licenses/by/4.0/deed.pt"
-             xml:lang="pt">
-        <license-p>Este é um artigo de acesso aberto</license-p>
-    </license>
-</permissions>
-"""
-
-VALID_PERMISSIONS_WITH_COPYRIGHT = """
-<permissions>
-    <copyright-statement>Copyright © 2025, the authors</copyright-statement>
-    <copyright-year>2025</copyright-year>
-    <copyright-holder>the authors</copyright-holder>
-    <license license-type="open-access"
-             xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-             xml:lang="en">
-        <license-p>This is an open-access article</license-p>
-    </license>
-</permissions>
-"""
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
 
 
-class PermissionsPresenceTest(TestCase):
-    """Tests for Rule 1: <permissions> must be present in <article-meta>."""
-
-    def test_permissions_present(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_permissions_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-        self.assertEqual(results[0]["title"], "Permissions presence")
-
-    def test_permissions_missing(self):
-        xmltree = _make_xmltree("")
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_permissions_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
-        self.assertIsNotNone(results[0]["advice"])
+def by_title(results, title):
+    return [r for r in results if r["title"] == title]
 
 
-class PermissionsUniquenessTest(TestCase):
-    """Tests for Rule 2: <permissions> must appear exactly once."""
-
-    def test_single_permissions(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_permissions_uniqueness())
-        self.assertEqual(len(results), 0)  # No error yielded when exactly one
-
-    def test_duplicate_permissions(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.pt"
-                     xml:lang="pt">
-                <license-p>texto</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_permissions_uniqueness())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "ERROR")
-
-    def test_no_permissions(self):
-        xmltree = _make_xmltree("")
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_permissions_uniqueness())
-        self.assertEqual(len(results), 0)  # Handled by presence check
+class LicenseCodeTest(unittest.TestCase):
+    def test_license_code(self):
+        self.assertEqual("by", license_code("https://creativecommons.org/licenses/by/4.0/"))
+        self.assertEqual("by-nc-sa", license_code("http://creativecommons.org/licenses/by-nc-sa/3.0/deed.pt"))
+        self.assertEqual("by", license_code("https://www.creativecommons.org/licenses/by"))
+        self.assertIsNone(license_code("http://creativecommons.org"))
+        self.assertIsNone(license_code("license.pdf"))
+        self.assertIsNone(license_code(None))
 
 
-class LicensePresenceTest(TestCase):
-    """Tests for Rule 3: <license> must be present in <permissions>."""
+class PermissionsOccurrenceTest(unittest.TestCase):
+    def test_valid_permissions(self):
+        results = validate(f"<permissions>{LICENSE_EN}</permissions>", rules={"journal_license_code": "by"})
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            [
+                "<permissions>",
+                "<permissions> occurrence",
+                "<license>",
+                "@license-type",
+                "@xlink:href",
+                "@xml:lang",
+                "<license-p>",
+                "license URL",
+                "license code",
+            ],
+            [r["title"] for r in results],
+        )
 
-    def test_license_present(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
+    def test_missing_permissions(self):
+        results = problems(validate("<title-group/>"))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("/article/front/article-meta", result["xpath"])
+        self.assertEqual(2, result["line"])
+        self.assertEqual("Line 2: <article-meta> does not have <permissions>", result["message"])
+        self.assertTrue(result["advice"].startswith("Add <permissions><license license-type="))
+        self.assertTrue(result["advice"].endswith("inside <article-meta>"))
 
-    def test_license_missing(self):
-        xml = "<permissions></permissions>"
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
+    def test_uniqueness_ok_is_reported(self):
+        results = by_title(validate(f"<permissions>{LICENSE_EN}</permissions>"), "<permissions> occurrence")
+        self.assertEqual(1, len(results))
+        self.assertEqual("OK", results[0]["response"])
 
-    def test_no_permissions(self):
-        xmltree = _make_xmltree("")
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_presence())
-        self.assertEqual(len(results), 0)  # No permissions, nothing to check
+    def test_duplicated_permissions(self):
+        results = problems(
+            validate(f"<permissions>{LICENSE_EN}</permissions>\n<permissions>{LICENSE_EN}</permissions>")
+        )
+        results = by_title(results, "<permissions> occurrence")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("/article/front/article-meta/permissions[2]", result["xpath"])
+        self.assertEqual("Line 4: <article-meta> has 2 <permissions>, but only one is allowed", result["message"])
+        self.assertEqual("/article/front/article-meta/permissions[1]", result["related"][0]["xpath"])
 
-
-class LicenseTypeTest(TestCase):
-    """Tests for Rule 4: @license-type must be 'open-access'."""
-
-    def test_license_type_open_access(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_type())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-        self.assertEqual(results[0]["got_value"], "open-access")
-
-    def test_license_type_wrong(self):
-        xml = """
-        <permissions>
-            <license license-type="subscription"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_type())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
-        self.assertEqual(results[0]["got_value"], "subscription")
-
-    def test_license_type_missing(self):
-        xml = """
-        <permissions>
-            <license xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_type())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
-        self.assertIsNone(results[0]["got_value"])
+    def test_missing_license(self):
+        results = problems(validate("<permissions/>"))
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("Line 3: <permissions> does not have <license>", results[0]["message"])
 
 
-class XlinkHrefPresenceTest(TestCase):
-    """Tests for Rule 5: @xlink:href must be present in <license>."""
+class LicenseAttributesTest(unittest.TestCase):
+    def test_missing_attributes_and_license_p(self):
+        results = problems(validate("<permissions><license/></permissions>"))
+        self.assertEqual(
+            ["@license-type", "@xlink:href", "@xml:lang", "<license-p>"],
+            [r["title"] for r in results],
+        )
+        self.assertEqual(
+            "Line 3: <license> does not have the attribute @license-type", results[0]["message"]
+        )
+        self.assertEqual(
+            'Add the attribute @license-type to <license>. Example: <license license-type="open-access">',
+            results[0]["advice"],
+        )
+        self.assertTrue(all(r["xpath"] == "/article/front/article-meta/permissions/license" for r in results))
 
-    def test_xlink_href_present(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_xlink_href_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_xlink_href_missing(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access" xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_xlink_href_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
-
-
-class XmlLangPresenceTest(TestCase):
-    """Tests for Rule 6: @xml:lang must be present in <license>."""
-
-    def test_xml_lang_present(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_xml_lang_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_xml_lang_missing(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_xml_lang_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
+    def test_invalid_license_type(self):
+        results = problems(
+            validate(f"<permissions>{LICENSE_EN.replace('open-access', 'closed')}</permissions>")
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertIn('the value "closed" of @license-type is not allowed', results[0]["message"])
+        self.assertEqual(
+            'Replace "closed" with one of the allowed values: open-access', results[0]["advice"]
+        )
 
 
-class LicensePPresenceTest(TestCase):
-    """Tests for Rule 7: <license-p> must be present in <license>."""
+class LicenseURLTest(unittest.TestCase):
+    def license(self, href, lang="en"):
+        return (
+            f'<permissions><license license-type="open-access" xlink:href="{href}" '
+            f'xml:lang="{lang}"><license-p>Text.</license-p></license></permissions>'
+        )
 
-    def test_license_p_present(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_p_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
+    def test_not_creative_commons(self):
+        results = problems(validate(self.license("http://example.org/license.pdf")))
+        self.assertEqual(["license URL"], [r["title"] for r in results])
+        self.assertEqual(
+            'Line 3: The address "http://example.org/license.pdf" of <license license-type="open-access" '
+            'xlink:href="http://example.org/license.pdf" xml:lang="en"> is not the address of an accepted '
+            "Creative Commons license",
+            results[0]["message"],
+        )
+        self.assertEqual(
+            "Replace it with the address of the license adopted by the journal. "
+            "Example: https://creativecommons.org/licenses/by/4.0/",
+            results[0]["advice"],
+        )
 
-    def test_license_p_missing(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_p_presence())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
+    def test_old_version(self):
+        results = problems(validate(self.license("https://creativecommons.org/licenses/by/3.0/")))
+        self.assertEqual(["license URL"], [r["title"] for r in results])
 
+    def test_other_creative_commons_license_is_valid_url(self):
+        results = validate(self.license("https://creativecommons.org/licenses/by-nc/4.0/"))
+        self.assertEqual("OK", by_title(results, "license URL")[0]["response"])
 
-class LicenseUrlTest(TestCase):
-    """Tests for Rule 8: @xlink:href must be a valid CC-BY URL."""
+    def test_lang_and_deed(self):
+        results = problems(validate(self.license("https://creativecommons.org/licenses/by/4.0/deed.es", "pt")))
+        self.assertEqual(["license language and URL"], [r["title"] for r in results])
+        self.assertIn('is in the language "pt", but its address', results[0]["message"])
+        self.assertEqual(
+            'Use the address ending with "deed.pt" (example: '
+            "https://creativecommons.org/licenses/by/4.0/deed.pt) or remove the language suffix from the address",
+            results[0]["advice"],
+        )
 
-    def test_valid_https_url(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_url())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_valid_http_url(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="http://creativecommons.org/licenses/by/4.0/"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_url())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_invalid_url(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://example.com/license"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_url())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "ERROR")
-
-    def test_non_by_cc_url(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by-nc/4.0/"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_url())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "ERROR")
-
-    def test_missing_href_skipped(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access" xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_license_url())
-        self.assertEqual(len(results), 0)  # Skipped, handled by href presence check
+    def test_without_deed_any_lang(self):
+        results = validate(self.license("https://creativecommons.org/licenses/by/4.0/", "pt"))
+        self.assertEqual([], by_title(results, "license language and URL"))
 
 
-class LangLinkConsistencyTest(TestCase):
-    """Tests for Rule 9: @xml:lang must match the language in @xlink:href."""
+class LicenseCodeValidationTest(unittest.TestCase):
+    def test_code_differs_from_journal(self):
+        xml = LICENSE_EN.replace("/by/", "/by-nc/")
+        results = problems(validate(f"<permissions>{xml}</permissions>", rules={"journal_license_code": "by"}))
+        self.assertEqual(["license code"], [r["title"] for r in results])
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertIn('indicates the license "by-nc", but the journal license is "by"', results[0]["message"])
+        self.assertEqual(
+            "Check which license applies to the document. If it is the journal license, "
+            "replace the address with https://creativecommons.org/licenses/by/4.0/",
+            results[0]["advice"],
+        )
 
-    def test_consistent_en(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_consistent_pt(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_PT)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "OK")
-
-    def test_inconsistent_lang_and_link(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.pt"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "ERROR")
-
-    def test_url_without_deed_suffix(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        # URL without deed suffix is always valid: CC resolves language automatically
-        self.assertEqual(len(results), 0)
-
-    def test_missing_lang_skipped(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        self.assertEqual(len(results), 0)
-
-    def test_unknown_lang_skipped(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.fr"
-                     xml:lang="fr">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_lang_link_consistency())
-        self.assertEqual(len(results), 0)
-
-
-class CopyrightStructureTest(TestCase):
-    """Tests for Rule 10: Validate copyright structure when present."""
-
-    def test_copyright_with_year_element(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_WITH_COPYRIGHT)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_copyright_structure())
-        self.assertEqual(len(results), 0)  # No warning, structure is complete
-
-    def test_copyright_statement_mentions_year_but_missing_element(self):
-        xml = """
-        <permissions>
-            <copyright-statement>Copyright © 2025, the authors</copyright-statement>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_copyright_structure())
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["response"], "WARNING")
-        self.assertIn("2025", results[0]["advice"])
-
-    def test_copyright_statement_without_year_no_warning(self):
-        xml = """
-        <permissions>
-            <copyright-statement>Copyright the authors</copyright-statement>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>text</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_copyright_structure())
-        self.assertEqual(len(results), 0)
-
-    def test_no_copyright_no_warning(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate_copyright_structure())
-        self.assertEqual(len(results), 0)
-
-
-class FullValidateTest(TestCase):
-    """Tests for the full validate() method with valid and invalid XML."""
-
-    def test_valid_xml_all_pass(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate())
-        for result in results:
-            self.assertEqual(
-                result["response"],
-                "OK",
-                f"Validation '{result['title']}' failed: {result.get('advice')}",
+    def test_code_not_checked_without_journal_code(self):
+        results = problems(
+            validate(
+                "<permissions>" + LICENSE_EN + "\n" + LICENSE_EN.replace('xml:lang="en"', 'xml:lang="pt"') + "</permissions>",
+                rules={},
             )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("license code", result["title"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertIn(
+            'indicates the license "by", which was not compared with the journal license because '
+            "the journal license code was not provided",
+            result["message"],
+        )
+        self.assertEqual('Check that "by" is the license adopted by the journal', result["advice"])
+        self.assertEqual(
+            ["/article/front/article-meta/permissions/license[2]"],
+            [r["xpath"] for r in result["related"]],
+        )
 
-    def test_valid_xml_with_copyright_all_pass(self):
-        xmltree = _make_xmltree(VALID_PERMISSIONS_WITH_COPYRIGHT)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate())
-        for result in results:
-            self.assertEqual(
-                result["response"],
-                "OK",
-                f"Validation '{result['title']}' failed: {result.get('advice')}",
+    def test_invalid_url_is_not_also_reported_as_code(self):
+        xml = LICENSE_EN.replace("https://creativecommons.org/licenses/by/4.0/", "license.pdf")
+        results = problems(validate(f"<permissions>{xml}</permissions>", rules={"journal_license_code": "by"}))
+        self.assertEqual(["license URL"], [r["title"] for r in results])
+
+
+class CopyrightTest(unittest.TestCase):
+    def test_year_without_copyright_year(self):
+        results = problems(
+            validate(
+                "<permissions><copyright-statement>Copyright © 2025, the authors</copyright-statement>"
+                f"{LICENSE_EN}</permissions>"
             )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("/article/front/article-meta/permissions/copyright-statement", result["xpath"])
+        self.assertEqual(
+            "Line 3: <copyright-statement> mentions the year 2025, but <permissions> does not have <copyright-year>",
+            result["message"],
+        )
+        self.assertEqual("Add <copyright-year>2025</copyright-year> inside <permissions>", result["advice"])
 
-    def test_empty_article_meta_yields_critical(self):
-        xmltree = _make_xmltree("")
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate())
-        # Should have at least the permissions presence check
-        self.assertTrue(len(results) >= 1)
-        self.assertEqual(results[0]["response"], "CRITICAL")
-        self.assertEqual(results[0]["title"], "Permissions presence")
-
-    def test_multiple_licenses(self):
-        xml = """
-        <permissions>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.en"
-                     xml:lang="en">
-                <license-p>English license text</license-p>
-            </license>
-            <license license-type="open-access"
-                     xlink:href="https://creativecommons.org/licenses/by/4.0/deed.pt"
-                     xml:lang="pt">
-                <license-p>Texto de licença em português</license-p>
-            </license>
-        </permissions>
-        """
-        xmltree = _make_xmltree(xml)
-        validator = PermissionsValidation(xmltree)
-        results = list(validator.validate())
-        for result in results:
-            self.assertEqual(
-                result["response"],
-                "OK",
-                f"Validation '{result['title']}' failed: {result.get('advice')}",
+    def test_with_copyright_year(self):
+        results = problems(
+            validate(
+                "<permissions><copyright-statement>Copyright © 2025</copyright-statement>"
+                f"<copyright-year>2025</copyright-year>{LICENSE_EN}</permissions>"
             )
-
-    def test_custom_error_levels(self):
-        xmltree = _make_xmltree("")
-        params = {"permissions_presence_error_level": "WARNING"}
-        validator = PermissionsValidation(xmltree, params)
-        results = list(validator.validate_permissions_presence())
-        self.assertEqual(results[0]["response"], "WARNING")
+        )
+        self.assertEqual([], results)
 
 
-class ResponseStructureTest(TestCase):
-    """Tests verifying that response dictionaries have correct structure."""
+class SubArticleTest(unittest.TestCase):
+    def test_front_stub_without_permissions_is_valid(self):
+        results = validate(
+            f"<permissions>{LICENSE_EN}</permissions>",
+            sub_articles='<sub-article article-type="translation" id="s1" xml:lang="pt"><front-stub/></sub-article>',
+        )
+        self.assertEqual([], problems(results))
 
-    def setUp(self):
-        self.xmltree = _make_xmltree(VALID_PERMISSIONS_EN)
-        self.validator = PermissionsValidation(self.xmltree)
-        self.expected_keys = {
-            "title",
-            "parent",
-            "parent_id",
-            "parent_article_type",
-            "parent_lang",
-            "item",
-            "sub_item",
-            "validation_type",
-            "response",
-            "expected_value",
-            "got_value",
-            "message",
-            "msg_text",
-            "msg_params",
-            "advice",
-            "adv_text",
-            "adv_params",
-            "data",
-        }
+    def test_license_in_front_stub_is_validated(self):
+        results = problems(
+            validate(
+                f"<permissions>{LICENSE_EN}</permissions>",
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="pt">\n'
+                    "<front-stub><permissions><license/></permissions></front-stub>\n"
+                    "</sub-article>"
+                ),
+                rules={"journal_license_code": "by"},
+            )
+        )
+        self.assertEqual(4, len(results))
+        result = results[0]
+        self.assertEqual(6, result["line"])
+        self.assertEqual("/article/sub-article/front-stub/permissions/license", result["xpath"])
+        self.assertEqual("sub-article", result["parent"])
+        self.assertEqual("s1", result["parent_id"])
+        self.assertEqual("translation", result["parent_article_type"])
+        self.assertEqual("pt", result["parent_lang"])
 
-    def test_response_has_expected_keys(self):
-        results = list(self.validator.validate())
-        self.assertTrue(len(results) > 0)
-        for result in results:
-            self.assertEqual(set(result.keys()), self.expected_keys)
+    def test_nested_sub_article_is_validated_once(self):
+        results = problems(
+            validate(
+                f"<permissions>{LICENSE_EN}</permissions>",
+                sub_articles=(
+                    '<sub-article article-type="reviewer-report" id="s1" xml:lang="en"><front-stub/>'
+                    '<sub-article article-type="translation" id="s2" xml:lang="pt">'
+                    "<front-stub><permissions/></front-stub>"
+                    "</sub-article></sub-article>"
+                ),
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual(["<license>"], [r["title"] for r in results])
+        self.assertEqual("s2", results[0]["parent_id"])
 
-    def test_parent_info(self):
-        results = list(self.validator.validate())
-        for result in results:
-            self.assertEqual(result["parent"], "article")
-            self.assertEqual(result["parent_article_type"], "research-article")
-            self.assertEqual(result["parent_lang"], "en")
+
+if __name__ == "__main__":
+    unittest.main()

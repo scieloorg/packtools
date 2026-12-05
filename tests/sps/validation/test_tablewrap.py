@@ -1,764 +1,176 @@
 import unittest
+
 from lxml import etree
 
-from packtools.sps.validation.tablewrap import ArticleTableWrapValidation
+from packtools.sps.validation.tablewrap import DEFAULT_RULES, ArticleTableWrapValidation
+
+TABLE = (
+    "<table><thead><tr><th>A</th></tr></thead>"
+    "<tbody><tr><td>1</td></tr></tbody></table>"
+)
+VALID = f'<table-wrap id="t1"><label>Table 1</label>{TABLE}</table-wrap>'
 
 
-class TableWrapValidationTest(unittest.TestCase):
-    def test_validate_absent(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            "<p>Some text content without table wraps.</p>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree, rules={"absent_error_level": "WARNING"}
-            ).validate()
-        )
+def validate(body, article_type="research-article", rules=None, sub_articles=""):
+    xml = (
+        '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'article-type="{article_type}" xml:lang="en">\n'
+        f"<body>\n{body}</body>\n{sub_articles}</article>"
+    )
+    return list(
+        ArticleTableWrapValidation(etree.fromstring(xml), rules or DEFAULT_RULES).validate()
+    )
 
-        self.assertEqual(1, len(obtained))
-        result = obtained[0]
+
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+def titles(results):
+    return [r["title"] for r in results]
+
+
+class PresenceTest(unittest.TestCase):
+    def test_absent_is_not_reported_by_default(self):
+        self.assertEqual([], validate("<p>Text</p>"))
+
+    def test_absent_when_required(self):
+        rules = {**DEFAULT_RULES, "article_types_requires": ["research-article"]}
+        result = validate("<p>Text</p>", rules=rules)[0]
+        self.assertEqual("WARNING", result["response"])
         self.assertEqual("table-wrap presence", result["title"])
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual("table-wrap", result["item"])
-        self.assertIsNone(result["data"])
+        self.assertIn("documents of type research-article usually have tables", result["message"])
 
-    def test_validate_id(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            "<table-wrap>"
-            "<label>Table 1</label>"
-            "<caption><title>table caption</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree, rules={"id_error_level": "CRITICAL"}
-            ).validate()
+
+class TableWrapTest(unittest.TestCase):
+    def test_valid(self):
+        results = validate(VALID)
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            ["@id", "label or caption", "<table>", "table structure", "th in thead",
+             "td in tbody", "<tbody>"],
+            titles(results),
         )
 
-        # Find the id validation result
-        id_results = [r for r in obtained if r["title"] == "id"]
-        self.assertEqual(1, len(id_results))
-        result = id_results[0]
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertEqual("table-wrap", result["item"])
-        self.assertEqual("id", result["sub_item"])
-        self.assertIsNone(result["got_value"])
-
-    def test_validate_id_present(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>table caption</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree, rules={"id_error_level": "CRITICAL"}
-            ).validate()
+    def test_missing_id(self):
+        result = problems(validate(f"<table-wrap><label>T</label>{TABLE}</table-wrap>"))[0]
+        self.assertEqual("Line 3: <table-wrap> does not have the attribute @id", result["message"])
+        self.assertEqual(
+            'Add the attribute @id to <table-wrap>. Example: <table-wrap id="t1">', result["advice"]
         )
 
-        id_results = [r for r in obtained if r["title"] == "id"]
-        self.assertEqual(1, len(id_results))
-        result = id_results[0]
-        self.assertEqual("OK", result["response"])
-        self.assertEqual("t01", result["got_value"])
+    def test_label_or_caption(self):
+        for content, expected in (
+            ("<label>Table 1</label>", "OK"),
+            ("<caption><title>Title</title></caption>", "OK"),
+            ("<caption><title/></caption>", "OK"),
+            ("<label> </label>", "CRITICAL"),
+            ("<caption><p>No title</p></caption>", "CRITICAL"),
+            ("", "CRITICAL"),
+        ):
+            with self.subTest(content=content):
+                results = validate(f'<table-wrap id="t1">{content}{TABLE}</table-wrap>')
+                result = [r for r in results if r["title"] == "label or caption"][0]
+                self.assertEqual(expected, result["response"])
 
-    def test_validate_label_or_caption_both_missing(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"label_or_caption_error_level": "CRITICAL"},
-            ).validate()
+    def test_label_or_caption_message(self):
+        result = problems(validate(f'<table-wrap id="t1">{TABLE}</table-wrap>'))[0]
+        self.assertEqual(
+            'Line 3: <table-wrap id="t1"> does not have <label> nor <caption> with <title>',
+            result["message"],
         )
 
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertIsNone(result["got_value"])
-
-    def test_validate_label_or_caption_only_label(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
+    def test_missing_table(self):
+        results = validate('<table-wrap id="t1"><label>T</label><graphic xlink:href="t.jpg"/></table-wrap>')
+        self.assertEqual(["<table>"], titles(problems(results)))
+        self.assertEqual(
+            'Add the table coded as <table> (with <thead> and <tbody>) inside <table-wrap id="t1">',
+            problems(results)[0]["advice"],
         )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"label_or_caption_error_level": "CRITICAL"},
-            ).validate()
+        self.assertNotIn("<tbody>", titles(results))
+
+    def test_table_and_graphic_without_alternatives(self):
+        results = validate(
+            '<table-wrap id="t1"><label>T</label>\n<graphic xlink:href="t.jpg"/>\n'
+            f"{TABLE}</table-wrap>"
+        )
+        result = problems(results)[0]
+        self.assertEqual("alternatives", result["title"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual([3, 5], [r["line"] for r in result["related"]])
+        self.assertEqual(
+            'Put <table> and <graphic xlink:href="t.jpg"> inside <alternatives>, in <table-wrap>',
+            result["advice"],
         )
 
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_label_or_caption_only_caption(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<caption><title>Risk factors</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
+    def test_table_and_graphic_in_alternatives(self):
+        results = validate(
+            '<table-wrap id="t1"><label>T</label><alternatives>'
+            f'<graphic xlink:href="t.jpg"/>{TABLE}</alternatives></table-wrap>'
         )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"label_or_caption_error_level": "CRITICAL"},
-            ).validate()
+        self.assertEqual([], problems(results))
+        self.assertNotIn("alternatives", titles(results))
+
+    def test_table_wrap_foot_is_accepted(self):
+        results = validate(
+            f'<table-wrap id="t1"><label>T</label>{TABLE}'
+            "<table-wrap-foot><fn><p>Note</p></fn></table-wrap-foot></table-wrap>"
         )
-
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
+        self.assertEqual([], problems(results))
 
 
-    def test_validate_label_or_caption_both_present(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Risk factors</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
+class TableStructureTest(unittest.TestCase):
+    def test_rows_directly_in_table(self):
+        results = problems(
+            validate(
+                '<table-wrap id="t1"><label>T</label><table>\n'
+                "<tr><th>A</th></tr>\n<tr><td>1</td></tr>\n</table></table-wrap>"
+            )
         )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"label_or_caption_error_level": "CRITICAL"},
-            ).validate()
+        self.assertEqual(
+            ["table structure", "th in thead", "td in tbody", "<tbody>"], titles(results)
         )
-
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_table_missing(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Table caption</title></caption>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
+        tr, th, td, tbody = results
+        self.assertEqual("/article/body/table-wrap/table/tr[1]", tr["xpath"])
+        self.assertEqual(4, tr["line"])
+        self.assertEqual([5], [r["line"] for r in tr["related"]])
+        self.assertEqual(
+            "Line 4: <tr> is directly inside <table>, outside <thead> and <tbody>", tr["message"]
         )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"table_error_level": "CRITICAL"},
-            ).validate()
+        self.assertEqual("Line 4: <th> is outside <thead>", th["message"])
+        self.assertEqual("Line 5: <td> is outside <tbody>", td["message"])
+        self.assertEqual("WARNING", tbody["response"])
+
+    def test_th_in_tbody(self):
+        results = problems(
+            validate(
+                '<table-wrap id="t1"><label>T</label><table><tbody>'
+                "<tr><th>A</th><td>1</td></tr></tbody></table></table-wrap>"
+            )
         )
+        self.assertEqual(["th in thead"], titles(results))
 
-        results = [r for r in obtained if r["title"] == "table"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertIsNone(result["got_value"])
-
-    def test_validate_table_present(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Table caption</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
+    def test_every_table_is_checked(self):
+        results = validate(
+            f'<table-wrap id="t1"><label>T</label>{TABLE}'
+            "<table><tbody><tr><th>A</th></tr></tbody></table></table-wrap>"
         )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"table_error_level": "CRITICAL"},
-            ).validate()
+        self.assertEqual(["th in thead"], titles(problems(results)))
+
+
+class ScopeTest(unittest.TestCase):
+    def test_nested_sub_article_counted_once(self):
+        results = validate(
+            VALID,
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="es"><body>'
+                '<sub-article article-type="reply" id="s2" xml:lang="es"><body>'
+                f"{VALID}</body></sub-article></body></sub-article>"
+            ),
         )
-
-        results = [r for r in obtained if r["title"] == "table"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_required_alternatives(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Table caption</title></caption>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            '<graphic xlink:href="1980-5381-neco-28-02-579-gt05.svg"/>'
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"alternatives_error_level": "CRITICAL"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "alternatives"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertIsNone(result["got_value"])
-
-    def test_validate_not_required_alternatives(self):
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Table caption</title></caption>"
-            "<alternatives>"
-            "<table><tbody><tr><td>data</td></tr></tbody></table>"
-            "</alternatives>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"alternatives_error_level": "CRITICAL"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "alternatives"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertEqual("alternatives", result["got_value"])
-
-
-class TableWrapTrValidationTest(unittest.TestCase):
-    """Tests for Rule #3: <tr> must not be a direct child of <table>."""
-
-    def test_validate_tr_not_in_table_valid(self):
-        """<tr> inside <tbody> is valid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<tbody>"
-            "<tr><td>Data 1</td><td>Data 2</td></tr>"
-            "</tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"tr_in_table_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "table structure"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_tr_in_table_invalid(self):
-        """<tr> as direct child of <table> is invalid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<tr><td>Data 1</td><td>Data 2</td></tr>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"tr_in_table_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "table structure"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("ERROR", result["response"])
-        self.assertEqual("table/tr", result["sub_item"])
-
-
-class TableWrapThValidationTest(unittest.TestCase):
-    """Tests for Rule #4: <th> must only appear within <thead>."""
-
-    def test_validate_th_in_thead_valid(self):
-        """<th> inside <thead> is valid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<thead><tr><th>Header 1</th><th>Header 2</th></tr></thead>"
-            "<tbody><tr><td>Data 1</td><td>Data 2</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"th_in_thead_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "th in thead"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_th_outside_thead_invalid(self):
-        """<th> outside <thead> (e.g. in <tbody>) is invalid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<tbody>"
-            "<tr><th>Header 1</th><td>Data 1</td></tr>"
-            "</tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"th_in_thead_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "th in thead"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("ERROR", result["response"])
-        self.assertEqual("th", result["sub_item"])
-
-
-class TableWrapTdValidationTest(unittest.TestCase):
-    """Tests for Rule #5: <td> must only appear within <tbody>."""
-
-    def test_validate_td_in_tbody_valid(self):
-        """<td> inside <tbody> is valid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<thead><tr><th>Header 1</th></tr></thead>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"td_in_tbody_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "td in tbody"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_td_outside_tbody_invalid(self):
-        """<td> outside <tbody> (e.g. in <thead>) is invalid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<thead><tr><td>Header as td</td></tr></thead>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"td_in_tbody_error_level": "ERROR"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "td in tbody"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("ERROR", result["response"])
-        self.assertEqual("td", result["sub_item"])
-
-
-class TableWrapTbodyValidationTest(unittest.TestCase):
-    """Tests for Rule #7: <tbody> must be present in <table>."""
-
-    def test_validate_tbody_present(self):
-        """<tbody> present in <table> is valid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"tbody_error_level": "WARNING"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "tbody"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("OK", result["response"])
-
-    def test_validate_tbody_missing(self):
-        """<tbody> missing from <table> is invalid."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<tr><td>Data 1</td></tr>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={"tbody_error_level": "WARNING"},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "tbody"]
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("WARNING", result["response"])
-        self.assertEqual("tbody", result["sub_item"])
-
-
-class TableWrapCompleteValidationTest(unittest.TestCase):
-    """Tests for fully valid table-wrap elements."""
-
-    def test_fully_valid_table_wrap(self):
-        """A fully valid table-wrap with all required elements should pass all validations."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Sample data</title></caption>"
-            "<table>"
-            "<thead><tr><th>Header 1</th><th>Header 2</th></tr></thead>"
-            "<tbody><tr><td>Data 1</td><td>Data 2</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        # All validations should pass (response == "OK")
-        for result in obtained:
-            self.assertEqual("OK", result["response"], f"Validation '{result['title']}' should pass but got {result['response']}")
-
-    def test_valid_table_wrap_with_empty_title(self):
-        """
-        Table-wrap with <label> AND <caption><title/> passes label_or_caption validation.
-
-        This test confirms that <label> alone is sufficient even when <title/> is empty.
-        It does NOT isolate the case where <caption><title/> alone satisfies the rule —
-        that scenario is covered by test_label_or_caption_only_caption_with_empty_title.
-        """
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title/></caption>"
-            "<table>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        # label is present, so this must pass regardless of caption content
-        self.assertEqual("OK", results[0]["response"])
-
-    def test_label_or_caption_only_caption_with_empty_title(self):
-        """
-        Table-wrap with NO <label> but <caption><title/> must pass label_or_caption.
-
-        Per SPS documentation, <caption><title/> (structurally present, even if empty)
-        satisfies the requirement. This isolates the scenario that
-        test_valid_table_wrap_with_empty_title does not cover: without a <label>,
-        only caption_has_title determines validity.
-
-        The former bool(caption_text) check would have failed here because
-        ET.tostring() returns "" for <title/>, while the corrected caption_has_title
-        property detects the element's presence regardless of text content.
-        """
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<caption><title/></caption>"
-            "<table>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        # <caption><title/> is structurally valid per SPS — must pass
-        self.assertEqual("OK", results[0]["response"])
-
-    def test_label_or_caption_only_caption_without_title_fails(self):
-        """
-        Table-wrap with NO <label> and <caption> without <title> must fail label_or_caption.
-
-        A bare <caption>text</caption> does not satisfy the SPS requirement of
-        <caption><title>. The former bool(caption_text) check would have accepted
-        this as valid (failed to flag the invalid structure). The corrected
-        caption_has_title check correctly rejects it.
-        """
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<caption>Some caption text without title element</caption>"
-            "<table>"
-            "<tbody><tr><td>Data 1</td></tr></tbody>"
-            "</table>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        results = [r for r in obtained if r["title"] == "label or caption"]
-        self.assertEqual(1, len(results))
-        # <caption> without <title> must fail — neither label nor caption_has_title is True
-        self.assertEqual("CRITICAL", results[0]["response"])
-
-    def test_table_wrap_with_table_wrap_foot(self):
-        """Table with table-wrap-foot should pass all validations."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Results</title></caption>"
-            "<table>"
-            "<tbody><tr><td>Value 1</td><td>Value 2</td></tr></tbody>"
-            "</table>"
-            "<table-wrap-foot>"
-            "<fn><p>Data are expressed as means.</p></fn>"
-            "</table-wrap-foot>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        for result in obtained:
-            self.assertEqual("OK", result["response"], f"Validation '{result['title']}' should pass but got {result['response']}")
-
-
-class TableWrapNoTableNisoValidationTest(unittest.TestCase):
-    """Tests that NISO JATS validations are skipped when no <table> is present."""
-
-    def test_no_table_skips_niso_validations(self):
-        """When <table> is missing, NISO JATS validations (tr, th, td, tbody) should be skipped."""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<table-wrap id="t01">'
-            "<label>Table 1</label>"
-            "<caption><title>Table caption</title></caption>"
-            "</table-wrap>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleTableWrapValidation(
-                xml_tree=xml_tree,
-                rules={},
-            ).validate()
-        )
-
-        # NISO JATS validations should not be present since there's no <table>
-        niso_titles = {"table structure", "th in thead", "td in tbody", "tbody"}
-        niso_results = [r for r in obtained if r["title"] in niso_titles]
-        self.assertEqual(0, len(niso_results))
-
-        # But table validation should still report the missing table
-        table_results = [r for r in obtained if r["title"] == "table"]
-        self.assertEqual(1, len(table_results))
-        self.assertNotEqual("OK", table_results[0]["response"])
+        ids = [r for r in results if r["title"] == "@id"]
+        self.assertEqual(["article", "sub-article"], [r["parent"] for r in ids])
+        self.assertEqual("s2", ids[1]["parent_id"])
 
 
 if __name__ == "__main__":

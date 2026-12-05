@@ -17,6 +17,22 @@
         "structure_error_level": "CRITICAL",
         "content_types": [
             "machine-generated"
+        ],
+        "long_desc_minimum_length_error_level": "ERROR",
+        "xref_transcript_error_level": "WARNING",
+        "alt_text_max_length": 120,
+        "described_media_types": [
+            "video/mp4",
+            "audio/mp3"
+        ],
+        "transcript_media_types": [
+            "audio",
+            "video"
+        ],
+        "alternatives_with_coded_version": [
+            "table-wrap",
+            "disp-formula",
+            "inline-formula"
         ]
     }
 }
