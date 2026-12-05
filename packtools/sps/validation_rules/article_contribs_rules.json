@@ -16,6 +16,7 @@
         "collab_error_level": "CRITICAL",
         "contrib_error_level": "CRITICAL",
         "contrib_type_error_level": "CRITICAL",
+        "author_error_level": "CRITICAL",
         "affiliations_error_level": "CRITICAL",
         "contrib_role_error_level": "CRITICAL",
         "contrib_role_specific_use_error_level": "CRITICAL",

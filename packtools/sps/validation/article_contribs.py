@@ -1,22 +1,101 @@
+"""
+Validação de ``<contrib>`` e ``<contrib-group>``.
+
+Percorre os ``<contrib>`` de ``<article-meta>`` (artigo) e de ``<front-stub>``
+(cada ``<sub-article>`` e ``<response>``) e valida, em cada um: o
+``@contrib-type``, a identificação (``<name>``, ``<collab>`` ou
+``<anonymous/>``), os ``<role>`` (``@specific-use`` e URI CRediT), o ORCID
+(formato, registro) e a afiliação. Em cada documento, valida também o
+``@content-type`` de ``<contrib-group>`` (``collab-list``), a presença de
+autor e o uso consistente da taxonomia CRediT. No XML todo, valida o ORCID
+atribuído a pessoas diferentes e o ``@id``/``@rid`` de ``<contrib>`` de
+``<sub-article>`` repetido do artigo.
+"""
+
 import re
 
-from packtools.sps.models.article_contribs import (
-    TextContribs,
-    XMLContribs,
-    add_contrib_affs,
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    article_type,
+    document_of,
+    documents,
+    is_translation,
+    metadata,
+    node_text,
+    root_of,
+    start_tag,
 )
-from packtools.sps.models.v2.aff import XMLAffiliations
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
-
 
 ORCID_BLOCKS = re.compile(r"^[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}$")
 ORCID_CHARS = re.compile(r"^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9Xx]$")
 
+ORCID_EXEMPT_ARTICLE_TYPES = (
+    "addendum",
+    "correction",
+    "expression-of-concern",
+    "partial-retraction",
+    "retraction",
+)
+
+CREDIT_TAXONOMY_TERMS_AND_URLS = [
+    {"term": "Conceptualization", "uri": "https://credit.niso.org/contributor-roles/conceptualization/"},
+    {"term": "Data curation", "uri": "https://credit.niso.org/contributor-roles/data-curation/"},
+    {"term": "Formal analysis", "uri": "https://credit.niso.org/contributor-roles/formal-analysis/"},
+    {"term": "Funding acquisition", "uri": "https://credit.niso.org/contributor-roles/funding-acquisition/"},
+    {"term": "Investigation", "uri": "https://credit.niso.org/contributor-roles/investigation/"},
+    {"term": "Methodology", "uri": "https://credit.niso.org/contributor-roles/methodology/"},
+    {"term": "Project administration", "uri": "https://credit.niso.org/contributor-roles/project-administration/"},
+    {"term": "Resources", "uri": "https://credit.niso.org/contributor-roles/resources/"},
+    {"term": "Software", "uri": "https://credit.niso.org/contributor-roles/software/"},
+    {"term": "Supervision", "uri": "https://credit.niso.org/contributor-roles/supervision/"},
+    {"term": "Validation", "uri": "https://credit.niso.org/contributor-roles/validation/"},
+    {"term": "Visualization", "uri": "https://credit.niso.org/contributor-roles/visualization/"},
+    {"term": "Writing – original draft", "uri": "https://credit.niso.org/contributor-roles/writing-original-draft/"},
+    {"term": "Writing – review & editing", "uri": "https://credit.niso.org/contributor-roles/writing-review-editing/"},
+]
+
+DEFAULT_RULES = {
+    "contrib_type_error_level": "ERROR",
+    "contrib_error_level": "ERROR",
+    "contrib_role_error_level": "ERROR",
+    "contrib_role_specific_use_error_level": "ERROR",
+    "credit_taxonomy_uri_error_level": "ERROR",
+    "credit_consistency_error_level": "ERROR",
+    "orcid_format_error_level": "ERROR",
+    "orcid_is_registered_error_level": "ERROR",
+    "orcid_is_unique_error_level": "ERROR",
+    "affiliations_error_level": "ERROR",
+    "collab_list_error_level": "ERROR",
+    "collab_member_name_error_level": "ERROR",
+    "collab_member_aff_error_level": "ERROR",
+    "collab_member_orcid_error_level": "ERROR",
+    "subarticle_collab_id_error_level": "ERROR",
+    "author_error_level": "ERROR",
+    # função (orcid, nome) -> {"status": ...}; sem ela, o registro não é verificado
+    "is_orcid_registered": None,
+    "contrib_type_list": ["author", "compiler"],
+    "contrib_role_specific_use_list": ["editor", "reviewer"],
+    "orcid_exempt_article_types": list(ORCID_EXEMPT_ARTICLE_TYPES),
+    "credit_taxonomy_terms_and_urls": CREDIT_TAXONOMY_TERMS_AND_URLS,
+}
+
+ROLE_EXAMPLE = (
+    '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+    "Conceptualization</role>"
+)
+NAME_EXAMPLE = "<name><surname>Smith</surname><given-names>John</given-names></name>"
+
+
+# ---------------------------------------------------------------------------
+# ORCID
+# ---------------------------------------------------------------------------
+
 
 def orcid_check_digit(base_digits):
     """
-    Computes the ORCID check digit (ISO 7064 MOD 11-2) of the first 15 digits.
+    Calcula o dígito verificador do ORCID (ISO 7064 MOD 11-2) a partir dos
+    15 primeiros dígitos.
 
     https://support.orcid.org/hc/en-us/articles/360006897674-Structure-of-the-ORCID-Identifier
     """
@@ -29,9 +108,11 @@ def orcid_check_digit(base_digits):
 
 def orcid_format_problem(orcid):
     """
-    Returns None for a valid ORCID, otherwise one of:
-    "blocks", "chars", "check_digit", "lowercase_x"
+    Retorna ``None`` para um ORCID válido; senão, um de: ``"url"``,
+    ``"blocks"``, ``"chars"``, ``"check_digit"``, ``"lowercase_x"``.
     """
+    if "http://" in orcid or "https://" in orcid or "orcid.org" in orcid:
+        return "url"
     if not ORCID_BLOCKS.match(orcid):
         return "blocks"
     if not ORCID_CHARS.match(orcid):
@@ -44,1109 +125,104 @@ def orcid_format_problem(orcid):
     return None
 
 
-ORCID_EXEMPT_ARTICLE_TYPES = (
-    "addendum",
-    "correction",
-    "expression-of-concern",
-    "partial-retraction",
-    "retraction",
-)
-
-
-class ContribValidation:
-    """Validates contributor information in scientific article XML."""
-
-    def __init__(self, contrib, data):
-        self.data = self._get_default_params()
-        self.data.update(data or {})
-        self.contrib = contrib
-        self.contrib_name = self.contrib.get("contrib_full_name")
-
-    @property
-    def info(self):
-        if parent_id := self.data.get("parent_id"):
-            return f'{self.contrib_name} (sub-article {parent_id}) :'
-        return f'{self.contrib_name} :'
-
-    @property
-    def i18n_info(self):
-        return self.info.removesuffix(" :")
-
-    def _get_default_params(self):
-        return {
-            # Error levels
-            "contrib_type_error_level": "ERROR",
-            "contrib_role_error_level": "ERROR",
-            "orcid_format_error_level": "ERROR",
-            "orcid_is_registered_error_level": "ERROR",
-            "affiliations_error_level": "ERROR",
-            "name_error_level": "ERROR",
-            "collab_error_level": "ERROR",
-            "contrib_error_level": "ERROR",
-            
-            # ORCID validation function
-            "is_orcid_registered": None,
-
-            # Contrib type validation
-            "contrib_type_list": ["author", "compiler"],
-
-            # Document types that do not require authorship (SPS)
-            "orcid_exempt_article_types": ORCID_EXEMPT_ARTICLE_TYPES,
-        }
-
-    def validate_contrib_type(self):
-        """
-        Validates presence and value of @contrib-type attribute.
-
-        SciELO Rules:
-        - @contrib-type is mandatory
-        - Valid values: 'author', 'compiler'
-        - 'author' is mandatory for all documents except reviewer reports
-
-        References:
-        - SPS documentation: <contrib>: <name> e <collab>
-        """
-        error_level = self.data.get("contrib_type_error_level", "ERROR")
-        contrib_type = self.contrib.get("contrib_type")
-        parent_article_type = self.data.get("parent_article_type")
-        valid_values = self.data.get("contrib_type_list", ["author", "compiler"])
-
-        # 1. Verifica presença do atributo
-        if not contrib_type:
-            valid_values_str = ", ".join(valid_values)
-            advice = f'{self.info} Add @contrib-type attribute to <contrib>. Valid values: {valid_values_str}'
-            advice_text = (
-                i18n._('{info}: Add @contrib-type attribute to <contrib>. Valid values: {values}')
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "values": ", ".join(valid_values),
-            }
-
-            yield build_response(
-                title="@contrib-type attribute",
-                parent=self.contrib,
-                item="contrib",
-                sub_item="@contrib-type",
-                validation_type="exist",
-                is_valid=False,
-                expected="@contrib-type attribute",
-                obtained=None,
-                advice=advice,
-                data=self.contrib,
-                error_level=error_level,
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-            return
-
-        # 2. Valida valor do atributo
-        is_valid_value = contrib_type in valid_values
-
-        if not is_valid_value:
-            valid_values_str = " or ".join(valid_values)
-            advice = f'{self.info} @contrib-type="{contrib_type}" is invalid. Use: {valid_values_str}'
-            advice_text = (
-                i18n._('{info}: @contrib-type="{obtained}" is invalid. Use: {expected}')
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "obtained": contrib_type,
-                "expected": " or ".join(valid_values),
-            }
-
-            yield build_response(
-                title="@contrib-type value",
-                parent=self.contrib,
-                item="contrib",
-                sub_item="@contrib-type",
-                validation_type="value",
-                is_valid=False,
-                expected=valid_values,
-                obtained=contrib_type,
-                advice=advice,
-                data=self.contrib,
-                error_level=error_level,
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-
-        # 3. Valida que 'author' é mandatório (exceto para reviewer report)
-        if parent_article_type != "reviewer-report":
-            is_author = contrib_type == "author"
-            if not is_author:
-                advice = f'{self.info} @contrib-type must be "author" for this document type (except reviewer reports)'
-                advice_text = (
-                    i18n._('{info}: @contrib-type must be "author" for this document type (except reviewer reports)')
-                )
-                advice_params = {
-                    "info": self.i18n_info,
-                }
-
-                yield build_response(
-                    title="@contrib-type mandatory value",
-                    parent=self.contrib,
-                    item="contrib",
-                    sub_item="@contrib-type",
-                    validation_type="value",
-                    is_valid=False,
-                    expected="author",
-                    obtained=contrib_type,
-                    advice=advice,
-                    data=self.contrib,
-                    error_level=error_level,
-                    advice_text=advice_text,
-                    advice_params=advice_params,
-                )
-
-    def validate_role(self):
-        try:
-            roles = self.contrib["contrib_role"]
-        except KeyError:
-            parent = self.data.get("parent")
-            parent_id = self.data.get("parent_id")
-            parent_article_type = self.data.get("parent_article_type")
-
-            advice = f"{self.info} Mark the contrib role. Consult SPS documentation for detailed instructions"
-            advice_text = (
-                i18n._("{info}: Mark the contrib role. Consult SPS documentation for detailed instructions")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-            }
-
-            yield build_response(
-                title=f"contributor role",
-                parent=self.contrib,
-                item="contrib",
-                sub_item="role",
-                validation_type="exist",
-                is_valid=False,
-                expected=f"<role> in <contrib>",
-                obtained=None,
-                advice=advice,
-                data=self.contrib,
-                error_level=self.data.get("contrib_role_error_level"),
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-        else:
-            for role in roles:
-                validator = ContribRoleValidation(self.contrib, role, self.data)
-                yield from validator.validate_role_specific_use()
-                yield from validator.validate_credit()
-
-    def validate_orcid_format(self):
-        """
-        Validates format of contributor ORCID identifiers.
-
-        SciELO Rules:
-        - ORCID is mandatory
-        - Format: XXXX-XXXX-XXXX-XXXX
-        - First 15 characters are digits; the last one is a digit or
-          uppercase X
-        - Last character is the ISO 7064 MOD 11-2 check digit
-        - DO NOT use URLs (https://orcid.org/...)
-        - Use only the identifier
-
-        Returns
-        -------
-        generator
-            Yields dicts with validation results containing:
-            title, xpath, validation_type, response, expected_value,
-            got_value, message, and advice fields.
-        """
-        if self.contrib.get("anonymous"):
-            return
-
-        error_level = self.data["orcid_format_error_level"]
-        if not self.contrib_name:
-            return
-
-        _orcid = self.contrib.get("contrib_ids", {}).get("orcid") or ""
-        exempt_types = self.data["orcid_exempt_article_types"]
-        article_type = self.contrib.get("original_article_type") or self.contrib.get(
-            "parent_article_type"
-        )
-        if not _orcid and article_type in exempt_types:
-            return
-
-        # NOVA VERIFICAÇÃO: Detecta URLs
-        if _orcid and ("http://" in _orcid or "https://" in _orcid or "orcid.org" in _orcid):
-            advice = f'{self.info} Do not use URLs. Extract only the alphanumeric identifier from {_orcid}'
-            advice_text = (
-                i18n._("{info}: Do not use URLs. Extract only the alphanumeric identifier from {orcid}")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "orcid": _orcid,
-            }
-
-            yield build_response(
-                title="ORCID format - URL detected",
-                parent=self.contrib,
-                item="contrib-id",
-                sub_item='@contrib-id-type="orcid"',
-                validation_type="format",
-                is_valid=False,
-                expected="alphanumeric ORCID (XXXX-XXXX-XXXX-XXXX)",
-                obtained=_orcid,
-                advice=advice,
-                data=self.contrib,
-                error_level=error_level,
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-            return
-
-        # Validação de formato
-        problem = orcid_format_problem(_orcid) if _orcid else None
-        is_valid = bool(_orcid) and not problem
-        message_text = i18n._(
-            "ORCID {orcid} is invalid; expected format "
-            "XXXX-XXXX-XXXX-XXXX"
-        )
-
-        if problem == "chars":
-            advice = f'{self.info} Fix ORCID {_orcid}: use only digits, except the last character, which can be a digit or uppercase X'
-            advice_text = (
-                i18n._("{info}: Fix ORCID {orcid}: use only digits, except the last character, which can be a digit or uppercase X")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "orcid": _orcid,
-            }
-        elif problem == "check_digit":
-            advice = f'{self.info} ORCID {_orcid} has an invalid check digit. Confirm the correct ORCID with the author'
-            advice_text = (
-                i18n._("{info}: ORCID {orcid} has an invalid check digit. Confirm the correct ORCID with the author")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "orcid": _orcid,
-            }
-            message_text = i18n._(
-                "ORCID {orcid} is invalid; the check digit does not match"
-            )
-        elif problem == "lowercase_x":
-            advice = f'{self.info} Replace the lowercase x with uppercase X in ORCID {_orcid}'
-            advice_text = (
-                i18n._("{info}: Replace the lowercase x with uppercase X in ORCID {orcid}")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-                "orcid": _orcid,
-            }
-        elif _orcid:
-            advice = f'Fix ORCID format <contrib-id contrib-id-type="orcid">{_orcid}</contrib-id>'
-            advice_text = (
-                i18n._('Fix ORCID format <contrib-id contrib-id-type="orcid">{orcid}</contrib-id>')
-            )
-            advice_params = {
-                "orcid": _orcid,
-            }
-        else:
-            advice = f'{self.info} Add ORCID <contrib-id contrib-id-type="orcid"></contrib-id> in <contrib>'
-            advice_text = (
-                i18n._('{info}: Add ORCID <contrib-id contrib-id-type="orcid"></contrib-id> in <contrib>')
-            )
-            advice_params = {
-                "info": self.i18n_info,
-            }
-
-        yield build_response(
-            title="ORCID format",
-            parent=self.contrib,
-            item="contrib-id",
-            sub_item='@contrib-id-type="orcid"',
-            validation_type="format",
-            is_valid=is_valid,
-            expected="valid ORCID",
-            obtained=_orcid,
-            advice=advice or "(validate_orcid_format)",
-            data=self.contrib,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-            message_text=(
-                i18n._("ORCID {orcid} is valid")
-                if is_valid
-                else (
-                    message_text
-                    if _orcid
-                    else i18n._("A valid ORCID is required")
-                )
-            ),
-            message_params={"orcid": _orcid} if _orcid else {},
-        )
-
-    def validate_orcid_is_registered(self):
-        """
-        Validates if contributor's ORCID is registered in ORCID database.
-
-        Runs only when a checker function is given in
-        `is_orcid_registered`.
-
-        Returns
-        -------
-        generator
-            Yields dicts with validation results containing:
-            title, xpath, validation_type, response, expected_value,
-            got_value, message, and advice fields.
-        """
-        if self.contrib.get("anonymous"):
-            return
-
-        error_level = self.data["orcid_is_registered_error_level"]
-        if not self.contrib_name:
-            return
-
-        orcid = self.contrib.get("contrib_ids", {}).get("orcid")
-        if not orcid:
-            return
-
-        is_orcid_registered = self.data["is_orcid_registered"]
-        if not is_orcid_registered:
-            return
-
-        result = is_orcid_registered(orcid, self.contrib_name)
-
-        advice = f'{self.info} Unable to automatically check the {orcid}. Check it manually'
-        advice_text = (
-            i18n._('{info}: Unable to automatically check the {orcid}. Check it manually')
-        )
-        advice_params = {
-            "info": self.i18n_info,
-            "orcid": orcid,
-        }
-
-        yield build_response(
-            title="Registered ORCID",
-            parent=self.contrib,
-            item="contrib-id",
-            sub_item='@contrib-id-type="orcid"',
-            validation_type="registered",
-            is_valid=result["status"] == "registered",
-            expected="registered",
-            obtained=result["status"],
-            advice=advice,
-            data=result,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate_affiliations(self):
-        """
-        Validates presence of contributor affiliations.
-
-        Returns
-        -------
-        generator
-            Yields dicts with validation results containing:
-            title, item, sub_item, validation_type, response,
-            expected_value, got_value, message, and advice fields.
-        """
-        error_level = self.data["affiliations_error_level"]
-        affs = [item["id"] for item in self.contrib.get("affs") or []]
-
-        advice = f'{self.info} Add <xref ref-type="aff" rid=""> in <contrib>'
-        advice_text = (
-            i18n._('{info}: Add <xref ref-type="aff" rid=""> in <contrib>')
-        )
-        advice_params = {
-            "info": self.i18n_info,
-        }
-
-        yield build_response(
-            title="affiliation",
-            parent=self.contrib,
-            item="contrib",
-            sub_item="xref",
-            validation_type="exist",
-            is_valid=bool(affs),  # CORRIGIDO: válido quando TEM afiliações
-            expected="affiliation",
-            obtained=affs or None,
-            advice=advice,
-            data=self.contrib,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate_name(self):
-        """Validates presence of contributor name elements."""
-        error_level = self.data["name_error_level"]
-        item = self.contrib.get("contrib_name")
-
-        advice = f"{self.info} Mark contributor name with <name> in <contrib>"
-        advice_text = (
-            i18n._("{info}: Mark contributor name with <name> in <contrib>")
-        )
-        advice_params = {
-            "info": self.i18n_info,
-        }
-
-        yield build_response(
-            title="contributor name",
-            parent=self.contrib,
-            item="contrib",
-            sub_item="name",
-            validation_type="exist",
-            is_valid=bool(item),
-            expected="contributor name",
-            obtained=item,
-            advice=advice,
-            data=self.contrib,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate_collab(self):
-        """Validates presence of collaboration information."""
-        error_level = self.data["collab_error_level"]
-        item = self.contrib.get("collab")
-
-        advice = f"{self.info} Mark institutional contributor with <collab> in <contrib>"
-        advice_text = (
-            i18n._("{info}: Mark institutional contributor with <collab> in <contrib>")
-        )
-        advice_params = {
-            "info": self.i18n_info,
-        }
-
-        yield build_response(
-            title="collab",
-            parent=self.contrib,
-            item="contrib",
-            sub_item="collab",
-            validation_type="exist",
-            is_valid=bool(item),
-            expected="collab",
-            obtained=None,
-            advice=advice,
-            data=self.contrib,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate_contrib(self):
-        """
-        Validates that contributor has either name or collaboration info.
-        For reviewer reports, checks for name or anonymous elements instead.
-        """
-        error_level = self.data["contrib_error_level"]
-        value = None
-        expected = []
-
-        if self.contrib.get("original_article_type") == "reviewer-report":
-            expected = ["name", "anonymous"]
-            value = self.contrib.get("contrib_name") or self.contrib.get("anonymous")
-            advice = f"{self.info} Mark contributor with <name> and anonymous contributor with <anonymous/> in <contrib>"
-            advice_text = (
-                i18n._("{info}: Mark contributor with <name> and anonymous contributor with <anonymous/> in <contrib>")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-            }
-        else:
-            expected = ["name", "collab"]
-            value = self.contrib.get("contrib_name") or self.contrib.get("collab")
-            advice = f"{self.info} Mark contributor with <name> and institutional contributor with <collab> in <contrib>"
-            advice_text = (
-                i18n._("{info}: Mark contributor with <name> and institutional contributor with <collab> in <contrib>")
-            )
-            advice_params = {
-                "info": self.i18n_info,
-            }
-
-        yield build_response(
-            title="contributor",
-            parent=self.contrib,
-            item="contrib",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=bool(value),
-            expected=expected,
-            obtained=value,
-            advice=advice,
-            data=self.contrib,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate(self):
-        """Runs all validation checks on contributor metadata."""
-        yield from self.validate_contrib_type()
-        yield from self.validate_contrib()
-        yield from self.validate_role()
-        yield from self.validate_orcid_format()
-        yield from self.validate_orcid_is_registered()
-        yield from self.validate_affiliations()
-
-
-class XMLContribsValidation:
-    def __init__(self, xmltree, params):
-        self.xmltree = xmltree
-        self.xml_contribs = XMLContribs(self.xmltree)
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-
-    def _get_default_params(self):
-        # Include all params from ContribValidation plus its own
-        return {
-            "orcid_is_unique_error_level": "ERROR",
-            "credit_consistency_error_level": "ERROR",
-            "subarticle_collab_id_error_level": "ERROR",
-        }
-
-    def validate_orcid_is_unique(self):
-        error_level = self.params["orcid_is_unique_error_level"]
-        orcid_dict = self.xml_contribs.contrib_full_name_by_orcid
-
-        repeated_orcid = {
-            k: sorted(v) for k, v in orcid_dict.items() if len(v) > 1
-        }
-
-        parent = self.xml_contribs.text_contribs.attribs_parent_prefixed
-
-        questions = []
-        for k, v in repeated_orcid.items():
-            questions.append(f"{k} is assigned to {v}")
-        questions = "; ".join(questions)
-
-        advice = f"ORCID must be unique. {questions}"
-        advice_text = (i18n._("ORCID must be unique. {questions}"))
-        advice_params = {
-            "questions": questions,
-        }
-
-        yield build_response(
-            title="Unique ORCID",
-            parent=parent,
-            item="contrib-id",
-            sub_item='@contrib-id-type="orcid"',
-            validation_type="uniqueness",
-            is_valid=not bool(repeated_orcid),
-            expected="Unique ORCID",
-            obtained=repeated_orcid,
-            advice=advice,
-            data=repeated_orcid,
-            error_level=error_level,
-            advice_text=advice_text,
-            advice_params=advice_params,
-        )
-
-    def validate(self):
-        # A validação da unicidade do ORCID é feita uma única vez por artigo
-        yield from self.validate_orcid_is_unique()
-
-        # Nova validação: Consistência CRediT
-        credit_validator = DocumentCreditConsistencyValidation(self.xmltree, self.params)
-        yield from credit_validator.validate_credit_consistency()
-
-        # Nova validação: IDs únicos em sub-articles
-        subarticle_validator = SubArticleCollabIDValidation(self.xmltree, self.params)
-        yield from subarticle_validator.validate()
-
-        validator = TextContribsValidation(
-            self.xmltree.find("."), self.params, self.xml_contribs.aff
-        )
-        yield from validator.validate()
-
-
-class TextContribsValidation:
-    def __init__(self, node, params, affs_by_id=None):
-        self.node = node
-        self.params = params
-        self.text_contribs = TextContribs(node)
-        if affs_by_id is None:
-            affs_by_id = XMLAffiliations(node.getroottree().getroot()).by_ids
-        self.affs_by_id = affs_by_id
-
-    def validate(self):
-        for contrib in self.text_contribs.main_contribs:
-            contrib = add_contrib_affs(contrib, self.affs_by_id)
-            yield from ContribValidation(contrib, self.params).validate()
-
-        validator = CollabListValidation(self.node, self.params)
-        yield from validator.validate()
-
-        # Nova validação: Grupos completos
-        collab_validator = CollabGroupValidation(self.node, self.params)
-        yield from collab_validator.validate_collab_members_completeness()
-
-        for node in self.text_contribs.sub_articles + self.text_contribs.responses:
-            validator = TextContribsValidation(node, self.params, self.affs_by_id)
-            yield from validator.validate()
-
-
-class CollabListValidation:
-    def __init__(self, node, params):
-        # node (article ou sub-article)
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-        self.node = node
-        self.text_contribs = TextContribs(node)
-
-    def _get_default_params(self):
-        return {
-            "collab_list_error_level": "ERROR"
-        }
-
-    def validate(self):
-        for contrib_group in self.text_contribs.contrib_groups:
-            contrib_group_data = contrib_group.data
-
-            expected_type = None
-            if contrib_group_data["has_collab"]:
-                title = "institutional"
-            elif contrib_group_data["has_name"]:
-                title = "person"
-                if self.text_contribs.collab:
-                    expected_type = "collab-list"
-            else:
-                title = "anonymous"                
-
-            valid = expected_type == contrib_group_data["type"]
-
-            advice = ""
-            if expected_type == "collab-list":
-                advice = f'Add person authors, members of {self.text_contribs.collab}, with <contrib><name>...</name></contrib> in <contrib-group content-type="collab-list"></contrib-group>'
-                advice_text = (
-                    i18n._('Add person authors, members of {collab}, with <contrib><name>...</name></contrib> in <contrib-group content-type="collab-list"></contrib-group>')
-                )
-                advice_params = {
-                    "collab": self.text_contribs.collab,
-                }
-            else:
-                type_value = contrib_group_data["type"]
-                advice = f'Remove content-type="{type_value}" from <contrib-group content-type="{type_value}">'
-                advice_text = (
-                    i18n._('Remove content-type="{type}" from <contrib-group content-type="{type}">')
-                )
-                advice_params = {
-                    "type": type_value,
-                }
-
-            yield build_response(
-                title=f"{title} contributor group type",
-                parent=self.text_contribs.attribs_parent_prefixed,
-                item="contrib-group",
-                sub_item="",
-                validation_type="value",
-                is_valid=valid,
-                expected=expected_type,
-                obtained=contrib_group_data["type"],
-                advice=advice,
-                data=contrib_group_data,
-                error_level=self.params["collab_list_error_level"],
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-
-
-class CollabGroupValidation:
+ORCID_PROBLEMS = {
+    "url": (
+        N_('{contrib} has the ORCID "{orcid}" written as a link'),
+        N_("Keep only the identifier, without https://orcid.org/. Example: {example}"),
+    ),
+    "blocks": (
+        N_('{contrib} has the ORCID "{orcid}", which does not follow the format 0000-0000-0000-0000'),
+        N_("Correct the ORCID: it has 16 characters in 4 groups of 4, separated by hyphens. Example: {example}"),
+    ),
+    "chars": (
+        N_('{contrib} has the ORCID "{orcid}", which has characters other than digits'),
+        N_("Correct the ORCID: use only digits, except the last character, which can be a digit or X. Example: {example}"),
+    ),
+    "check_digit": (
+        N_('{contrib} has the ORCID "{orcid}", whose last character (check digit) is not correct'),
+        N_("The ORCID was probably typed wrong. Confirm the correct ORCID with the author or at https://orcid.org"),
+    ),
+    "lowercase_x": (
+        N_('{contrib} has the ORCID "{orcid}", which ends with a lowercase x'),
+        N_('Replace the lowercase x with uppercase X: "{fixed}"'),
+    ),
+}
+
+ORCID_EXAMPLE = '<contrib-id contrib-id-type="orcid">0000-0002-1825-0097</contrib-id>'
+
+
+# ---------------------------------------------------------------------------
+# navegação
+# ---------------------------------------------------------------------------
+
+
+def contrib_groups(document):
+    """Retorna os ``<contrib-group>`` dos metadados do documento."""
+    meta = metadata(document)
+    if meta is None:
+        return []
+    return meta.xpath(".//contrib-group")
+
+
+def contribs(document):
+    """Retorna os ``<contrib>`` dos metadados do documento."""
+    meta = metadata(document)
+    if meta is None:
+        return []
+    return meta.xpath(".//contrib-group//contrib")
+
+
+def full_name(contrib):
+    """Retorna o nome completo da pessoa (``<name>``) ou ``None``."""
+    name = contrib.find("name")
+    if name is None:
+        return None
+    parts = [
+        node_text(name.find(part))
+        for part in ("prefix", "given-names", "surname", "suffix")
+    ]
+    return " ".join(part for part in parts if part) or None
+
+
+def contrib_label(contrib):
     """
-    Validates complete structure and requirements for collaboration groups.
-
-    SciELO Rules:
-    - Members in collab-list must have:
-      1. Full name (described in PDF)
-      2. Complete affiliation (described in PDF)
-      3. ORCID (described in PDF)
-    - Without this identification, authors cannot assign DOI to their curriculum
+    Retorna a marca de abertura do ``<contrib>`` seguida do nome da pessoa ou
+    da instituição, para as mensagens.
     """
-
-    def __init__(self, node, params):
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-        self.node = node
-        self.text_contribs = TextContribs(node)
-
-    def _get_default_params(self):
-        return {
-            "collab_member_name_error_level": "ERROR",
-            "collab_member_aff_error_level": "ERROR",
-            "collab_member_orcid_error_level": "ERROR",
-        }
-
-    def validate_collab_members_completeness(self):
-        """
-        Validates that all members of a collaboration group have complete information.
-        """
-        # Encontra contrib-group com content-type="collab-list"
-        collab_list_groups = [
-            cg for cg in self.text_contribs.contrib_groups
-            if cg.data.get("type") == "collab-list"
-        ]
-
-        if not collab_list_groups:
-            return
-
-        for contrib_group in collab_list_groups:
-            for contrib_data in contrib_group.data.get("contribs", []):
-                # Valida nome
-                if not contrib_data.get("contrib_name"):
-                    advice = "All members of collaboration group must have name <name> in <contrib-group content-type='collab-list'>"
-                    advice_text = (
-                        i18n._("All members of collaboration group must have name <name> in <contrib-group content-type='collab-list'>")
-                    )
-                    advice_params = {}
-
-                    yield build_response(
-                        title="collab member name",
-                        parent=contrib_data,
-                        item="contrib",
-                        sub_item="name",
-                        validation_type="exist",
-                        is_valid=False,
-                        expected="author name in collab-list",
-                        obtained=None,
-                        advice=advice,
-                        data=contrib_data,
-                        error_level=self.params["collab_member_name_error_level"],
-                        advice_text=advice_text,
-                        advice_params=advice_params,
-                    )
-
-                # Valida afiliação
-                affs = contrib_data.get("affs") or []
-
-                # Para collab-list, afiliação pode ser indicada via <xref ref-type="aff">
-                contrib_xref = contrib_data.get("contrib_xref") or []
-                has_aff_xref = any(
-                    xref.get("ref_type") == "aff" or xref.get("ref-type") == "aff"
-                    for xref in contrib_xref
-                )
-
-                # Tem afiliação se: affs populado OU xref para aff existe
-                has_affiliation = bool(affs) or has_aff_xref
-
-                if not has_affiliation:
-                    advice = "All members of collaboration group must have complete affiliation <xref ref-type='aff'> (described in PDF)"
-                    advice_text = (
-                        i18n._("All members of collaboration group must have complete affiliation <xref ref-type='aff'> (described in PDF)")
-                    )
-                    advice_params = {}
-
-                    yield build_response(
-                        title="collab member affiliation",
-                        parent=contrib_data,
-                        item="contrib",
-                        sub_item="xref",
-                        validation_type="exist",
-                        is_valid=False,
-                        expected="affiliation for collab member",
-                        obtained=None,
-                        advice=advice,
-                        data=contrib_data,
-                        error_level=self.params["collab_member_aff_error_level"],
-                        advice_text=advice_text,
-                        advice_params=advice_params,
-                    )
-
-                # Valida ORCID (mais rigoroso para membros de grupo)
-                orcid = contrib_data.get("contrib_ids", {}).get("orcid")
-                if not orcid:
-                    advice = (
-                        "All members of collaboration group MUST have ORCID (described in PDF). "
-                        "Without ORCID identification, authors cannot assign DOI as their work in curriculum databases"
-                    )
-                    advice_text = (
-                        i18n._("All members of collaboration group MUST have ORCID (described in PDF). "
-                        "Without ORCID identification, authors cannot assign DOI as their work in curriculum databases")
-                    )
-                    advice_params = {}
-
-                    yield build_response(
-                        title="collab member ORCID",
-                        parent=contrib_data,
-                        item="contrib-id",
-                        sub_item='@contrib-id-type="orcid"',
-                        validation_type="exist",
-                        is_valid=False,
-                        expected="ORCID for collab member",
-                        obtained=None,
-                        advice=advice,
-                        data=contrib_data,
-                        error_level=self.params["collab_member_orcid_error_level"],
-                        advice_text=advice_text,
-                        advice_params=advice_params,
-                    )
+    name = full_name(contrib) or node_text(contrib.find("collab"))
+    if name:
+        return f"{start_tag(contrib)} ({name})"
+    return start_tag(contrib)
 
 
-class DocumentCreditConsistencyValidation:
+def get_orcid_node(contrib):
+    found = contrib.xpath('contrib-id[@contrib-id-type="orcid"]')
+    return found[0] if found else None
+
+
+def is_collab_member(contrib):
+    group = contrib.xpath("ancestor::contrib-group[1]")
+    return bool(group) and group[0].get("content-type") == "collab-list"
+
+
+def affs_by_id(document):
     """
-    Validates that CRediT taxonomy is used consistently across the document.
-
-    SciELO Rule:
-    - If using CRediT, use it for ALL contributors
-    - Do not mix CRediT with other taxonomies
-    - "All or nothing" principle
+    Retorna as ``<aff>`` que um ``<contrib>`` do documento pode referenciar:
+    as do próprio documento e, se não houver com o mesmo ``@id``, as dos
+    documentos que o contêm. Assim, ``@id`` repetido em outro
+    ``<sub-article>`` não é confundido.
     """
-
-    def __init__(self, xmltree, params):
-        self.xmltree = xmltree
-        self.xml_contribs = XMLContribs(self.xmltree)
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-
-    def _get_default_params(self):
-        return {
-            "credit_consistency_error_level": "ERROR",
-        }
-
-    def validate_credit_consistency(self):
-        """
-        Validates "all or nothing" rule for CRediT taxonomy.
-        """
-        # Coleta estatísticas de uso de CRediT
-        total_contribs = 0
-        contribs_with_credit = 0
-        contribs_without_credit = 0
-        mixed_contribs = []  # Contribs que misturam CRediT e não-CRediT
-
-        for contrib in self.xml_contribs.all_contribs:
-            if contrib.get("anonymous"):
-                continue
-
-            roles = contrib.get("contrib_role", [])
-            if not roles:
-                continue
-
-            total_contribs += 1
-            has_credit = False
-            has_non_credit = False
-
-            for role in roles:
-                if role.get("content-type"):
-                    has_credit = True
-                else:
-                    has_non_credit = True
-
-            # Detecta mistura no mesmo contrib
-            if has_credit and has_non_credit:
-                # Use fallback para evitar None em contribuidores institucionais
-                name = contrib.get("contrib_full_name") or contrib.get("collab") or "<unknown contributor>"
-                mixed_contribs.append(name)
-
-            if has_credit:
-                contribs_with_credit += 1
-            else:
-                contribs_without_credit += 1
-
-        # Valida consistência
-        if total_contribs == 0:
-            return
-
-        parent = self.xml_contribs.text_contribs.attribs_parent_prefixed
-
-        # Caso 1: Mistura no mesmo contrib (erro grave)
-        if mixed_contribs:
-            advice = (
-                "Do not mix CRediT taxonomy with other taxonomies in the same contributor. "
-                "All roles for a contributor must use the same taxonomy."
-            )
-            advice_text = (
-                i18n._("Do not mix CRediT taxonomy with other taxonomies in the same contributor. "
-                "All roles for a contributor must use the same taxonomy.")
-            )
-            advice_params = {}
-
-            mixed_contribs_str = ', '.join(str(c) for c in mixed_contribs if c)
-
-            yield build_response(
-                title="CRediT taxonomy consistency - mixed roles",
-                parent=parent,
-                item="role",
-                sub_item="@content-type",
-                validation_type="consistency",
-                is_valid=False,
-                expected="consistent taxonomy (all CRediT or all non-CRediT)",
-                obtained=f"mixed taxonomy in contributors: {mixed_contribs_str}",
-                advice=advice,
-                data={"mixed_contribs": mixed_contribs},
-                error_level=self.params["credit_consistency_error_level"],
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-
-        # Caso 2: Alguns usam CRediT, outros não (erro de consistência)
-        if 0 < contribs_with_credit < total_contribs:
-            advice = (
-                "CRediT taxonomy must be used consistently: either ALL contributors use CRediT "
-                "or NONE use it. Do not mix taxonomies in the document. "
-                "SciELO Rule: 'tudo ou nada' (all or nothing)."
-            )
-            advice_text = (
-                i18n._("CRediT taxonomy must be used consistently: either ALL contributors use CRediT "
-                "or NONE use it. Do not mix taxonomies in the document. "
-                "SciELO Rule: 'tudo ou nada' (all or nothing).")
-            )
-            advice_params = {}
-
-            yield build_response(
-                title="CRediT taxonomy consistency - document level",
-                parent=parent,
-                item="role",
-                sub_item="@content-type",
-                validation_type="consistency",
-                is_valid=False,
-                expected="consistent taxonomy across all contributors",
-                obtained=(
-                    f"{contribs_with_credit} contributors with CRediT, "
-                    f"{contribs_without_credit} without CRediT"
-                ),
-                advice=advice,
-                data={
-                    "total_contribs": total_contribs,
-                    "with_credit": contribs_with_credit,
-                    "without_credit": contribs_without_credit,
-                },
-                error_level=self.params["credit_consistency_error_level"],
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
-
-
-class SubArticleCollabIDValidation:
-    """
-    Validates that collaboration IDs are unique between article and sub-articles.
-
-    SciELO Rule:
-    - If article uses id="collab", sub-article must use id="collab1"
-    - If article uses rid="collab", sub-article must use rid="collab1"
-    - Prevents ID collisions between translations and original
-    """
-
-    def __init__(self, xmltree, params):
-        self.xmltree = xmltree
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-
-    def _get_default_params(self):
-        return {
-            "subarticle_collab_id_error_level": "ERROR",
-        }
-
-    def collect_collab_ids(self, node, context="article"):
-        """Coleta todos os IDs de colaboração em um nó."""
-        ids = {"id": set(), "rid": set()}
-
-        # Para article principal, excluir contrib dentro de sub-article
-        # Para sub-article, buscar normalmente
-        if context == "article":
-            # Busca contrib[@id] que NÃO estão dentro de sub-article
-            xpath_id = ".//contrib[@id][not(ancestor::sub-article)]"
-            xpath_rid = ".//contrib[@rid][not(ancestor::sub-article)]"
-        else:
-            # Para sub-articles, buscar normalmente
-            xpath_id = ".//contrib[@id]"
-            xpath_rid = ".//contrib[@rid]"
-
-        for contrib in node.xpath(xpath_id):
-            collab_id = contrib.get("id")
-            if collab_id:
-                ids["id"].add((collab_id, context))
-
-        for contrib in node.xpath(xpath_rid):
-            collab_rid = contrib.get("rid")
-            if collab_rid:
-                ids["rid"].add((collab_rid, context))
-
-        return ids
-
-    def validate(self):
-        """Valida unicidade de IDs entre article e sub-articles."""
-        # Coleta IDs do article principal
-        article_node = self.xmltree.find(".//article")
-        if article_node is None:
-            article_node = self.xmltree
-
-        article_ids = self.collect_collab_ids(article_node, "article")
-
-        # Para cada sub-article
-        for sub_article in self.xmltree.findall(".//sub-article"):
-            sub_article_type = sub_article.get("article-type", "")
-            sub_article_id = sub_article.get("id", "unknown")
-
-            sub_ids = self.collect_collab_ids(sub_article, f"sub-article({sub_article_id})")
-
-            parent = {"parent": f"sub-article", "parent_id": sub_article_id, "parent_article_type": sub_article_type, "parent_lang": None}
-
-            # Verifica colisões de @id
-            article_id_values = {id_val for id_val, _ in article_ids["id"]}
-            sub_id_values = {id_val for id_val, _ in sub_ids["id"]}
-            collisions_id = article_id_values & sub_id_values
-
-            if collisions_id:
-                advice = (
-                    f"Sub-article {sub_article_id} uses same @id as main article: {list(collisions_id)}. "
-                    f"If article uses id='collab', sub-article should use id='collab1'"
-                )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @id as main article: {collisions}. "
-                    "If article uses id='collab', sub-article should use id='collab1'")
-                )
-                advice_params = {
-                    "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_id)),
-                }
-
-                yield build_response(
-                    title="collaboration @id uniqueness in sub-article",
-                    parent=parent,
-                    item="contrib",
-                    sub_item="@id",
-                    validation_type="uniqueness",
-                    is_valid=False,
-                    expected="unique @id values between article and sub-article",
-                    obtained=f"collision: {list(collisions_id)}",
-                    advice=advice,
-                    data={"collisions": list(collisions_id)},
-                    error_level=self.params["subarticle_collab_id_error_level"],
-                    advice_text=advice_text,
-                    advice_params=advice_params,
-                )
-
-            # Verifica colisões de @rid
-            article_rid_values = {rid_val for rid_val, _ in article_ids["rid"]}
-            sub_rid_values = {rid_val for rid_val, _ in sub_ids["rid"]}
-            collisions_rid = article_rid_values & sub_rid_values
-
-            if collisions_rid:
-                advice = (
-                    f"Sub-article {sub_article_id} uses same @rid as main article: {list(collisions_rid)}. "
-                    f"If article uses rid='collab', sub-article should use rid='collab1'"
-                )
-                advice_text = (
-                    i18n._("Sub-article {sub_id} uses same @rid as main article: {collisions}. "
-                    "If article uses rid='collab', sub-article should use rid='collab1'")
-                )
-                advice_params = {
-                    "sub_id": sub_article_id,
-                    "collisions": ", ".join(list(collisions_rid)),
-                }
-
-                yield build_response(
-                    title="collaboration @rid uniqueness in sub-article",
-                    parent=parent,
-                    item="contrib",
-                    sub_item="@rid",
-                    validation_type="uniqueness",
-                    is_valid=False,
-                    expected="unique @rid values between article and sub-article",
-                    obtained=f"collision: {list(collisions_rid)}",
-                    advice=advice,
-                    data={"collisions": list(collisions_rid)},
-                    error_level=self.params["subarticle_collab_id_error_level"],
-                    advice_text=advice_text,
-                    advice_params=advice_params,
-                )
+    chain = []
+    node = document
+    while node is not None:
+        chain.append(node)
+        node = document_of(node.getparent()) if node.getparent() is not None else None
+    found = {}
+    for doc in reversed(chain):
+        for aff in doc.xpath(".//aff[@id]"):
+            if document_of(aff) is doc:
+                found[aff.get("id")] = aff
+    return found
 
 
 def _credit_uri_key(uri):
@@ -1165,189 +241,591 @@ def _find_credit_uri(uri, credit_uris):
     return None
 
 
-class ContribRoleValidation:
-    """Validates contributor information in scientific article XML."""
+def _params(rules):
+    return {**DEFAULT_RULES, **(rules or {})}
 
-    def __init__(self, contrib, contrib_role, params):
-        self.params = params
-        self.contrib = contrib
-        self.contrib_role = contrib_role
 
-        self.params = self._get_default_params()
-        self.params.update(params or {})
-        self.index_credit_taxonomy()
+# ---------------------------------------------------------------------------
+# <contrib>
+# ---------------------------------------------------------------------------
 
-    def index_credit_taxonomy(self):
-        credit_taxonomy_by_uri = {}
-        for item in self.params["credit_taxonomy_terms_and_urls"] or []:
-            credit_taxonomy_by_uri[item["uri"]] = item["term"]
-        self.params["credit_taxonomy_by_uri"] = credit_taxonomy_by_uri
 
-    @property
-    def info(self):
-        contrib_name = self.contrib.get("contrib_full_name")
-        if parent_id := self.contrib.get("parent_id"):
-            return f'{contrib_name} (sub-article {parent_id}) :'
-        return f'{contrib_name} :'
+def validate_contrib_type_is_allowed(contrib, rules):
+    """``@contrib-type`` é obrigatório e deve estar em ``contrib_type_list``."""
+    return checks.allowed_value(
+        contrib,
+        "contrib-type",
+        rules["contrib_type_list"],
+        rules["contrib_type_error_level"],
+    )
 
-    @property
-    def i18n_info(self):
-        return self.info.removesuffix(" :")
 
-    def _get_default_params(self):
-        return {
-            # Error levels
-            "credit_taxonomy_uri_error_level": "ERROR",
-            "contrib_role_specific_use_error_level": "ERROR",
+def validate_contrib_has_name_or_collab(contrib, rules):
+    """
+    O ``<contrib>`` deve ter ``<name>`` ou ``<collab>`` (no parecer,
+    ``<name>`` ou ``<anonymous/>``). Membro de ``collab-list`` deve ter
+    ``<name>``.
+    """
+    name = contrib.find("name")
+    collab = contrib.find("collab")
+    anonymous = contrib.find("anonymous")
+    doc_type = article_type(document_of(contrib))
 
-            # CRediT taxonomy terms and their URIs
-            "credit_taxonomy_terms_and_urls": [
-                {"term": "Conceptualization", "uri": "https://credit.niso.org/contributor-roles/conceptualization/"},
-                {"term": "Data curation", "uri": "https://credit.niso.org/contributor-roles/data-curation/"},
-                {"term": "Formal analysis", "uri": "https://credit.niso.org/contributor-roles/formal-analysis/"},
-                {"term": "Funding acquisition", "uri": "https://credit.niso.org/contributor-roles/funding-acquisition/"},
-                {"term": "Investigation", "uri": "https://credit.niso.org/contributor-roles/investigation/"},
-                {"term": "Methodology", "uri": "https://credit.niso.org/contributor-roles/methodology/"},
-                {"term": "Project administration", "uri": "https://credit.niso.org/contributor-roles/project-administration/"},
-                {"term": "Resources", "uri": "https://credit.niso.org/contributor-roles/resources/"},
-                {"term": "Software", "uri": "https://credit.niso.org/contributor-roles/software/"},
-                {"term": "Supervision", "uri": "https://credit.niso.org/contributor-roles/supervision/"},
-                {"term": "Validation", "uri": "https://credit.niso.org/contributor-roles/validation/"},
-                {"term": "Visualization", "uri": "https://credit.niso.org/contributor-roles/visualization/"},
-                {"term": "Writing – original draft", "uri": "https://credit.niso.org/contributor-roles/writing-original-draft/"},
-                {"term": "Writing – review & editing", "uri": "https://credit.niso.org/contributor-roles/writing-review-editing/"}
-            ],
+    if is_collab_member(contrib):
+        found = name
+        title = "collab member name"
+        error_level = rules["collab_member_name_error_level"]
+        expected = "<name>"
+        problem = N_('{element} is a member of the group listed in <contrib-group content-type="collab-list"> and does not have <name>')
+        advice = N_("Add the name of the member inside {element}. Example: {example}")
+    elif doc_type == "reviewer-report":
+        found = name if name is not None else anonymous
+        title = "contributor"
+        error_level = rules["contrib_error_level"]
+        expected = "<name> or <anonymous/>"
+        problem = N_("{element} does not have the name of the reviewer (<name>) or <anonymous/>")
+        advice = N_("Add the name of the reviewer inside {element}. Example: {example}. If the review is anonymous, add <anonymous/>")
+    else:
+        found = name if name is not None else collab
+        title = "contributor"
+        error_level = rules["contrib_error_level"]
+        expected = "<name> or <collab>"
+        problem = N_("{element} does not have the name of the person (<name>) or of the institution (<collab>)")
+        advice = N_("Add the name of the person inside {element}. Example: {example}. For an institution or group, use <collab>Name of the group</collab>")
 
-            # List of valid contributor role types (CORRIGIDO)
-            "contrib_role_specific_use_list": [
-                "editor",
-                "reviewer"
-            ]
-        }
+    return result(
+        found if found is not None else contrib,
+        title=title,
+        item="contrib",
+        sub_item=expected,
+        validation_type="exist",
+        is_valid=found is not None,
+        error_level=error_level,
+        problem=problem,
+        advice=advice,
+        params={"example": NAME_EXAMPLE},
+        expected=expected,
+        obtained=start_tag(found) if found is not None else None,
+        related=[contrib] if found is not None else None,
+    )
 
-    def validate_credit(self):
-        """
-        Validates @content-type of <role> against the CRediT taxonomy URIs.
 
-        <role> without @content-type is not validated, since the document
-        may use another taxonomy. The text of <role> is not compared with
-        the CRediT terms, since it may be translated. http:// and https://,
-        with or without the trailing slash, are accepted.
+def validate_contrib_has_role(contrib, rules):
+    """
+    O ``<contrib>`` deve ter ``<role>``. Só gera resultado quando falta.
+    """
+    if contrib.find("role") is not None:
+        return
+    yield checks.required_element(
+        contrib,
+        "role",
+        rules["contrib_role_error_level"],
+        title="contributor role",
+        problem=N_("{contrib} does not have <role>, which describes the contribution of the contributor"),
+        advice=N_("Add <role> inside {element}. Example: {example}"),
+        params={"contrib": contrib_label(contrib), "example": ROLE_EXAMPLE},
+    )
 
-        Returns
-        -------
-        generator
-            Yields dicts with validation results containing:
-            title, xpath, validation_type, response, expected_value,
-            got_value, message, and advice fields.
-        """
-        uri = self.contrib_role.get("content-type")
-        if not uri:
+
+def validate_role_specific_use_is_allowed(role, contrib, rules):
+    """
+    ``@specific-use`` de ``<role>`` deve estar em
+    ``contrib_role_specific_use_list``; é obrigatório no parecer.
+    """
+    is_reviewer_report = article_type(document_of(contrib)) == "reviewer-report"
+    response = checks.allowed_value(
+        role,
+        "specific-use",
+        rules["contrib_role_specific_use_list"],
+        rules["contrib_role_specific_use_error_level"],
+        required=is_reviewer_report,
+        title="contributor role type",
+    )
+    if response:
+        yield response
+
+
+def validate_role_credit_uri_is_allowed(role, contrib, rules):
+    """
+    ``@content-type`` de ``<role>``, se presente, deve ser uma URI da
+    taxonomia CRediT. http:// e https://, com ou sem a barra final, são
+    aceitos. O texto de ``<role>`` não é comparado com os termos, pois pode
+    estar traduzido.
+    """
+    uri = role.get("content-type")
+    credit_uris = [item["uri"] for item in rules["credit_taxonomy_terms_and_urls"] or []]
+    if not uri or not credit_uris:
+        return
+    expected_uri = _find_credit_uri(uri, credit_uris)
+    is_valid = bool(expected_uri) and _credit_uri_key(uri) == _credit_uri_key(expected_uri)
+    if expected_uri:
+        problem = N_('{element} has the CRediT URI "{uri}" written differently from the official one')
+        advice = N_('Replace "{uri}" with "{expected_uri}"')
+    else:
+        problem = N_('{element} has the value "{uri}" in @content-type, which is not a CRediT taxonomy URI')
+        advice = N_("In @content-type, use the URI of the CRediT term that corresponds to the role. Example: {example}. The list of terms is at https://credit.niso.org/")
+    yield result(
+        role,
+        title="CRediT taxonomy URI",
+        item="role",
+        sub_item="@content-type",
+        validation_type="value in list",
+        is_valid=is_valid,
+        error_level=rules["credit_taxonomy_uri_error_level"],
+        problem=problem,
+        advice=advice,
+        params={"uri": uri, "expected_uri": expected_uri, "example": ROLE_EXAMPLE},
+        expected=expected_uri or "CRediT URI",
+        obtained=uri,
+        related=[contrib],
+    )
+
+
+def _is_person(contrib):
+    return contrib.find("anonymous") is None and contrib.find("name") is not None
+
+
+def validate_orcid_format(contrib, rules):
+    """
+    Pessoa (``<name>``) deve ter ORCID válido, exceto nos tipos de documento
+    em ``orcid_exempt_article_types``.
+    """
+    if not _is_person(contrib):
+        return
+    member = is_collab_member(contrib)
+    error_level = rules["collab_member_orcid_error_level" if member else "orcid_format_error_level"]
+    label = contrib_label(contrib)
+    orcid_node = get_orcid_node(contrib)
+    orcid = node_text(orcid_node)
+
+    if not orcid:
+        doc_type = article_type(document_of(contrib))
+        if doc_type in rules["orcid_exempt_article_types"]:
             return
-
-        credit_taxonomy_by_uri = self.params["credit_taxonomy_by_uri"]
-        if not credit_taxonomy_by_uri:
-            return
-
-        text = self.contrib_role.get("text")
-        expected_uri = _find_credit_uri(uri, credit_taxonomy_by_uri)
-        valid_uri = bool(expected_uri) and (
-            _credit_uri_key(uri) == _credit_uri_key(expected_uri)
-        )
-
-        advice = None
-        advice_text = None
-        advice_params = {}
-        if not valid_uri:
-            if expected_uri:
-                advice = f'{self.info} replace <role content-type="{uri}"> by <role content-type="{expected_uri}">'
-                advice_text = (i18n._('{info}: replace <role content-type="{uri}"> by <role content-type="{expected_uri}">'))
-                advice_params = {"info": self.i18n_info, "uri": uri, "expected_uri": expected_uri}
-            else:
-                expected_uris = list(credit_taxonomy_by_uri.keys())
-                advice = f'{self.info} check if <role content-type="{uri}">{text}</role> has corresponding CRediT URI: {expected_uris}'
-                advice_text = (i18n._('{info}: check if <role content-type="{uri}">{text}</role> has corresponding CRediT URI'))
-                advice_params = {"info": self.i18n_info, "uri": uri, "text": text}
-
-        yield build_response(
-            title="CRediT taxonomy URI",
-            parent=self.contrib,
-            item="role",
-            sub_item=None,
+        if member:
+            problem = N_('{contrib} is a member of the group listed in <contrib-group content-type="collab-list"> and does not have ORCID')
+            advice = N_("Add the ORCID of the member inside {element}. Example: {example}. Without ORCID, the members cannot have the article credited to them in their curricula")
+        else:
+            problem = N_("{contrib} does not have ORCID")
+            advice = N_("Add the ORCID of the author inside {element}. Example: {example}")
+        yield result(
+            orcid_node if orcid_node is not None else contrib,
+            title="ORCID format",
+            item="contrib-id",
+            sub_item='@contrib-id-type="orcid"',
             validation_type="exist",
-            is_valid=valid_uri,
-            expected=expected_uri or "CRediT URI",
-            obtained=uri,
+            is_valid=False,
+            error_level=error_level,
+            problem=problem,
             advice=advice,
-            data=self.contrib,
-            error_level=self.params["credit_taxonomy_uri_error_level"],
-            advice_text=advice_text,
-            advice_params=advice_params,
+            params={"contrib": label, "example": ORCID_EXAMPLE},
+            expected="valid ORCID",
+            obtained=None,
+            related=[contrib] if orcid_node is not None else None,
+        )
+        return
+
+    problem = orcid_format_problem(orcid)
+    problem_text, advice_text = ORCID_PROBLEMS[problem or "blocks"]
+    yield result(
+        orcid_node,
+        title="ORCID format",
+        item="contrib-id",
+        sub_item='@contrib-id-type="orcid"',
+        validation_type="format",
+        is_valid=problem is None,
+        error_level=error_level,
+        problem=problem_text,
+        advice=advice_text,
+        params={
+            "contrib": label,
+            "orcid": orcid,
+            "example": ORCID_EXAMPLE,
+            "fixed": orcid[:-1] + "X",
+        },
+        expected="valid ORCID",
+        obtained=orcid,
+        related=[contrib],
+    )
+
+
+def validate_orcid_is_registered(contrib, rules):
+    """
+    O ORCID (com formato válido) da pessoa está registrado, segundo a função
+    ``is_orcid_registered`` das regras; sem ela, não é verificado.
+    """
+    is_orcid_registered = rules["is_orcid_registered"]
+    if not is_orcid_registered or not _is_person(contrib):
+        return
+    label = contrib_label(contrib)
+    orcid_node = get_orcid_node(contrib)
+    orcid = node_text(orcid_node)
+    if orcid and orcid_format_problem(orcid) is None:
+        response = is_orcid_registered(orcid, full_name(contrib))
+        yield result(
+            orcid_node,
+            title="Registered ORCID",
+            item="contrib-id",
+            sub_item='@contrib-id-type="orcid"',
+            validation_type="registered",
+            is_valid=response["status"] == "registered",
+            error_level=rules["orcid_is_registered_error_level"],
+            problem=N_('It was not possible to confirm automatically that the ORCID "{orcid}" of {contrib} is registered'),
+            advice=N_("Check at https://orcid.org/{orcid} that the ORCID exists and belongs to {name}"),
+            params={"contrib": label, "orcid": orcid, "name": full_name(contrib)},
+            expected="registered",
+            obtained=response["status"],
+            related=[contrib],
         )
 
-    def validate_role_specific_use(self):
-        """
-        Validates @specific-use attribute in <role>.
 
-        SciELO Rule:
-        - For reviewer reports: @specific-use is MANDATORY
-        - Valid values: "reviewer", "editor"
-        """
-        expected = self.params["contrib_role_specific_use_list"]
-        error_level = self.params["contrib_role_specific_use_error_level"]
-        specific_use = self.contrib_role.get("specific-use")
-        parent_article_type = self.contrib.get("parent_article_type")
+def _aff_rules(contrib, rules):
+    member = is_collab_member(contrib)
+    error_level = rules["collab_member_aff_error_level" if member else "affiliations_error_level"]
+    title = "collab member affiliation" if member else "affiliation"
+    return error_level, title
 
-        # Determina se specific-use é obrigatório
-        is_reviewer_report = parent_article_type == "reviewer-report"
 
-        # VALIDAÇÃO 1: Existência (obrigatório para reviewer-report)
-        if not specific_use:
-            if is_reviewer_report:
-                # Para reviewer-report, ausência é ERRO
-                advice = f'{self.info} add <role specific-use="[reviewer|editor]"> for reviewer report'
-                advice_text = i18n._('{info}: add <role specific-use=""> with {expected}')
-                advice_params = {"info": self.i18n_info, "expected": " or ".join(expected)}
+def validate_contrib_has_aff(contrib, rules):
+    """
+    O ``<contrib>`` (exceto ``<anonymous/>``) deve ter afiliação:
+    ``<aff>`` dentro de ``<contrib>`` ou ``<xref ref-type="aff">`` (o destino
+    do ``<xref>`` é validado por ``validate_contrib_xref_rid_matches_aff``).
+    """
+    if contrib.find("anonymous") is not None:
+        return
+    error_level, title = _aff_rules(contrib, rules)
+    own_affs = contrib.findall("aff")
+    if own_affs:
+        yield result(
+            own_affs[0],
+            title=title,
+            item="contrib",
+            sub_item="aff",
+            validation_type="exist",
+            is_valid=True,
+            error_level=error_level,
+            problem="",
+            advice="",
+            expected="affiliation",
+            obtained=own_affs[0].get("id") or start_tag(own_affs[0]),
+            related=[contrib],
+        )
+    elif not contrib.xpath('xref[@ref-type="aff"]'):
+        yield result(
+            contrib,
+            title=title,
+            item="contrib",
+            sub_item="xref",
+            validation_type="exist",
+            is_valid=False,
+            error_level=error_level,
+            problem=N_("{contrib} does not have affiliation"),
+            advice=N_('Add <xref ref-type="aff" rid="aff1"/> inside {element}, where "aff1" is the id of the <aff> of this contributor'),
+            params={"contrib": contrib_label(contrib)},
+            expected="affiliation",
+            obtained=None,
+        )
 
-                yield build_response(
-                    title="contributor role type (reviewer report)",
-                    parent=self.contrib,
-                    item="role",
-                    sub_item="specific-use",
-                    validation_type="exist",
-                    is_valid=False,
-                    expected="specific-use attribute",
-                    obtained=None,
-                    advice=advice,
-                    data=self.contrib,
-                    error_level=error_level,
-                    advice_text=advice_text,
-                    advice_params=advice_params,
-                )
-            # Para outros tipos, specific-use é opcional - não gera erro
-            return
 
-        # VALIDAÇÃO 2: Valor (se presente, deve ser válido)
-        valid = specific_use in expected
+def validate_contrib_xref_rid_matches_aff(contrib, rules, affs):
+    """
+    O ``@rid`` de cada ``<xref ref-type="aff">`` do ``<contrib>`` é o ``@id``
+    de uma ``<aff>`` do documento (``affs``). Não se aplica quando o
+    ``<contrib>`` tem ``<aff>`` própria.
+    """
+    if contrib.find("anonymous") is not None or contrib.find("aff") is not None:
+        return
+    error_level, title = _aff_rules(contrib, rules)
+    label = contrib_label(contrib)
+    for xref in contrib.xpath('xref[@ref-type="aff"]'):
+        rid = xref.get("rid")
+        aff = affs.get(rid) if rid else None
+        yield result(
+            xref,
+            title=title,
+            item="contrib",
+            sub_item="xref",
+            validation_type="match",
+            is_valid=aff is not None,
+            error_level=error_level,
+            problem=N_('{element} of {contrib} refers to the affiliation "{rid}", but there is no <aff id="{rid}"> in this document'),
+            advice=N_('Correct the rid of {element} with the id of the <aff> of this contributor, or add the missing <aff id="{rid}">'),
+            params={"contrib": label, "rid": rid or ""},
+            expected="affiliation",
+            obtained=rid,
+            related=[contrib, aff],
+        )
 
-        if not valid:
-            expected_str = " or ".join(expected)
-            advice = f'{self.info} replace <role specific-use="{specific_use}"> with {expected_str}'
-            advice_text = i18n._('{info}: replace <role specific-use="{specific_use}"> with {expected}')
-            advice_params = {"info": self.i18n_info, "specific_use": specific_use, "expected": expected_str}
 
-            yield build_response(
-                title="contributor role type value",
-                parent=self.contrib,
+def validate_contrib(contrib, rules=None, affs=None):
+    """
+    Valida um ``<contrib>``: ``@contrib-type``, identificação (``<name>``,
+    ``<collab>`` ou ``<anonymous/>``), ``<role>`` (presença,
+    ``@specific-use`` e URI CRediT), ORCID (formato e registro) e afiliação
+    (presença e destino do ``<xref>``).
+    """
+    rules = _params(rules)
+    if affs is None:
+        affs = affs_by_id(document_of(contrib))
+    yield validate_contrib_type_is_allowed(contrib, rules)
+    yield validate_contrib_has_name_or_collab(contrib, rules)
+    yield from validate_contrib_has_role(contrib, rules)
+    for role in contrib.findall("role"):
+        yield from validate_role_specific_use_is_allowed(role, contrib, rules)
+        yield from validate_role_credit_uri_is_allowed(role, contrib, rules)
+    yield from validate_orcid_format(contrib, rules)
+    yield from validate_orcid_is_registered(contrib, rules)
+    yield from validate_contrib_has_aff(contrib, rules)
+    yield from validate_contrib_xref_rid_matches_aff(contrib, rules, affs)
+
+
+# ---------------------------------------------------------------------------
+# documento
+# ---------------------------------------------------------------------------
+
+
+def validate_contrib_group_content_type_is_allowed(group, rules, document_has_collab):
+    """
+    ``<contrib-group content-type="collab-list">`` lista os membros de um
+    ``<collab>``: é esperado no grupo de pessoas de um documento que tem
+    ``<collab>``. Nos demais grupos, ``@content-type`` não é esperado.
+    """
+    value = group.get("content-type")
+    has_collab = bool(group.xpath(".//collab"))
+    has_name = bool(group.xpath(".//name"))
+    if has_collab:
+        kind = "institutional"
+        expected = None
+    elif has_name or value == "collab-list":
+        kind = "person"
+        expected = "collab-list" if document_has_collab else None
+    else:
+        kind = "anonymous"
+        expected = None
+
+    if expected and not value:
+        problem = N_("{element} lists people, and the document has <collab>, but the group is not identified as the list of members of <collab>")
+        advice = N_('If these people are members of the group in <collab>, use <contrib-group content-type="collab-list">. Example: <contrib-group content-type="collab-list"><contrib contrib-type="author"><name>...</name></contrib></contrib-group>')
+    elif expected:
+        problem = N_('{element} has content-type="{value}", but a group of members of <collab> is identified with content-type="collab-list"')
+        advice = N_('Replace content-type="{value}" with content-type="collab-list"')
+    elif value == "collab-list" and kind == "person":
+        problem = N_('{element} has content-type="collab-list", which identifies the members of a <collab>, but the document has no <collab>')
+        advice = N_('Remove content-type="collab-list" from {element} or add the <contrib> with the <collab> of which these people are members')
+    else:
+        problem = N_('{element} has content-type="{value}", which is not expected in a group of authors')
+        advice = N_('Remove content-type="{value}" from {element}')
+
+    return result(
+        group,
+        title=f"{kind} contributor group type",
+        item="contrib-group",
+        sub_item="@content-type",
+        validation_type="value",
+        is_valid=value == expected,
+        error_level=rules["collab_list_error_level"],
+        problem=problem,
+        advice=advice,
+        params={"value": value},
+        expected=expected,
+        obtained=value,
+    )
+
+
+def validate_document_has_author(document, rules):
+    """
+    O documento com ``<contrib>`` deve ter um ``<contrib contrib-type="author">``,
+    exceto o parecer (reviewer-report) e a tradução.
+    """
+    nodes = contribs(document)
+    if not nodes or is_translation(document) or article_type(document) == "reviewer-report":
+        return None
+    authors = [node for node in nodes if node.get("contrib-type") == "author"]
+    group = nodes[0].xpath("ancestor::contrib-group[last()]")[0]
+    return result(
+        authors[0] if authors else group,
+        title="author",
+        item="contrib-group",
+        sub_item="@contrib-type",
+        validation_type="exist",
+        is_valid=bool(authors),
+        error_level=rules["author_error_level"],
+        problem=N_('{element} has no <contrib contrib-type="author">'),
+        advice=N_('Identify the authors of the document with <contrib contrib-type="author">'),
+        expected='<contrib contrib-type="author">',
+        obtained=start_tag(authors[0]) if authors else None,
+    )
+
+
+def validate_document_credit_taxonomy_is_consistent(document, rules):
+    """
+    A taxonomia CRediT (``<role content-type="URI CRediT">``) deve ser usada
+    por todos os contribuidores do documento ou por nenhum ("tudo ou nada").
+    """
+    with_credit = []
+    without_credit = []
+    for contrib in contribs(document):
+        roles = contrib.findall("role")
+        if contrib.find("anonymous") is not None or not roles:
+            continue
+        credit = [role for role in roles if role.get("content-type")]
+        other = [role for role in roles if not role.get("content-type")]
+        if credit and other:
+            yield result(
+                other[0],
+                title="CRediT taxonomy consistency - mixed roles",
                 item="role",
-                sub_item="specific-use",
-                validation_type="value in list",
+                sub_item="@content-type",
+                validation_type="consistency",
                 is_valid=False,
-                expected=expected,
-                obtained=specific_use,
-                advice=advice,
-                data=self.contrib,
-                error_level=error_level,
-                advice_text=advice_text,
-                advice_params=advice_params,
+                error_level=rules["credit_consistency_error_level"],
+                problem=N_("{contrib} has roles with the CRediT taxonomy (@content-type) and {element} without it"),
+                advice=N_('Use the CRediT taxonomy in all <role> of the contributor: add to {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}'),
+                params={"contrib": contrib_label(contrib), "example": ROLE_EXAMPLE},
+                expected="all roles with CRediT",
+                obtained=start_tag(other[0]),
+                related=[contrib, *credit, *other[1:]],
             )
+        if credit:
+            with_credit.append(contrib)
+        else:
+            without_credit.append(contrib)
+    if not with_credit:
+        return
+    for contrib in without_credit:
+        yield result(
+            contrib,
+            title="CRediT taxonomy consistency - document level",
+            item="role",
+            sub_item="@content-type",
+            validation_type="consistency",
+            is_valid=False,
+            error_level=rules["credit_consistency_error_level"],
+            problem=N_("{contrib} does not use the CRediT taxonomy in <role>, but other contributors of the document use it (line {lines})"),
+            advice=N_("Use the CRediT taxonomy for all contributors or for none: add to each <role> of {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}"),
+            params={
+                "contrib": contrib_label(contrib),
+                "lines": with_credit[0].sourceline,
+                "example": ROLE_EXAMPLE,
+            },
+            expected="all contributors with CRediT",
+            obtained=None,
+            related=with_credit[:1],
+        )
+
+
+# ---------------------------------------------------------------------------
+# XML
+# ---------------------------------------------------------------------------
+
+
+def validate_orcid_is_unique(xmltree, rules):
+    """
+    O mesmo ORCID não pode ser atribuído a pessoas diferentes. A mesma
+    pessoa pode aparecer com o mesmo ORCID no artigo e nos ``<sub-article>``.
+    """
+    by_orcid = {}
+    for doc in documents(xmltree):
+        for contrib in contribs(doc):
+            orcid_node = get_orcid_node(contrib)
+            orcid = node_text(orcid_node)
+            if orcid:
+                by_orcid.setdefault(orcid, []).append((orcid_node, contrib))
+    for orcid, items in by_orcid.items():
+        names = {full_name(contrib) for _, contrib in items}
+        if len(names) < 2:
+            continue
+        for orcid_node, contrib in items:
+            others = [
+                (node, other)
+                for node, other in items
+                if full_name(other) != full_name(contrib)
+            ]
+            yield result(
+                orcid_node,
+                title="Unique ORCID",
+                item="contrib-id",
+                sub_item='@contrib-id-type="orcid"',
+                validation_type="uniqueness",
+                is_valid=False,
+                error_level=rules["orcid_is_unique_error_level"],
+                problem=N_('The ORCID "{orcid}" of {contrib} is also assigned to {others} (line {lines})'),
+                advice=N_("Each person has their own ORCID. Confirm the correct ORCID of each contributor with the authors"),
+                params={
+                    "orcid": orcid,
+                    "contrib": contrib_label(contrib),
+                    "others": ", ".join(full_name(other) for _, other in others),
+                    "lines": ", ".join(str(other.sourceline) for _, other in others),
+                },
+                expected="unique ORCID",
+                obtained=orcid,
+                related=[contrib] + [other for _, other in others],
+            )
+
+
+def validate_sub_article_contrib_ids_are_unique(xmltree, rules):
+    """
+    ``@id`` e ``@rid`` de ``<contrib>`` de ``<sub-article>``/``<response>``
+    não podem repetir os de ``<contrib>`` do artigo principal.
+    """
+    root = root_of(xmltree)
+    in_article = {}
+    for contrib in contribs(root):
+        for attribute in ("id", "rid"):
+            if value := contrib.get(attribute):
+                in_article.setdefault((attribute, value), contrib)
+    for doc in documents(xmltree):
+        if doc is root:
+            continue
+        for contrib in contribs(doc):
+            for attribute in ("id", "rid"):
+                value = contrib.get(attribute)
+                original = in_article.get((attribute, value)) if value else None
+                if original is None:
+                    continue
+                yield result(
+                    contrib,
+                    title=f"contrib @{attribute} uniqueness in sub-article",
+                    item="contrib",
+                    sub_item=f"@{attribute}",
+                    validation_type="uniqueness",
+                    is_valid=False,
+                    error_level=rules["subarticle_collab_id_error_level"],
+                    problem=N_('{element} uses {attribute}="{value}", which is already used by <contrib> of the main article (line {lines})'),
+                    advice=N_('Use in {document} a value different from the one of the main article. Example: {attribute}="{value}-{suffix}"'),
+                    params={
+                        "attribute": attribute,
+                        "value": value,
+                        "lines": original.sourceline,
+                        "document": start_tag(doc),
+                        "suffix": doc.get("id") or "s1",
+                    },
+                    expected=f"{attribute} different from the main article",
+                    obtained=value,
+                    related=[original],
+                )
+
+
+class XMLContribsValidation:
+    """Valida os ``<contrib>`` do artigo, dos ``<sub-article>`` e ``<response>``."""
+
+    def __init__(self, xmltree, params=None):
+        self.xmltree = xmltree
+        self.params = _params(params)
+
+    def validate(self):
+        for doc in documents(self.xmltree):
+            affs = affs_by_id(doc)
+            doc_contribs = contribs(doc)
+            for contrib in doc_contribs:
+                yield from validate_contrib(contrib, self.params, affs)
+            has_collab = any(contrib.find("collab") is not None for contrib in doc_contribs)
+            for group in contrib_groups(doc):
+                yield validate_contrib_group_content_type_is_allowed(group, self.params, has_collab)
+            response = validate_document_has_author(doc, self.params)
+            if response:
+                yield response
+            yield from validate_document_credit_taxonomy_is_consistent(doc, self.params)
+        yield from validate_sub_article_contrib_ids_are_unique(self.xmltree, self.params)
+        yield from validate_orcid_is_unique(self.xmltree, self.params)
