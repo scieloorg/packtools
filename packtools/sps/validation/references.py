@@ -191,7 +191,7 @@ def dtd_version(xmltree, rules):
         return None
 
 
-def validate_ref_list_presence(document, rules):
+def validate_document_has_ref_list(document, rules):
     """O documento (não isento) deve ter ``<ref-list>`` em ``<back>``."""
     return checks.required_element(
         document,
@@ -206,7 +206,7 @@ def validate_ref_list_presence(document, rules):
     )
 
 
-def validate_ref_presence(ref_list, rules):
+def validate_ref_list_has_ref(ref_list, rules):
     """``<ref-list>`` deve ter pelo menos um ``<ref>``."""
     return checks.required_element(
         ref_list,
@@ -228,7 +228,8 @@ def _requires(rules, publication_type):
     return rules["publication_type_requires"].get(publication_type, DEFAULT_REQUIRES)
 
 
-def validate_publication_type(element_citation, rules):
+def validate_element_citation_publication_type_is_allowed(element_citation, rules):
+    """``@publication-type`` está entre os tipos de ``publication_type_requires``."""
     return checks.allowed_value(
         element_citation,
         "publication-type",
@@ -237,8 +238,11 @@ def validate_publication_type(element_citation, rules):
     )
 
 
-def validate_required_parts(element_citation, rules):
-    """Elementos exigidos para o tipo de publicação."""
+def validate_element_citation_has_required_parts(element_citation, rules):
+    """
+    ``<element-citation>`` tem os elementos exigidos para o tipo de
+    publicação (``<source>``, ``<article-title>``, ``<year>``, autores).
+    """
     requires = _requires(rules, element_citation.get("publication-type"))
     for name in ("source", "article-title", "year"):
         if name in requires:
@@ -265,15 +269,11 @@ def validate_required_parts(element_citation, rules):
         )
 
 
-def validate_year(element_citation, rules, year_limit_base):
-    """
-    ``<year>`` com 4 dígitos e no máximo ``year_max_years_after_citing_year``
-    anos depois do ano de publicação do documento (``year_limit_base``).
-    """
+def validate_element_citation_year_format(element_citation, rules):
+    """``<year>`` com 4 dígitos."""
     year = element_citation.find("year")
     if year is None:
         return
-    value = node_text(year)
     response = checks.valid_format(
         year,
         None,
@@ -285,7 +285,17 @@ def validate_year(element_citation, rules, year_limit_base):
     )
     if response:
         yield response
-    if not response or response["response"] != "OK" or not year_limit_base:
+
+
+def validate_element_citation_year_is_within_limit(element_citation, rules, year_limit_base):
+    """
+    ``<year>`` (com formato válido) no máximo
+    ``year_max_years_after_citing_year`` anos depois do ano de publicação do
+    documento (``year_limit_base``).
+    """
+    year = element_citation.find("year")
+    value = node_text(year)
+    if not value or not YEAR_PATTERN.fullmatch(value) or not year_limit_base:
         return
     max_years = int(rules["year_max_years_after_citing_year"])
     limit = year_limit_base + max_years
@@ -310,11 +320,9 @@ def validate_year(element_citation, rules, year_limit_base):
     )
 
 
-def validate_pages(element_citation, mixed_citation, rules):
-    """``<fpage>``/``<lpage>`` com número de página e ``<lpage>`` junto com ``<fpage>``."""
-    fpage = element_citation.find("fpage")
-    lpage = element_citation.find("lpage")
-    for node in (fpage, lpage):
+def validate_element_citation_pages_format(element_citation, rules):
+    """``<fpage>`` e ``<lpage>`` com número de página."""
+    for node in (element_citation.find("fpage"), element_citation.find("lpage")):
         value = node_text(node)
         if not value:
             continue
@@ -335,6 +343,11 @@ def validate_pages(element_citation, mixed_citation, rules):
                 params={"value": value, "tag": tag(node)},
             )
 
+
+def validate_element_citation_has_lpage_with_fpage(element_citation, mixed_citation, rules):
+    """``<element-citation>`` com ``<fpage>`` deve ter ``<lpage>``."""
+    fpage = element_citation.find("fpage")
+    lpage = element_citation.find("lpage")
     value = node_text(fpage)
     if value and not node_text(lpage):
         kind = _classify_fpage_without_lpage(value, node_text(mixed_citation))
@@ -354,7 +367,7 @@ def validate_pages(element_citation, mixed_citation, rules):
         )
 
 
-def validate_crossref_max_length(element_citation, rules):
+def validate_element_citation_crossref_max_length(element_citation, rules):
     """
     ``<volume>``, ``<issue>`` e ``<fpage>`` com no máximo o tamanho aceito
     pelo Crossref. ``<lpage>`` não é verificado: a ``<citation>`` do Crossref
@@ -401,7 +414,7 @@ def _text_before(ext_link, comment):
     return " ".join((text or "").split()) or None
 
 
-def validate_comment(element_citation, rules):
+def validate_element_citation_ext_link_is_inside_comment(element_citation, rules):
     """
     O texto que antecede o link (por exemplo, "Disponível em:") deve estar
     em ``<comment>``, junto com o ``<ext-link>``.
@@ -449,7 +462,7 @@ def validate_comment(element_citation, rules):
     )
 
 
-def validate_title_tag_by_dtd_version(element_citation, rules, version):
+def validate_element_citation_has_no_chapter_title(element_citation, rules, version):
     """A partir da DTD 1.3, ``<part-title>`` no lugar de ``<chapter-title>``."""
     if version is None or version < 1.3:
         return
@@ -470,11 +483,16 @@ def validate_title_tag_by_dtd_version(element_citation, rules, version):
         )
 
 
-def validate_size_and_date_in_citation(element_citation, rules):
+def validate_size_units_is_allowed(element_citation, rules):
+    """``@units`` de ``<size>`` é ``pages``."""
     for size in element_citation.findall(".//size"):
         yield checks.allowed_value(
             size, "units", ["pages"], rules["size_units_error_level"], title="size units"
         )
+
+
+def validate_date_in_citation_content_type_is_allowed(element_citation, rules):
+    """``@content-type`` de ``<date-in-citation>`` está em ``allowed_date_in_citation_content_types``."""
     for date in element_citation.findall("date-in-citation"):
         yield checks.allowed_value(
             date,
@@ -485,7 +503,8 @@ def validate_size_and_date_in_citation(element_citation, rules):
         )
 
 
-def validate_surnames(element_citation, rules):
+def validate_person_group_name_has_surname(element_citation, rules):
+    """Cada ``<name>`` de ``<person-group>`` tem ``<surname>``."""
     for name in element_citation.xpath(".//person-group//name"):
         if not node_text(name.find("surname")):
             yield result(
@@ -503,7 +522,8 @@ def validate_surnames(element_citation, rules):
             )
 
 
-def validate_ext_link_count(container, error_level):
+def validate_citation_has_at_most_one_ext_link(container, error_level):
+    """``<element-citation>`` ou ``<mixed-citation>`` tem no máximo um ``<ext-link>``."""
     yield from checks.at_most_one(
         container,
         ".//ext-link",
@@ -513,7 +533,8 @@ def validate_ext_link_count(container, error_level):
     )
 
 
-def validate_mixed_citation_sub_tags(mixed_citation, rules):
+def validate_mixed_citation_sub_tags_are_allowed(mixed_citation, rules):
+    """Os elementos filhos de ``<mixed-citation>`` estão em ``allowed_tags``."""
     allowed = rules["allowed_tags"]
     for child in mixed_citation:
         if not isinstance(child.tag, str) or child.tag in allowed:
@@ -569,7 +590,11 @@ def _not_marked(ref, element_citation, mixed_citation):
             yield item
 
 
-def validate_not_marked(ref, element_citation, mixed_citation, rules):
+def validate_mixed_citation_matches_element_citation(ref, element_citation, mixed_citation, rules):
+    """
+    Não há trechos de ``<mixed-citation>`` sem correspondência em
+    ``<element-citation>``.
+    """
     for text in _not_marked(ref, element_citation, mixed_citation):
         yield result(
             mixed_citation,
@@ -587,12 +612,8 @@ def validate_not_marked(ref, element_citation, mixed_citation, rules):
         )
 
 
-def validate_ref(ref, rules, year_limit_base=None, version=None):
-    """
-    Valida um ``<ref>``. ``year_limit_base`` é o ano de publicação do
-    documento que cita a referência; ``version``, a versão da DTD.
-    """
-    rules = {**DEFAULT_RULES, **(rules or {})}
+def validate_ref_has_element_citation(ref, rules):
+    """``<ref>`` tem ``<element-citation>``."""
     yield checks.required_element(
         ref,
         "element-citation",
@@ -600,6 +621,10 @@ def validate_ref(ref, rules, year_limit_base=None, version=None):
         title="element-citation",
         advice=N_("Add {child} inside {element}, with each part of the reference (authors, title, source, year...) identified by its own element"),
     )
+
+
+def validate_ref_has_mixed_citation(ref, rules):
+    """``<ref>`` tem ``<mixed-citation>``."""
     yield checks.required_element(
         ref,
         "mixed-citation",
@@ -607,30 +632,51 @@ def validate_ref(ref, rules, year_limit_base=None, version=None):
         title="mixed-citation",
         advice=N_("Add {child} inside {element} with the full text of the reference, as it appears in the document"),
     )
+
+
+def validate_ref(ref, rules, year_limit_base=None, version=None):
+    """
+    Valida um ``<ref>``: presença de ``<element-citation>`` e
+    ``<mixed-citation>``; em ``<element-citation>``, tipo de publicação,
+    elementos exigidos, ano, ``<comment>``, ``<chapter-title>``, quantidade de
+    ``<ext-link>``, páginas, tamanho para o Crossref, ``<size>``,
+    ``<date-in-citation>`` e ``<surname>``; em ``<mixed-citation>``, elementos
+    permitidos, quantidade de ``<ext-link>`` e texto sem correspondência em
+    ``<element-citation>``.
+
+    ``year_limit_base`` é o ano de publicação do documento que cita a
+    referência; ``version``, a versão da DTD.
+    """
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    yield from validate_ref_has_element_citation(ref, rules)
+    yield from validate_ref_has_mixed_citation(ref, rules)
     element_citation = ref.find("element-citation")
     mixed_citation = ref.find("mixed-citation")
 
     if element_citation is not None:
-        yield validate_publication_type(element_citation, rules)
-        yield from validate_required_parts(element_citation, rules)
-        yield from validate_year(element_citation, rules, year_limit_base)
-        yield from validate_comment(element_citation, rules)
-        yield from validate_title_tag_by_dtd_version(element_citation, rules, version)
-        yield from validate_ext_link_count(
+        yield validate_element_citation_publication_type_is_allowed(element_citation, rules)
+        yield from validate_element_citation_has_required_parts(element_citation, rules)
+        yield from validate_element_citation_year_format(element_citation, rules)
+        yield from validate_element_citation_year_is_within_limit(element_citation, rules, year_limit_base)
+        yield from validate_element_citation_ext_link_is_inside_comment(element_citation, rules)
+        yield from validate_element_citation_has_no_chapter_title(element_citation, rules, version)
+        yield from validate_citation_has_at_most_one_ext_link(
             element_citation, rules["ext_link_count_element_citation_error_level"]
         )
-        yield from validate_pages(element_citation, mixed_citation, rules)
-        yield from validate_crossref_max_length(element_citation, rules)
-        yield from validate_size_and_date_in_citation(element_citation, rules)
-        yield from validate_surnames(element_citation, rules)
+        yield from validate_element_citation_pages_format(element_citation, rules)
+        yield from validate_element_citation_has_lpage_with_fpage(element_citation, mixed_citation, rules)
+        yield from validate_element_citation_crossref_max_length(element_citation, rules)
+        yield from validate_size_units_is_allowed(element_citation, rules)
+        yield from validate_date_in_citation_content_type_is_allowed(element_citation, rules)
+        yield from validate_person_group_name_has_surname(element_citation, rules)
 
     if mixed_citation is not None:
-        yield from validate_mixed_citation_sub_tags(mixed_citation, rules)
-        yield from validate_ext_link_count(
+        yield from validate_mixed_citation_sub_tags_are_allowed(mixed_citation, rules)
+        yield from validate_citation_has_at_most_one_ext_link(
             mixed_citation, rules["ext_link_count_mixed_citation_error_level"]
         )
         if element_citation is not None:
-            yield from validate_not_marked(ref, element_citation, mixed_citation, rules)
+            yield from validate_mixed_citation_matches_element_citation(ref, element_citation, mixed_citation, rules)
 
 
 class ReferencesValidation:
@@ -653,12 +699,12 @@ class ReferencesValidation:
                 or document.get("article-type") in exempt
             ):
                 continue
-            yield validate_ref_list_presence(document, self.params)
+            yield validate_document_has_ref_list(document, self.params)
 
     def validate_ref_presence(self):
         for document in documents(self.xml_tree):
             for ref_list in own(document, "./back/ref-list/descendant-or-self::ref-list"):
-                yield validate_ref_presence(ref_list, self.params)
+                yield validate_ref_list_has_ref(ref_list, self.params)
 
     def validate(self):
         yield from self.validate_ref_list_presence()
