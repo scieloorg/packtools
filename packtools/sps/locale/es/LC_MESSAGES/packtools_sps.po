@@ -2089,3 +2089,43 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Replace \"{section}\" with one of the table of contents sections of the journal: {allowed}. If \"{section}\" is correct, ask for it to be added to the sections of the journal"
+msgstr "Reemplace \"{section}\" por una de las secciones del sumario de la revista: {allowed}. Si \"{section}\" es correcta, solicite que se incluya en las secciones de la revista"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The journal has no table of contents section in the language \"{lang}\". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal"
+msgstr "La revista no tiene secciones del sumario en el idioma \"{lang}\". Verifique el atributo xml:lang del documento o solicite que se incluyan en la revista las secciones en este idioma"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "\"{section}\" is not a table of contents section of the journal in the language \"{lang}\""
+msgstr "\"{section}\" no es una sección del sumario de la revista en el idioma \"{lang}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The title \"{article_title}\" is almost the same as the table of contents section \"{section}\""
+msgstr "El título \"{article_title}\" es casi igual a la sección del sumario \"{section}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Write a title that describes the content of the document, different from the name of the section \"{section}\". Meaningful titles are better ranked in search results"
+msgstr "Escriba un título que describa el contenido del documento, diferente del nombre de la sección \"{section}\". Los títulos significativos se clasifican mejor en los resultados de búsqueda"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Each document has only one table of contents section. Keep only one <subj-group> in {container} (lines {lines}) and remove the others"
+msgstr "Cada documento tiene una sola sección del sumario. Mantenga solo un <subj-group> en {container} (líneas {lines}) y elimine los demás"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} marks the subsection \"{subsection}\" inside another <subj-group>, which is no longer used"
+msgstr "{element} marca la subsección \"{subsection}\" dentro de otro <subj-group>, lo que ya no se usa"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"
+msgstr "{element} no tiene la sección del sumario (<subj-group subj-group-type=\"heading\">)"
