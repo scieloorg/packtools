@@ -11,10 +11,7 @@ from lxml import etree
 
 from packtools.sps import i18n
 from packtools.sps.validation.article_license import ArticleLicenseValidation
-from packtools.sps.validation.journal_meta import (
-    ISSNFormatValidation,
-    JournalMetaPresenceValidation,
-)
+from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.product import ProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
@@ -94,6 +91,10 @@ class I18nTest(unittest.TestCase):
         incomplete = []
 
         for path in validation_dir.glob("*.py"):
+            if path.name == "result.py":
+                # result() entrega message/advice já traduzidos e formatados,
+                # sem os modelos (ver tests/sps/validation/test_checks.py)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Dict):
@@ -502,22 +503,13 @@ class I18nTest(unittest.TestCase):
         def validate():
             i18n.set_locale("pt_BR")
 
-            return next(
-                JournalMetaPresenceValidation(
-                    xmltree
-                ).validate_journal_meta_presence()
-            )
+            return next(XMLJournalMetaValidation(xmltree).validate())
 
         result = Context().run(validate)
 
-        self.assertEqual(
-            "Obtido {obtained}, esperado {expected}",
-            result["msg_text"],
-        )
-        self.assertEqual(
-            "Adicione o elemento <journal-meta> dentro de <front>",
-            result["adv_text"],
-        )
+        # message e advice já vêm no idioma ativo
+        self.assertEqual("Linha 1: <front> não tem <journal-meta>", result["message"])
+        self.assertEqual("Acrescente <journal-meta> dentro de <front>", result["advice"])
 
     def test_catalogs_translate_earlier_sps_version_advice(self):
         from packtools.sps.validation.article_and_subarticles import (
@@ -662,26 +654,19 @@ class I18nTest(unittest.TestCase):
         def validate():
             i18n.set_locale("es")
 
-            return next(
-                ISSNFormatValidation(xmltree).validate_issn_format()
-            )
+            return [
+                item
+                for item in XMLJournalMetaValidation(xmltree).validate()
+                if item["title"] == "ISSN format"
+            ][0]
 
         result = Context().run(validate)
 
+        self.assertTrue(result["message"].startswith("Línea "))
+        self.assertIn('El contenido "invalid" de', result["message"])
         self.assertEqual(
-            "Se obtuvo {obtained}, se esperaba {expected}",
-            result["msg_text"],
-        )
-        self.assertEqual(
-            "Corrija el formato del ISSN al patrón XXXX-XXXX. Valor actual: {issn_value}",
-            result["adv_text"],
-        )
-        self.assertEqual(
-            {"issn_value": "invalid"},
-            result["adv_params"],
-        )
-        self.assertEqual(
-            "Correct ISSN format to XXXX-XXXX pattern. Current value: invalid",
+            'Corrija "invalid": el ISSN tiene 4 dígitos, un guion y 4 '
+            "caracteres más (dígitos, o X como el último), por ejemplo 1234-567X",
             result["advice"],
         )
 
@@ -708,15 +693,15 @@ class I18nTest(unittest.TestCase):
             "pt_BR": {
                 "product": 'Adicione o atributo @product-type="book" a <product>.',
                 "issn": (
-                    "Corrija o formato do ISSN para o padrão XXXX-XXXX."
-                    " Valor atual: {issn_value}"
+                    'Corrija "{value}": o ISSN tem 4 dígitos, um hífen e mais'
+                    " 4 caracteres (dígitos, ou X como o último), por exemplo 1234-567X"
                 ),
             },
             "es": {
                 "product": 'Agregue el atributo @product-type="book" a <product>.',
                 "issn": (
-                    "Corrija el formato del ISSN al patrón XXXX-XXXX."
-                    " Valor actual: {issn_value}"
+                    'Corrija "{value}": el ISSN tiene 4 dígitos, un guion y 4'
+                    " caracteres más (dígitos, o X como el último), por ejemplo 1234-567X"
                 ),
             },
         }
@@ -729,9 +714,11 @@ class I18nTest(unittest.TestCase):
                         product_data,
                         {"product_type_presence_error_level": "CRITICAL"},
                     ).validate_product_type_presence()
-                    issn = next(
-                        ISSNFormatValidation(issn_xml).validate_issn_format()
-                    )
+                    issn = [
+                        item
+                        for item in XMLJournalMetaValidation(issn_xml).validate()
+                        if item["title"] == "ISSN format"
+                    ][0]
                     return product, issn
 
                 product, issn = Context().run(validate)
@@ -742,15 +729,9 @@ class I18nTest(unittest.TestCase):
                 )
                 self.assertEqual(translated["product"], product["adv_text"])
                 self.assertEqual({}, product["adv_params"])
+                # resultado de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    "Correct ISSN format to XXXX-XXXX pattern."
-                    " Current value: invalid",
-                    issn["advice"],
-                )
-                self.assertEqual(translated["issn"], issn["adv_text"])
-                self.assertEqual(
-                    {"issn_value": "invalid"},
-                    issn["adv_params"],
+                    translated["issn"].format(value="invalid"), issn["advice"]
                 )
 
     def test_message_params_preserve_controlled_values_in_all_locales(self):
