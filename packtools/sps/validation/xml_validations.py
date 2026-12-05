@@ -420,10 +420,11 @@ def validate_secs(xmltree, params):
     - <title> presence (accessibility requirement)
     - @sec-type valid values
     - @id for transcript sections
-    - data-availability section presence for required article types
     - Combined sec-type format
     - Non-combinable sec-types
     - Content presence
+
+    The data-availability presence is validated by article_data_availability.
     """
     sec_rules = params["sec_rules"]
     validator = XMLSecValidation(xmltree, sec_rules)

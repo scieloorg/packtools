@@ -2089,3 +2089,52 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}. To combine types, separate them with \"|\", for example sec-type=\"materials|methods\""
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}. Para combinar tipos, separe-os com \"|\", por exemplo sec-type=\"materials|methods\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the types of @sec-type are not separated by \"|\""
+msgstr "Em {element}, os tipos de @sec-type não estão separados por \"|\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Separate the types with \"|\", without spaces: sec-type=\"{expected}\""
+msgstr "Separe os tipos com \"|\", sem espaços: sec-type=\"{expected}\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the type \"{value}\" is combined with other types, but it must be used alone"
+msgstr "Em {element}, o tipo \"{value}\" está combinado com outros tipos, mas deve ser usado sozinho"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Use sec-type=\"{value}\" alone. If the section also has content of other types, split it into separate sections"
+msgstr "Use sec-type=\"{value}\" sozinho. Se a seção também tem conteúdo de outros tipos, divida-a em seções separadas"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"
+msgstr "{element} é uma transcrição e não tem o atributo {attribute}, que permite que <xref> se refira a ela"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} has no paragraph (<p>)"
+msgstr "{element} não tem parágrafo (<p>)"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark the text of the section with <p> after <title>. Example: <p>Text of the section.</p>"
+msgstr "Marque o texto da seção com <p> depois de <title>. Exemplo: <p>Texto da seção.</p>"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} does not have a title, which is required for accessibility"
+msgstr "{element} não tem título, que é obrigatório para a acessibilidade"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Add the title of the section inside {element}. Example: {example}"
+msgstr "Acrescente o título da seção dentro de {element}. Exemplo: {example}"
