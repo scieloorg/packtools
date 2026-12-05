@@ -67,14 +67,18 @@ def is_generic(text, phrases):
     return any(normalized == _normalize(phrase) for phrase in phrases)
 
 
-def validate_ext_link_type(ext_link, rules):
-    if not ext_link.get("ext-link-type"):
-        return checks.required_attribute(
-            ext_link,
-            "ext-link-type",
-            rules["ext_link_type_error_level"],
-            example='<ext-link ext-link-type="uri">',
-        )
+def validate_ext_link_has_ext_link_type(ext_link, rules):
+    """``<ext-link>`` tem ``@ext-link-type``."""
+    return checks.required_attribute(
+        ext_link,
+        "ext-link-type",
+        rules["ext_link_type_error_level"],
+        example='<ext-link ext-link-type="uri">',
+    )
+
+
+def validate_ext_link_type_is_allowed(ext_link, rules):
+    """``@ext-link-type`` tem um dos valores permitidos."""
     return checks.allowed_value(
         ext_link,
         "ext-link-type",
@@ -83,14 +87,18 @@ def validate_ext_link_type(ext_link, rules):
     )
 
 
-def validate_xlink_href(ext_link, rules):
-    if not get_attribute(ext_link, "xlink:href"):
-        return checks.required_attribute(
-            ext_link,
-            "xlink:href",
-            rules["xlink_href_error_level"],
-            example=f'<ext-link xlink:href="{URL_EXAMPLE}">',
-        )
+def validate_ext_link_has_xlink_href(ext_link, rules):
+    """``<ext-link>`` tem ``@xlink:href``."""
+    return checks.required_attribute(
+        ext_link,
+        "xlink:href",
+        rules["xlink_href_error_level"],
+        example=f'<ext-link xlink:href="{URL_EXAMPLE}">',
+    )
+
+
+def validate_ext_link_xlink_href_format(ext_link, rules):
+    """``@xlink:href`` é uma URL completa, começando por http:// ou https://."""
     return checks.valid_format(
         ext_link,
         "xlink:href",
@@ -104,10 +112,10 @@ def validate_xlink_href(ext_link, rules):
     )
 
 
-def validate_link_text(ext_link, rules):
+def validate_ext_link_text_is_descriptive(ext_link, rules):
     """
-    Se o texto é genérico ou é a própria URL, ``@xlink:title`` deve
-    descrever o destino do link.
+    O texto de ``<ext-link>`` descreve o destino do link: se o texto é
+    genérico ou é a própria URL, ``@xlink:title`` deve descrever o destino.
     """
     text = node_text(ext_link)
     if not text:
@@ -149,14 +157,21 @@ def validate_link_text(ext_link, rules):
 
 
 def validate_ext_link(ext_link, rules):
-    """Valida um ``<ext-link>``."""
-    for response in (
-        validate_ext_link_type(ext_link, rules),
-        validate_xlink_href(ext_link, rules),
-        validate_link_text(ext_link, rules),
-    ):
-        if response:
-            yield response
+    """
+    Valida um ``<ext-link>``: ``@ext-link-type`` presente e permitido,
+    ``@xlink:href`` presente e com formato de URL, texto descritivo.
+    """
+    if ext_link.get("ext-link-type"):
+        yield validate_ext_link_type_is_allowed(ext_link, rules)
+    else:
+        yield validate_ext_link_has_ext_link_type(ext_link, rules)
+    if get_attribute(ext_link, "xlink:href"):
+        yield validate_ext_link_xlink_href_format(ext_link, rules)
+    else:
+        yield validate_ext_link_has_xlink_href(ext_link, rules)
+    response = validate_ext_link_text_is_descriptive(ext_link, rules)
+    if response:
+        yield response
 
 
 class ExtLinkValidation:
