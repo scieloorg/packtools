@@ -97,8 +97,211 @@ Outras mudanças
   documento a que o nó pertence (``<article>``, ``<sub-article>`` ou
   ``<response>``). Antes, problemas de ``<sub-article>`` às vezes apareciam
   como do artigo, e ``<sub-article>`` aninhado era informado duas vezes.
-- ``title``: alguns títulos mudaram (ex.: ``"@ext-link-type attribute"`` →
-  ``"@ext-link-type"``); veja a seção de cada módulo abaixo.
+- ``title``: muitos títulos mudaram; veja a seção seguinte.
+
+Títulos (``title``)
+~~~~~~~~~~~~~~~~~~~~
+
+Muitos títulos mudaram. Se a aplicação filtra resultados ou registra exceções
+pelo ``title``, atualize-a com a tabela abaixo.
+
+- As verificações comuns (``checks``) usam como título o nome do atributo ou
+  do elemento verificado (``@id``, ``@xlink:href``, ``<label>``,
+  ``<license>``). Para distinguir verificações com o mesmo título, combine
+  ``title`` com ``item`` (o elemento) e com o grupo de ``validate_xml_content``.
+- Os títulos não trazem mais o ``@id`` do elemento nem o id do documento:
+  ``<ref id="B12"> is linked to <xref>`` → ``<ref> is linked to <xref>``;
+  ``TRen language`` → ``sub-article language``; ``s1 article-type`` →
+  ``sub-article article-type``. O nó está em ``xpath``/``line``/``xml``.
+- "—": a verificação foi removida ou incorporada a outra, sem título
+  equivalente; veja o PR do módulo.
+
+A lista foi levantada rodando os testes e os XML de ``tests/samples`` com o
+código anterior e com o atual. Títulos que não aparecem aqui não mudaram.
+
+``accessibility_data`` (grupo ``accessibility``)
+
+- ``<long-desc> minimum length`` → ``<long-desc> length``
+- ``Decorative figure`` → —
+- ``structure`` → —
+
+``aff`` (grupo ``aff``)
+
+- ``country name`` → ``country``
+- ``id`` → ``@id``
+- ``label`` → ``<label>``
+
+``article_contribs`` (grupo ``contrib``)
+
+- ``@contrib-type attribute`` → ``@contrib-type``
+- ``@contrib-type mandatory value`` → ``@contrib-type``
+- ``@contrib-type value`` → ``@contrib-type``
+- ``ORCID format - URL detected`` → ``ORCID format``
+- ``collab member ORCID`` → —
+- ``collaboration @id uniqueness in sub-article`` → ``contrib @id uniqueness in sub-article``
+- ``collaboration @rid uniqueness in sub-article`` → ``contrib @rid uniqueness in sub-article``
+- ``contributor role type value`` → ``contributor role type``
+
+``article_doi`` (grupo ``article-id``)
+
+- ``uniqueness of DOI`` → ``unique DOI``
+
+``article_xref`` (grupo ``id and rid``)
+
+- ``<xref> is linked to <tipo>`` → ``xref @rid id correspondence``
+- ``xref aff self-closing`` → —
+- ``xref for transcript section`` → ``<xref> to transcript section`` (grupo ``accessibility``)
+
+``author_notes`` (grupo ``author-notes``)
+
+- ``@fn-type value in author-notes`` → ``@fn-type attribute presence`` ou ``unexpected <tipo>``
+- ``corresp element recommendation`` → ``unexpected corresp``
+
+``dates`` (grupo ``article dates``)
+
+- ``pub-date day value`` → ``day value``
+- ``pub-date month value`` → ``month value``
+- ``missing events`` → ``required date: <tipo>``
+- ``unexpected events`` → —
+- ``received date`` → —
+- ``valid date`` → —
+
+``ext_link`` (grupo ``ext-link``)
+
+- ``@ext-link-type attribute`` → ``@ext-link-type``
+- ``@ext-link-type value`` → ``@ext-link-type``
+- ``@xlink:href attribute`` → ``@xlink:href``
+- ``@xlink:title for generic/URL text`` → ``@xlink:title for URL text`` ou ``descriptive link text``
+
+``fig`` (grupo ``fig``)
+
+- ``@xlink:href`` → ``@xlink:href`` (grupo ``graphic``)
+- ``file extension`` → ``@xlink:href`` (grupo ``graphic``)
+- ``accessibility`` → ``<alt-text>`` (grupo ``accessibility``)
+- ``alt-text length`` → ``<alt-text> length`` (grupo ``accessibility``)
+
+``formula`` (grupo ``disp-formula / inline-formula``)
+
+- ``label`` → ``<label>``
+
+``front_articlemeta_issue`` (grupo ``bibliographic strip``)
+
+- ``issue number format`` → ``issue format``
+- ``issue special nomenclature`` → ``issue format``
+- ``issue supplement nomenclature`` → ``issue format``
+- ``issue value without punctuation`` → ``issue format``
+- ``issue value without uppercase`` → ``issue format``
+- ``special or supplement`` → ``issue format``
+- ``supplement format`` → ``issue format``
+
+``funding_group`` (grupo ``funding data``)
+
+- ``Required funding-group/award-group with award-id and funding-source`` → ``award-id``
+- ``award-id and funding-source`` → ``award-id and funding-source consistency``
+- ``funding-group uniqueness`` → ``<funding-group> occurrence``
+- ``funding-source in award-group`` → ``<funding-source>``
+- ``funding-statement presence`` → ``<funding-statement>``
+- ``label absence in funding-group`` → ``forbidden <label>``
+- ``title absence in funding-group`` → ``forbidden <title>``
+
+``graphic`` (grupo ``graphic``)
+
+- ``@xlink:href validation`` → ``@xlink:href``
+
+``journal_meta`` (grupo ``journal-meta``)
+
+- ``Journal meta presence`` → ``<journal-meta>``
+- ``Journal meta uniqueness`` → ``<journal-meta> occurrence``
+- ``Journal publisher ID presence`` → ``journal-id publisher-id``
+- ``Journal ID type attribute`` → ``@journal-id-type``
+- ``Journal ID`` → ``nlm-ta value``
+- ``Journal title presence`` → ``journal-title``
+- ``Journal title`` → —
+- ``Abbreviated journal title presence`` → ``abbrev-journal-title``
+- ``Abbreviated journal title element validation`` → ``abbrev-journal-title value``
+- ``ISSN presence`` → ``issn``
+- ``ISSN pub-type attribute`` → ``@pub-type``
+- ``ISSN type uniqueness`` → ``unique ISSN @pub-type``
+- ``Journal ISSN`` → —
+- ``Journal acronym`` → —
+- ``Publisher name presence`` → ``publisher-name``
+- ``Publisher name`` → ``publisher-name value``
+
+``list`` (grupo ``list``)
+
+- ``list title recommendation`` → —
+
+``media`` (grupo ``media``)
+
+- ``@xlink:href validation`` → ``@xlink:href``
+
+``metadata_langs`` (grupo ``article languages``)
+
+- ``abstract element lang attribute`` → ``abstract in the language of the keywords``
+- ``article title element lang attribute`` → ``title in the language of the metadata``
+- ``kwd-group element lang attribute`` → ``keywords in the language of the abstract``
+
+``peer_review`` (grupo ``reviewer-report``)
+
+- ``Required history date`` → ``required date: <tipo>`` (grupo ``history``)
+- ``article type`` → —
+
+``permissions`` (grupo ``permissions``)
+
+- ``Permissions presence`` → ``<permissions>``
+- ``Permissions uniqueness`` → ``<permissions> occurrence``
+- ``License presence`` → ``<license>``
+- ``License type`` → ``@license-type``
+- ``License xlink:href presence`` → ``@xlink:href``
+- ``License xml:lang presence`` → ``@xml:lang``
+- ``License text presence`` → ``<license-p>``
+- ``License URL`` → ``license URL``
+- ``License language and URL consistency`` → ``license language and URL``
+- ``Article license code validation`` → ``license code``
+- ``Article license validation`` → —
+- ``Copyright year`` → ``copyright year``
+
+``references`` (grupo ``reference``)
+
+- ``reference publication_type`` → ``@publication-type``
+- ``reference person-group//name or person-group//collab`` → ``reference authors``
+- ``mixed-citation ext-link count`` → —
+
+``related_articles`` (grupo ``related-article``)
+
+- ``Related article type presence`` → ``@related-article-type``
+- ``Related article type value`` → ``@related-article-type``
+- ``Related article id`` → ``@id``
+- ``Related article xlink:href presence`` → ``@xlink:href``
+- ``Related article ext-link-type`` → ``@ext-link-type``
+- ``Related article ext-link-type presence`` → ``@ext-link-type``
+- ``Related article ext-link-type value`` → ``@ext-link-type``
+- ``Related article doi`` → —
+- ``Related article link`` → —
+
+``response`` (grupo ``response``)
+
+- ``response @response-type presence`` → ``@response-type``
+- ``response @response-type value`` → ``@response-type``
+- ``response @id presence`` → ``@id``
+- ``response @id uniqueness`` → ``unique @id``
+- ``response @xml:lang presence`` → ``@xml:lang``
+- ``response front-stub presence`` → ``<front-stub>``
+- ``response body presence`` → ``<body>``
+
+``sec`` (grupo ``sec``)
+
+- ``data availability section`` → ``data availability statement`` (grupo ``open science``)
+
+``supplementary_material`` (grupo ``supplementary-material``)
+
+- ``label`` → ``<label>``
+
+``tablewrap`` (grupo ``table-wrap``)
+
+- ``id`` → ``@id``
+- ``table`` → ``<table>``
+- ``tbody`` → ``<tbody>``
 
 
 Grupos de ``validate_xml_content``

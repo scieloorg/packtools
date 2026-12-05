@@ -22,7 +22,11 @@
   (`validate_<elemento>_<aspecto>`, ex.: `validate_fig_has_id`,
   `validate_media_mime_type_is_allowed`), chamada pelo `validate()` da classe
   do módulo.
-* Guia de migração: `docs/validation_migration.rst`.
+* `packtools.data_checker`: o CSV passa a ter as colunas `line`, `xpath`,
+  `element` (marca de abertura do nó), `title` e `message`; `xml` continua
+  sendo o caminho do arquivo.
+* Guia de migração: `docs/validation_migration.rst` (inclui a tabela de
+  títulos (`title`) que mudaram).
 
 ## 2.7.2 (2021-06-28)
 
