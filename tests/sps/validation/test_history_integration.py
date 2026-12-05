@@ -301,15 +301,18 @@ class TestReceivedAcceptedReportedOnce(TestCase):
 
 
 class TestArticleDatesKnownDateTypes(TestCase):
+    """As datas de <history> são validadas no grupo "history"."""
+
     def _history_events(self, xml):
         tree = etree.fromstring(xml)
         for group_result in validate_xml_content(tree, get_default_rules()):
-            if group_result['group'] == 'article dates':
+            if group_result['group'] == 'history':
                 return [
                     (item['title'], item['response'])
                     for item in group_result['items']
-                    if item and item['title'] in (
-                        'missing events', 'unexpected events', 'ordered events'
+                    if item and item['response'] != 'OK' and (
+                        item['title'].startswith('required date')
+                        or item['title'] in ('date-type value', 'ordered events')
                     )
                 ]
 
@@ -327,14 +330,7 @@ class TestArticleDatesKnownDateTypes(TestCase):
             </front>
         </article>
         """)
-        self.assertEqual(
-            results,
-            [
-                ('ordered events', 'OK'),
-                ('unexpected events', 'OK'),
-                ('missing events', 'OK'),
-            ],
-        )
+        self.assertEqual(results, [])
 
     def test_expression_of_concern_date_is_expected(self):
         results = self._history_events("""
@@ -360,14 +356,7 @@ class TestArticleDatesKnownDateTypes(TestCase):
             </front>
         </article>
         """)
-        self.assertEqual(
-            results,
-            [
-                ('ordered events', 'OK'),
-                ('unexpected events', 'OK'),
-                ('missing events', 'OK'),
-            ],
-        )
+        self.assertEqual(results, [])
 
 
 class TestConditionalHistoryDates(TestCase):
@@ -395,12 +384,13 @@ class TestConditionalHistoryDates(TestCase):
             self.XML.format(article_type=article_type, related_type=related_type)
         )
         for group_result in validate_xml_content(tree, get_default_rules()):
-            if group_result['group'] == 'article dates':
-                for item in group_result['items']:
-                    if item and item['title'] == 'missing events':
-                        if item['response'] == 'OK':
-                            return []
-                        return item['adv_params']['missing_events']
+            if group_result['group'] == 'history':
+                return [
+                    item['adv_params']['date_type']
+                    for item in group_result['items']
+                    if item and item['response'] != 'OK'
+                    and item['title'].startswith('required date')
+                ]
 
     def test_related_article_types_that_require_a_date(self):
         cases = [
