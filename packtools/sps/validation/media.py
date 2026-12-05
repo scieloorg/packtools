@@ -11,7 +11,7 @@ Vale para todo ``<media>``, inclusive os de ``<supplementary-material>``.
 
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
-from packtools.sps.validation.visual_resource_base import validate_xlink_href
+from packtools.sps.validation.visual_resource_base import validate_xlink_href_file_extension
 from packtools.sps.validation.xml_node import root_of
 
 DEFAULT_RULES = {
@@ -45,7 +45,28 @@ def _mime(mimetype, mime_subtype):
     return f"{mimetype}/{mime_subtype}"
 
 
-def validate_mime_type(media, rules):
+def validate_media_has_id(media, rules):
+    """
+    ``<media>`` deve ter ``@id``, exceto em ``<supplementary-material>``, que
+    tem o seu próprio ``@id``.
+    """
+    if media.tag == "media" and media.getparent().tag != "supplementary-material":
+        yield checks.required_attribute(
+            media,
+            "id",
+            rules["media_attributes_error_level"],
+            example='<media id="m1">',
+        )
+
+
+def validate_media_file_extension(media, rules):
+    """``@xlink:href`` obrigatório, com extensão aceita."""
+    yield validate_xlink_href_file_extension(
+        media, rules, example=f'<{media.tag} xlink:href="video.mp4"/>'
+    )
+
+
+def validate_media_mime_type_is_allowed(media, rules):
     """A combinação ``@mimetype``/``@mime-subtype`` deve ser uma das aceitas."""
     allowed = [
         _mime(item["mimetype"], item["mime-subtype"])
@@ -54,7 +75,7 @@ def validate_mime_type(media, rules):
     mimetype = media.get("mimetype")
     mime_subtype = media.get("mime-subtype")
     obtained = _mime(mimetype, mime_subtype)
-    return result(
+    yield result(
         media,
         title="mime type and subtype",
         item=media.tag,
@@ -75,21 +96,6 @@ def validate_mime_type(media, rules):
     )
 
 
-def validate_media(media, rules):
-    """Valida um ``<media>`` ou ``<inline-media>``."""
-    if media.tag == "media" and media.getparent().tag != "supplementary-material":
-        yield checks.required_attribute(
-            media,
-            "id",
-            rules["media_attributes_error_level"],
-            example='<media id="m1">',
-        )
-    yield validate_xlink_href(
-        media, rules, example=f'<{media.tag} xlink:href="video.mp4"/>'
-    )
-    yield validate_mime_type(media, rules)
-
-
 class XMLMediaValidation:
     """Valida todos os ``<media>`` e ``<inline-media>`` do documento."""
 
@@ -99,4 +105,6 @@ class XMLMediaValidation:
 
     def validate(self):
         for media in root_of(self.xmltree).iter("media", "inline-media"):
-            yield from validate_media(media, self.params)
+            yield from validate_media_has_id(media, self.params)
+            yield from validate_media_file_extension(media, self.params)
+            yield from validate_media_mime_type_is_allowed(media, self.params)

@@ -2,7 +2,7 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.visual_resource_base import extension, validate_xlink_href
+from packtools.sps.validation.visual_resource_base import extension, validate_xlink_href_file_extension
 
 RULES = {"xlink_href_error_level": "ERROR", "valid_extension": ["jpg", "png"]}
 
@@ -22,7 +22,7 @@ class ExtensionTest(unittest.TestCase):
 
 class XlinkHrefTest(unittest.TestCase):
     def test_missing(self):
-        response = validate_xlink_href(node("<graphic/>"), RULES, example='<graphic xlink:href="a.jpg"/>')
+        response = validate_xlink_href_file_extension(node("<graphic/>"), RULES, example='<graphic xlink:href="a.jpg"/>')
         self.assertEqual("ERROR", response["response"])
         self.assertEqual(2, response["line"])
         self.assertEqual("Line 2: <graphic> does not have the attribute @xlink:href", response["message"])
@@ -32,11 +32,11 @@ class XlinkHrefTest(unittest.TestCase):
         )
 
     def test_extension_is_case_insensitive(self):
-        response = validate_xlink_href(node('<graphic xlink:href="a.JPG"/>'), RULES, example="x")
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a.JPG"/>'), RULES, example="x")
         self.assertEqual("OK", response["response"])
 
     def test_extension_not_accepted(self):
-        response = validate_xlink_href(node('<graphic xlink:href="a.gif"/>'), RULES, example='<graphic xlink:href="a.jpg"/>')
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a.gif"/>'), RULES, example='<graphic xlink:href="a.jpg"/>')
         self.assertEqual("ERROR", response["response"])
         self.assertEqual(
             'Line 2: In <graphic xlink:href="a.gif">, the file "a.gif" does not have an accepted extension',
@@ -49,7 +49,7 @@ class XlinkHrefTest(unittest.TestCase):
         )
 
     def test_without_extension(self):
-        response = validate_xlink_href(node('<graphic xlink:href="a"/>'), RULES, example="x")
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a"/>'), RULES, example="x")
         self.assertEqual("ERROR", response["response"])
 
 

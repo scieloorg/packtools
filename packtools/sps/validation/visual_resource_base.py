@@ -18,7 +18,7 @@ def extension(href):
     return os.path.splitext(href or "")[1][1:].lower()
 
 
-def validate_xlink_href(node, rules, *, example):
+def validate_xlink_href_file_extension(node, rules, *, example):
     """
     ``@xlink:href`` é obrigatório e o arquivo deve ter uma das extensões de
     ``rules["valid_extension"]`` (sem diferenciar maiúsculas).
