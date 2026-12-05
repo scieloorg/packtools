@@ -2089,3 +2089,38 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not one of the types of data availability"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no es uno de los tipos de disponibilidad de datos"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}, which tells whether the data are available"
+msgstr "{element} no tiene el atributo {attribute}, que informa si los datos están disponibles"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add to {element} the attribute specific-use with one of: {allowed}. Example: specific-use=\"data-available\""
+msgstr "Agregue en {element} el atributo specific-use con uno de los valores: {allowed}. Ejemplo: specific-use=\"data-available\""
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} has no data availability statement, which is required in documents of type {article_type}"
+msgstr "{element} no tiene declaración de disponibilidad de datos, que es obligatoria en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add the data availability statement in <back> as a section or as a footnote <fn fn-type=\"data-availability\" specific-use=\"...\">. Example: {example}. In specific-use, use one of: {allowed}"
+msgstr "Agregue la declaración de disponibilidad de datos en <back> como sección o como nota al pie <fn fn-type=\"data-availability\" specific-use=\"...\">. Ejemplo: {example}. En specific-use, use uno de los valores: {allowed}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement, which is not expected in documents of type {article_type}"
+msgstr "{element} es una declaración de disponibilidad de datos, que no se espera en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Remove {element}, or check whether article-type=\"{article_type}\" is correct"
+msgstr "Elimine {element} o verifique si article-type=\"{article_type}\" es correcto"
