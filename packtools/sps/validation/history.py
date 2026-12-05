@@ -8,7 +8,7 @@ Em cada documento (``<article-meta>`` do artigo e ``<front-stub>`` de cada
 - ``@date-type`` presente, com valor permitido e sem repetição;
 - ``<year>`` em toda data; dia, mês e ano nas datas de
   ``complete_date_required_types``; formato das partes e data existente
-  (``dates.validate_date_parts``);
+  (``dates.validate_date_parts_format_and_value``);
 - datas obrigatórias: as de ``date_list`` com ``required`` (exceto nos tipos
   de documento isentos), ``required_events``, a do tipo de documento
   (``required_history_events_for_article_type``) e as exigidas por
@@ -31,7 +31,7 @@ from packtools.sps.validation.dates import (
     date_value,
     publication_date,
     today,
-    validate_date_parts,
+    validate_date_parts_format_and_value,
 )
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import (
@@ -151,17 +151,20 @@ def get_rules(params=None):
 # ---------------------------------------------------------------------------
 
 
-def validate_date(node, rules):
-    """``@date-type``, ``<year>``, data completa e formato das partes."""
-    date_type = node.get("date-type")
-    yield checks.required_attribute(
+def validate_date_has_date_type(node, rules):
+    """``<date>`` deve ter ``@date-type``."""
+    return checks.required_attribute(
         node,
         "date-type",
         rules["date_type_presence_error_level"],
         example='<date date-type="received">',
         title="date-type presence",
     )
-    response = checks.allowed_value(
+
+
+def validate_date_type_is_allowed(node, rules):
+    """``@date-type`` (se houver) deve ter um valor de ``allowed_date_types``."""
+    return checks.allowed_value(
         node,
         "date-type",
         rules["allowed_date_types"],
@@ -169,11 +172,24 @@ def validate_date(node, rules):
         required=False,
         title="date-type value",
     )
-    if response:
-        yield response
-    yield checks.required_element(
-        node, "year", rules["year_presence_error_level"], title=f"year presence for {date_type}"
+
+
+def validate_date_has_year(node, rules):
+    """``<date>`` deve ter ``<year>``."""
+    return checks.required_element(
+        node,
+        "year",
+        rules["year_presence_error_level"],
+        title=f"year presence for {node.get('date-type')}",
     )
+
+
+def validate_date_is_complete(node, rules):
+    """
+    As datas de ``complete_date_required_types`` devem ter ``<month>`` e
+    ``<day>``.
+    """
+    date_type = node.get("date-type")
     if date_type in rules["complete_date_required_types"]:
         for name in ("month", "day"):
             yield checks.required_element(
@@ -183,7 +199,6 @@ def validate_date(node, rules):
                 title=f"complete date for {date_type}",
                 problem=N_("{element} does not have {child}; this type of date must have day, month and year"),
             )
-    yield from validate_date_parts(node, rules)
 
 
 def _limit(date_type, pub_date, rules, current):
@@ -196,7 +211,11 @@ def _limit(date_type, pub_date, rules, current):
     return current + timedelta(days=days), N_("The date {date} of {element} is later than {limit} (the validation date, {today}, plus {days} days)")
 
 
-def validate_date_limit(node, pub_date, rules, current):
+def validate_date_is_not_after_limit(node, pub_date, rules, current):
+    """
+    Datas anteriores à publicação vão até a data de publicação; as demais,
+    até a data limite (``limit_date`` ou hoje mais a tolerância).
+    """
     value = date_value(node)
     if not value:
         return
@@ -258,7 +277,8 @@ def required_events(document, rules):
     return unique
 
 
-def validate_required_dates(document, dates, rules):
+def validate_history_has_required_dates(document, dates, rules):
+    """O documento deve ter as datas obrigatórias (ver ``required_events``)."""
     meta = metadata(document)
     history = meta.find("history")
     if history is None and is_translation(document):
@@ -300,7 +320,7 @@ def validate_required_dates(document, dates, rules):
         )
 
 
-def validate_order(history, dates, rules):
+def validate_history_dates_are_chronological(history, dates, rules):
     """Os eventos devem seguir a ordem cronológica esperada."""
     order = rules["pre_pub_ordered_events"] + rules["pos_pub_ordered_events"]
     events = [
@@ -351,29 +371,43 @@ def validate_order(history, dates, rules):
         )
 
 
-def validate_document_history(document, rules, current):
-    """``<history>`` de um documento."""
-    meta = metadata(document)
-    if meta is None:
-        return
+def validate_history_occurs_at_most_once(meta, rules):
+    """No máximo um ``<history>`` em ``meta``."""
     yield from checks.at_most_one(
         meta, "history", rules["history_uniqueness_error_level"], title="history uniqueness"
     )
-    dates = meta.findall("history/date")
-    pub_date = publication_date(document)
-    for node in dates:
-        yield from validate_date(node, rules)
-        yield from validate_date_limit(node, pub_date, rules, current)
+
+
+def validate_date_type_is_unique(dates, rules):
+    """Cada ``@date-type`` aparece uma só vez em ``<history>``."""
     yield from checks.unique(
         dates,
         lambda node: node.get("date-type"),
         rules["date_type_uniqueness_error_level"],
         label="date-type",
     )
-    yield from validate_required_dates(document, dates, rules)
+
+
+def validate_document_history(document, rules, current):
+    """``<history>`` de um documento."""
+    meta = metadata(document)
+    if meta is None:
+        return
+    yield from validate_history_occurs_at_most_once(meta, rules)
+    dates = meta.findall("history/date")
+    pub_date = publication_date(document)
+    for node in dates:
+        yield validate_date_has_date_type(node, rules)
+        yield validate_date_type_is_allowed(node, rules)
+        yield validate_date_has_year(node, rules)
+        yield from validate_date_is_complete(node, rules)
+        yield from validate_date_parts_format_and_value(node, rules)
+        yield from validate_date_is_not_after_limit(node, pub_date, rules, current)
+    yield from validate_date_type_is_unique(dates, rules)
+    yield from validate_history_has_required_dates(document, dates, rules)
     history = meta.find("history")
     if history is not None:
-        yield from validate_order(history, dates, rules)
+        yield from validate_history_dates_are_chronological(history, dates, rules)
 
 
 class HistoryValidation:
@@ -386,4 +420,6 @@ class HistoryValidation:
     def validate(self):
         current = today(self.params)
         for document in documents(self.xmltree):
-            yield from validate_document_history(document, self.params, current)
+            for response in validate_document_history(document, self.params, current):
+                if response:
+                    yield response
