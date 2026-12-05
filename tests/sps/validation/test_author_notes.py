@@ -2,448 +2,229 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.author_notes import (
-    CorrespValidation,
-    XMLAuthorNotesValidation,
-)
+from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
-class TestAuthorNotesFnValidation(unittest.TestCase):
-    def setUp(self):
-        self.rules = {
-            "corresp_bold_error_level": "CRITICAL",
-            "corresp_title_error_level": "CRITICAL",
-            "corresp_label_error_level": "WARNING",
-            "fn_bold_error_level": "CRITICAL",
-            "fn_title_error_level": "CRITICAL",
-            "fn_label_error_level": "WARNING",
-            "current-aff_error_level": "CRITICAL",
-            "con_error_level": "CRITICAL",
-            "fn_type_error_level": "CRITICAL",
-            "fn_type_expected_values": [
-                "abbr",
-                "com",
-                "coi-statement",
-                "conflict",
-                "corresp",
-                "custom",
-                "deceased",
-                "edited-by",
-                "equal",
-                "financial-disclosure",
-                "on-leave",
-                "other",
-                "participating-researchers",
-                "present-address",
-                "presented-at",
-                "presented-by",
-                "previously-at",
-                "study-group-members",
-                "supplementary-material",
-                "supported-by"
-            ]
-        }
+RULES = get_default_rules()["author_notes_rules"]
 
-    def test_validate_current_affiliation_attrib_type_deprecation(self):
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <corresp id="c01">
-                                <label>*</label>
-                            </corresp>
-                            <fn fn-type="current-aff">
-                                <label>*</label>
-                                <p>Current affiliation details.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(
-            XMLAuthorNotesValidation(xml_tree, self.rules).validate()
+
+def validate(author_notes, sub_articles="", rules=None, dtd="1.3"):
+    xml = (
+        f'<article article-type="research-article" dtd-version="{dtd}" xml:lang="en">\n'
+        "<front><article-meta>\n"
+        f"{author_notes}\n"
+        "</article-meta></front>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
+    return list(XMLAuthorNotesValidation(etree.fromstring(xml), rules or RULES).validate())
+
+
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+class AuthorNotesFnTest(unittest.TestCase):
+    def test_valid_fn(self):
+        results = validate(
+            '<author-notes><fn fn-type="equal"><label>*</label><p>Equal contribution.</p></fn></author-notes>'
         )
-
-        # Filter for relevant validations
-        # "current-aff" is a deprecated value with its own validation;
-        # it should NOT trigger the generic "@fn-type value in author-notes" error
-        # to avoid double firing.
-        fn_type_value = [item for item in obtained if item["title"] == "@fn-type value in author-notes"]
-        current_aff_deprecation = [item for item in obtained if item["title"] == "unexpected current-aff"]
-        
-        # Generic error should NOT fire for deprecated values
-        self.assertEqual(len(fn_type_value), 0)
-
-        # Only the deprecation-specific error should fire
-        self.assertEqual(len(current_aff_deprecation), 1)
-        self.assertEqual(current_aff_deprecation[0]["validation_type"], "unexpected")
-        self.assertEqual(current_aff_deprecation[0]["response"], "CRITICAL")
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            current_aff_deprecation[0]["adv_text"].format(
-                **current_aff_deprecation[0]["adv_params"]
-            ),
-            current_aff_deprecation[0]["advice"],
+            ["@fn-type attribute presence", "fn-type value", "label"],
+            [r["title"] for r in results],
         )
 
-    def test_validate_contribution_attrib_type_deprecation(self):
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <corresp id="c01">
-                                <label>*</label>
-                            </corresp>
-                            <fn fn-type="con">
-                                <label>*</label>
-                                <p>Lead Author</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(
-            XMLAuthorNotesValidation(xml_tree, self.rules).validate()
+    def test_missing_fn_type(self):
+        results = problems(
+            validate("<author-notes><fn><label>*</label><p>Note.</p></fn></author-notes>")
         )
-        
-        # Filter for relevant validations
-        # "con" is a deprecated value with its own validation;
-        # it should NOT trigger the generic "@fn-type value in author-notes" error
-        # to avoid double firing.
-        fn_type_value = [item for item in obtained if item["title"] == "@fn-type value in author-notes"]
-        con_deprecation = [item for item in obtained if item["title"] == "unexpected con"]
-        
-        # Generic error should NOT fire for deprecated values
-        self.assertEqual(len(fn_type_value), 0)
-
-        # Only the deprecation-specific error should fire
-        self.assertEqual(len(con_deprecation), 1)
-        self.assertEqual(con_deprecation[0]["validation_type"], "unexpected")
-        self.assertEqual(con_deprecation[0]["response"], "CRITICAL")
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("/article/front/article-meta/author-notes/fn", results[0]["xpath"])
         self.assertEqual(
-            con_deprecation[0]["adv_text"].format(
-                **con_deprecation[0]["adv_params"]
-            ),
-            con_deprecation[0]["advice"],
-        )
-
-    def test_validate_corresp_label_presence(self):
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <corresp>
-                                <p>Corresponding author details.</p>
-                            </corresp>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-
-        # Filtrar somente as validações relacionadas a corresp/label
-        obtained = [item for item in obtained if item["item"] == "corresp" and item["sub_item"] == "label"]
-        self.assertEqual(len(obtained), 1)
-        self.assertEqual(obtained[0]["response"], "WARNING")
-        self.assertEqual(
-            'If <corresp> has a label, such as "Corresponding author", mark it '
-            "with <corresp><label>. SPS 1.10 marks note labels with <label>; "
-            "SPS 1.9 does not require <label> in <corresp>. If there is no "
-            "label, no change is needed",
-            obtained[0]["advice"],
+            "Line 3: <fn> is inside <author-notes> and does not have the attribute @fn-type, "
+            "which identifies the type of the note",
+            results[0]["message"],
         )
         self.assertEqual(
-            obtained[0]["adv_text"].format(**obtained[0]["adv_params"]),
-            obtained[0]["advice"],
+            'Add the attribute @fn-type to <fn>. Example: <fn fn-type="other">',
+            results[0]["advice"],
         )
 
-    def test_validate_corresp_title_unexpected(self):
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <corresp>
-                                <title>Correspondence</title>
-                            </corresp>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-
-        # Filtrar somente as validações relacionadas a corresp/title
-        obtained = [item for item in obtained if
-                    item["item"] == "corresp" and item["sub_item"] == "unexpected title"]
-        self.assertEqual(len(obtained), 1)
-        self.assertEqual(obtained[0]["response"], "CRITICAL")
-        self.assertIn("Replace <corresp><title> with <corresp><label>", obtained[0]["advice"])
+    def test_fn_type_not_allowed_in_author_notes(self):
+        results = problems(
+            validate(
+                '<author-notes><fn fn-type="supported-by"><label>*</label><p>N</p></fn></author-notes>'
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("fn-type value", results[0]["title"])
         self.assertEqual(
-            obtained[0]["adv_text"].format(**obtained[0]["adv_params"]),
-            obtained[0]["advice"],
+            'Replace "supported-by" with one of the allowed values: abbr, coi-statement, '
+            "conflict, deceased, edited-by, equal, on-leave, other, participating-researchers, "
+            "present-address, presented-by, previously-at, study-group-members",
+            results[0]["advice"],
         )
 
-    def test_validate_corresp_bold_i18n(self):
-        validator = CorrespValidation(
-            {"corresp_bold": "Correspondence"},
-            self.rules,
+    def test_allowed_values_come_from_rules(self):
+        results = validate(
+            '<author-notes><fn fn-type="supported-by"><label>*</label><p>N</p></fn></author-notes>',
+            rules={**RULES, "fn_type_expected_values": ["supported-by"]},
         )
+        self.assertEqual([], problems(results))
 
-        result = validator.validate_bold()
-
+    def test_fn_type_corresp(self):
+        results = problems(
+            validate('<author-notes><fn fn-type="corresp"><label>*</label><p>a@b.org</p></fn></author-notes>')
+        )
+        # um só resultado: "corresp" não é aceito e não é informado duas vezes
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("unexpected corresp", result["title"])
+        self.assertEqual("WARNING", result["response"])
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
+            'Line 3: <fn fn-type="corresp"> identifies the corresponding author with a note, '
+            "but this information is identified with <corresp>",
+            result["message"],
+        )
+        self.assertEqual(
+            'Replace <fn fn-type="corresp"> with <corresp> inside <author-notes>. Example: '
+            '<corresp id="c1"><label>*</label>Correspondence: <email>name@example.org</email></corresp>',
             result["advice"],
         )
 
-    def _corresp_bold_results(self, corresp):
-        xml_tree = etree.fromstring(
-            '<article article-type="research-article" xml:lang="en">'
-            "<front><article-meta><author-notes>"
-            f"{corresp}"
-            "</author-notes></article-meta></front></article>"
-        )
-        return [
-            item
-            for item in XMLAuthorNotesValidation(xml_tree, self.rules).validate()
-            if item["item"] == "corresp" and item["sub_item"] == "unexpected bold"
-        ]
+    def test_deprecated_fn_types(self):
+        for fn_type, level_key in (("current-aff", "current-aff_error_level"), ("con", "con_error_level")):
+            with self.subTest(fn_type=fn_type):
+                results = problems(
+                    validate(
+                        f'<author-notes><fn fn-type="{fn_type}"><label>*</label><p>N</p></fn></author-notes>',
+                        rules={**RULES, level_key: "ERROR"},
+                    )
+                )
+                self.assertEqual(1, len(results))
+                self.assertEqual(f"unexpected {fn_type}", results[0]["title"])
+                self.assertEqual("ERROR", results[0]["response"])
+                self.assertEqual(
+                    f'Line 3: <fn fn-type="{fn_type}"> uses fn-type="{fn_type}", which is no longer used',
+                    results[0]["message"],
+                )
 
-    def test_validate_corresp_bold_as_label(self):
-        obtained = self._corresp_bold_results(
-            '<corresp id="c1"><bold>Corresponding author:</bold> Ana Silva. '
-            "E-mail: <email>ana@example.org</email></corresp>"
+    def test_conflict_in_author_notes_follows_dtd_version(self):
+        fn = '<author-notes><fn fn-type="conflict"><label>*</label><p>None</p></fn></author-notes>'
+        results = problems(validate(fn))
+        self.assertEqual(["conflict of interest declaration"], [r["title"] for r in results])
+        self.assertEqual([], problems(validate(fn, dtd="1.1")))
+
+    def test_bold_used_as_label(self):
+        results = problems(
+            validate('<author-notes><fn fn-type="equal"><bold>*</bold><p>N</p></fn></author-notes>')
         )
-        self.assertEqual(1, len(obtained))
-        self.assertEqual("CRITICAL", obtained[0]["response"])
+        self.assertEqual(["unexpected bold element"], [r["title"] for r in results])
         self.assertEqual(
-            'If <bold> marks the label of <corresp>, such as "Corresponding '
-            'author:", replace <corresp><bold> with <corresp><label>. SPS 1.10 '
-            "does not allow <bold> to identify note labels",
-            obtained[0]["advice"],
+            "/article/front/article-meta/author-notes/fn/bold", results[0]["xpath"]
         )
 
-    def test_validate_corresp_bold_with_label_is_not_unexpected(self):
-        obtained = self._corresp_bold_results(
-            '<corresp id="c1"><label>CORRESPONDENCE TO</label>'
-            "<bold>Ana Silva</bold> Rua A, 1. e-mail: "
-            "<email>ana@example.org</email></corresp>"
+
+class CorrespTest(unittest.TestCase):
+    def test_corresp_without_label_is_valid(self):
+        results = validate(
+            '<author-notes><corresp id="c1">Correspondence: <email>a@b.org</email></corresp></author-notes>'
         )
-        self.assertEqual(1, len(obtained))
-        self.assertEqual("OK", obtained[0]["response"])
+        self.assertEqual([], results)
 
-    def test_validate_fn_type_attribute_expected_value(self):
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <corresp id="c01">
-                                <label>*</label>
-                            </corresp>
-                            <fn fn-type="conflict">
-                                <label>*</label>
-                                <p>Conflict of interest statement.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(
-            XMLAuthorNotesValidation(xml_tree, self.rules).validate()
+    def test_every_corresp_is_validated(self):
+        results = problems(
+            validate(
+                "<author-notes>"
+                '<corresp id="c1"><label>*</label>a@b.org</corresp>\n'
+                '<corresp id="c2"><bold>Correspondence:</bold> c@d.org</corresp>'
+                "</author-notes>"
+            )
         )
-        # Should have error because 'conflict' is not in SPS 1.10 allowed values for author-notes
-        fn_type_errors = [item for item in obtained if item["title"] == "@fn-type value in author-notes"]
-        self.assertEqual(len(fn_type_errors), 1)
-        self.assertEqual(fn_type_errors[0]["response"], "ERROR")
-        # Verify that the error message mentions the allowed values
-        self.assertIn("abbr", fn_type_errors[0]["advice"])
-        self.assertIn("coi-statement", fn_type_errors[0]["advice"])
-        self.assertIn("corresp", fn_type_errors[0]["advice"])
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("unexpected bold element", result["title"])
+        self.assertEqual("corresp", result["item"])
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual("/article/front/article-meta/author-notes/corresp[2]/bold", result["xpath"])
+        self.assertEqual(
+            "/article/front/article-meta/author-notes/corresp[2]", result["related"][0]["xpath"]
+        )
+        self.assertEqual(
+            'Line 4: <corresp id="c2"> uses <bold> to identify its label, but note labels '
+            "are identified with <label>",
+            result["message"],
+        )
+        self.assertEqual(
+            'If <bold> marks the label of <corresp>, such as "Corresponding author:", replace '
+            "<corresp><bold> with <corresp><label>. SPS 1.10 does not allow <bold> to "
+            "identify note labels",
+            result["advice"],
+        )
 
-    def test_validate_fn_type_missing_in_author_notes(self):
-        """Test Rule 1: @fn-type is mandatory for <fn> in <author-notes>"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn>
-                                <label>*</label>
-                                <p>Author note without fn-type.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Filter for fn-type presence validation
-        fn_type_presence = [item for item in obtained if item["title"] == "@fn-type attribute presence"]
-        self.assertEqual(len(fn_type_presence), 1)
-        self.assertEqual(fn_type_presence[0]["response"], "CRITICAL")
-        self.assertIn("Add mandatory @fn-type attribute", fn_type_presence[0]["advice"])
+    def test_bold_with_label_is_highlight(self):
+        results = validate(
+            '<author-notes><corresp id="c1"><label>*</label><bold>Ana</bold> a@b.org</corresp></author-notes>'
+        )
+        self.assertEqual([], results)
 
-    def test_validate_fn_type_invalid_value_in_author_notes(self):
-        """Test Rule 2: @fn-type must be from allowed list for author-notes"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="funding">
-                                <label>*</label>
-                                <p>Funding information.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Filter for fn-type value validation
-        fn_type_value = [item for item in obtained if item["title"] == "@fn-type value in author-notes"]
-        self.assertEqual(len(fn_type_value), 1)
-        self.assertEqual(fn_type_value[0]["response"], "ERROR")
-        self.assertIn("not valid for <fn> in <author-notes>", fn_type_value[0]["advice"])
+    def test_title_in_corresp(self):
+        results = problems(
+            validate('<author-notes><corresp id="c1"><title>Correspondence</title>a@b.org</corresp></author-notes>')
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("unexpected title element", results[0]["title"])
+        self.assertEqual(
+            "Replace <title> with <label>, keeping the text of the label: "
+            "<label>Correspondence</label>",
+            results[0]["advice"],
+        )
 
-    def test_validate_fn_type_valid_values_in_author_notes(self):
-        """Test that valid @fn-type values pass validation"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="abbr">
-                                <label>*</label>
-                                <p>Abbreviation.</p>
-                            </fn>
-                            <fn fn-type="coi-statement">
-                                <label>**</label>
-                                <p>Conflict of interest.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Should not have errors for fn-type value
-        fn_type_errors = [item for item in obtained if item["title"] == "@fn-type value in author-notes"]
-        self.assertEqual(len(fn_type_errors), 0)
 
-    def test_validate_corresp_type_recommendation(self):
-        """Test Rule 8: Warn when using @fn-type='corresp'"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="corresp">
-                                <label>*</label>
-                                <p>Corresponding author.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Filter for corresp recommendation
-        corresp_rec = [item for item in obtained if item["title"] == "corresp element recommendation"]
-        self.assertEqual(len(corresp_rec), 1)
-        self.assertEqual(corresp_rec[0]["response"], "WARNING")
-        self.assertIn("<corresp> element instead", corresp_rec[0]["advice"])
+class AuthorNotesOccurrenceTest(unittest.TestCase):
+    def test_more_than_one_author_notes(self):
+        results = problems(
+            validate(
+                '<author-notes><corresp id="c1">a@b.org</corresp></author-notes>\n'
+                '<author-notes><corresp id="c2">c@d.org</corresp></author-notes>'
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("author-notes uniqueness", results[0]["title"])
+        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual("/article/front/article-meta/author-notes[2]", results[0]["xpath"])
+        self.assertEqual(4, results[0]["line"])
+        self.assertEqual(
+            "Keep only one <author-notes> in "
+            '<article article-type="research-article" dtd-version="1.3" xml:lang="en"> '
+            "(lines 3, 4): join the contents or remove the extra ones",
+            results[0]["advice"],
+        )
 
-    def test_validate_author_notes_uniqueness_single(self):
-        """Test that single <author-notes> passes validation"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="abbr">
-                                <label>*</label>
-                                <p>Note.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Should not have uniqueness errors
-        uniqueness_errors = [item for item in obtained if "uniqueness" in item["title"]]
-        self.assertEqual(len(uniqueness_errors), 0)
-
-    def test_validate_author_notes_uniqueness_multiple(self):
-        """Test Rule 4: <author-notes> should appear at most once"""
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="abbr">
-                                <label>*</label>
-                                <p>Note 1.</p>
-                            </fn>
-                        </author-notes>
-                        <author-notes>
-                            <fn fn-type="coi-statement">
-                                <label>**</label>
-                                <p>Note 2.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Filter for uniqueness validation
-        uniqueness_errors = [item for item in obtained if item["title"] == "author-notes uniqueness"]
-        self.assertEqual(len(uniqueness_errors), 1)
-        self.assertEqual(uniqueness_errors[0]["response"], "ERROR")
-        self.assertIn("at most once", uniqueness_errors[0]["advice"])
-    def test_no_corresp_validation_when_no_corresp_element(self):
-        """Test that corresp validations don't fire when there's no <corresp> element.
-
-        Verifies Anomaly 3 fix: when author-notes doesn't contain a corresp element,
-        no corresp-related validations (label, title, bold) should fire.
-        """
-        xml_tree = etree.fromstring('''
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                <front>
-                    <article-meta>
-                        <author-notes>
-                            <fn fn-type="abbr">
-                                <label>*</label>
-                                <p>Author note without corresp element.</p>
-                            </fn>
-                        </author-notes>
-                    </article-meta>
-                </front>
-            </article>
-        ''')
-        obtained = list(XMLAuthorNotesValidation(xml_tree, self.rules).validate())
-        
-        # Filter for corresp validations
-        corresp_validations = [item for item in obtained if item["item"] == "corresp"]
-        
-        # No corresp validations should fire when there's no <corresp> element
-        self.assertEqual(len(corresp_validations), 0)
+    def test_sub_articles_are_counted_separately(self):
+        sub_fn = '<author-notes><fn fn-type="equal"><p>N</p></fn></author-notes>'
+        results = validate(
+            '<author-notes><fn fn-type="equal"><label>*</label><p>N</p></fn></author-notes>',
+            sub_articles=(
+                '<sub-article article-type="reviewer-report" id="s1" xml:lang="en">'
+                f"<front-stub>{sub_fn}</front-stub>\n"
+                '<sub-article article-type="translation" id="s2" xml:lang="pt">'
+                f"<front-stub>{sub_fn}</front-stub>"
+                "</sub-article></sub-article>"
+            ),
+        )
+        self.assertNotIn("author-notes uniqueness", [r["title"] for r in results])
+        missing_label = problems(results)
+        self.assertEqual(["s1", "s2"], [r["parent_id"] for r in missing_label])
+        self.assertEqual(
+            "/article/sub-article/sub-article/front-stub/author-notes/fn",
+            missing_label[1]["xpath"],
+        )
+        self.assertEqual("pt", missing_label[1]["parent_lang"])
 
 
 if __name__ == "__main__":
