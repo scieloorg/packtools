@@ -85,8 +85,10 @@ def target_documents(xmltree):
             yield doc
 
 
-def validate_presence(document, rules):
+def validate_document_has_data_availability_statement(document, rules):
     """
+    Presença da declaração de disponibilidade de dados no documento.
+
     A declaração é obrigatória, opcional ou não esperada conforme o tipo do
     documento (para uma tradução, o tipo do documento traduzido). Tipo que
     não está em ``article-types`` é tratado como obrigatório.
@@ -146,7 +148,7 @@ def validate_presence(document, rules):
             )
 
 
-def validate_specific_use(node, rules):
+def validate_data_availability_specific_use_is_allowed(node, rules):
     """``@specific-use`` da declaração é obrigatório e deve estar em ``specific_use_list``."""
     allowed = rules["specific_use_list"]
     if not node.get("specific-use"):
@@ -179,12 +181,12 @@ class DataAvailabilityValidation:
 
     def validate_data_availability_exist(self):
         for doc in target_documents(self.xmltree):
-            yield from validate_presence(doc, self.params)
+            yield from validate_document_has_data_availability_statement(doc, self.params)
 
     def validate_data_availability_mode(self):
         for doc in target_documents(self.xmltree):
             for node in statements(doc):
-                yield validate_specific_use(node, self.params)
+                yield validate_data_availability_specific_use_is_allowed(node, self.params)
 
     def validate_data_availability(self):
         yield from self.validate_data_availability_exist()
