@@ -9,7 +9,10 @@ Vale para todo ``<graphic>``, inclusive os de ``<fig>``, ``<table-wrap>`` e
 """
 
 from packtools.sps.validation.result import N_, result
-from packtools.sps.validation.visual_resource_base import extension, validate_xlink_href
+from packtools.sps.validation.visual_resource_base import (
+    extension,
+    validate_xlink_href_file_extension,
+)
 from packtools.sps.validation.xml_node import get_attribute, root_of
 
 DEFAULT_RULES = {
@@ -19,14 +22,21 @@ DEFAULT_RULES = {
 }
 
 
-def validate_svg_in_alternatives(graphic, rules):
+def validate_graphic_file_extension(graphic, rules):
+    """``@xlink:href`` obrigatório, com extensão aceita."""
+    yield validate_xlink_href_file_extension(
+        graphic, rules, example=f'<{graphic.tag} xlink:href="image.jpg"/>'
+    )
+
+
+def validate_graphic_svg_is_inside_alternatives(graphic, rules):
     """Um ``<graphic>`` com arquivo ``.svg`` deve estar em ``<alternatives>``."""
     href = get_attribute(graphic, "xlink:href")
     if extension(href) != "svg":
-        return None
+        return
     parent = graphic.getparent()
     other_formats = [ext for ext in rules["valid_extension"] if ext != "svg"]
-    return result(
+    yield result(
         graphic,
         title="SVG in alternatives",
         item=graphic.tag,
@@ -43,16 +53,6 @@ def validate_svg_in_alternatives(graphic, rules):
     )
 
 
-def validate_graphic(graphic, rules):
-    """Valida um ``<graphic>`` ou ``<inline-graphic>``."""
-    yield validate_xlink_href(
-        graphic, rules, example=f'<{graphic.tag} xlink:href="image.jpg"/>'
-    )
-    response = validate_svg_in_alternatives(graphic, rules)
-    if response:
-        yield response
-
-
 class XMLGraphicValidation:
     """Valida todos os ``<graphic>`` e ``<inline-graphic>`` do documento."""
 
@@ -62,4 +62,5 @@ class XMLGraphicValidation:
 
     def validate(self):
         for graphic in root_of(self.xmltree).iter("graphic", "inline-graphic"):
-            yield from validate_graphic(graphic, self.params)
+            yield from validate_graphic_file_extension(graphic, self.params)
+            yield from validate_graphic_svg_is_inside_alternatives(graphic, self.params)
