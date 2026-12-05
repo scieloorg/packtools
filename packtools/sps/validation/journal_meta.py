@@ -84,11 +84,23 @@ def _compare(node, expected, error_level, title):
     )
 
 
-def validate_presence(journal_meta, rules, journal_data):
-    """Elementos obrigatórios de ``<journal-meta>``."""
-    abbrev = journal_data.get("abbrev_journal_title") or "Abbrev. Title"
-    publishers = journal_data.get("publisher_name_list") or ["Publisher name"]
-    yield _required(
+def validate_front_has_journal_meta(container, rules):
+    """``<front>`` tem ``<journal-meta>``."""
+    return checks.required_element(
+        container, "journal-meta", rules["journal_meta_error_level"]
+    )
+
+
+def validate_journal_meta_occurs_once(container, rules):
+    """``<front>`` tem no máximo um ``<journal-meta>``."""
+    yield from checks.at_most_one(
+        container, "journal-meta", rules["journal_meta_error_level"]
+    )
+
+
+def validate_journal_meta_has_publisher_id(journal_meta, rules):
+    """``<journal-meta>`` tem ``<journal-id journal-id-type="publisher-id">``."""
+    return _required(
         journal_meta,
         PUBLISHER_ID,
         '<journal-id journal-id-type="publisher-id">',
@@ -96,7 +108,11 @@ def validate_presence(journal_meta, rules, journal_data):
         rules["publisher_id_error_level"],
         "journal-id publisher-id",
     )
-    yield _required(
+
+
+def validate_journal_meta_has_journal_title(journal_meta, rules):
+    """``<journal-meta>`` tem ``<journal-title>``."""
+    return _required(
         journal_meta,
         "journal-title-group/journal-title",
         "<journal-title>",
@@ -104,7 +120,12 @@ def validate_presence(journal_meta, rules, journal_data):
         rules["journal_title_error_level"],
         "journal-title",
     )
-    yield _required(
+
+
+def validate_journal_meta_has_abbrev_journal_title(journal_meta, rules, journal_data):
+    """``<journal-meta>`` tem ``<abbrev-journal-title abbrev-type="publisher">``."""
+    abbrev = journal_data.get("abbrev_journal_title") or "Abbrev. Title"
+    return _required(
         journal_meta,
         ABBREV_TITLE,
         '<abbrev-journal-title abbrev-type="publisher">',
@@ -112,7 +133,11 @@ def validate_presence(journal_meta, rules, journal_data):
         rules["abbrev_journal_title_presence_error_level"],
         "abbrev-journal-title",
     )
-    yield _required(
+
+
+def validate_journal_meta_has_issn(journal_meta, rules):
+    """``<journal-meta>`` tem ``<issn>``."""
+    return _required(
         journal_meta,
         "issn",
         "<issn>",
@@ -120,7 +145,12 @@ def validate_presence(journal_meta, rules, journal_data):
         rules["issn_error_level"],
         "issn",
     )
-    yield _required(
+
+
+def validate_journal_meta_has_publisher_name(journal_meta, rules, journal_data):
+    """``<journal-meta>`` tem ``<publisher-name>``."""
+    publishers = journal_data.get("publisher_name_list") or ["Publisher name"]
+    return _required(
         journal_meta,
         "publisher/publisher-name",
         "<publisher-name>",
@@ -132,8 +162,8 @@ def validate_presence(journal_meta, rules, journal_data):
     )
 
 
-def validate_attributes(journal_meta, rules):
-    """``@journal-id-type``, ``@pub-type`` e formato do ISSN."""
+def validate_journal_id_type_is_allowed(journal_meta, rules):
+    """``@journal-id-type`` de cada ``<journal-id>`` é um valor permitido."""
     for journal_id in journal_meta.findall("journal-id"):
         yield checks.allowed_value(
             journal_id,
@@ -141,27 +171,35 @@ def validate_attributes(journal_meta, rules):
             rules["allowed_journal_id_types"],
             rules["journal_id_type_error_level"],
         )
-    issns = journal_meta.findall("issn")
-    for issn in issns:
-        yield checks.allowed_value(
-            issn,
-            "pub-type",
-            rules["allowed_issn_pub_types"],
-            rules["issn_pub_type_error_level"],
-        )
-        response = checks.valid_format(
-            issn,
-            None,
-            ISSN_FORMAT.match,
-            rules["issn_format_error_level"],
-            expected_format="NNNN-NNNC",
-            title="ISSN format",
-            advice=N_('Correct "{value}": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X'),
-        )
-        if response:
-            yield response
+
+
+def validate_issn_pub_type_is_allowed(issn, rules):
+    """``@pub-type`` de ``<issn>`` é um valor permitido."""
+    return checks.allowed_value(
+        issn,
+        "pub-type",
+        rules["allowed_issn_pub_types"],
+        rules["issn_pub_type_error_level"],
+    )
+
+
+def validate_issn_format(issn, rules):
+    """O conteúdo de ``<issn>`` tem o formato NNNN-NNNC."""
+    return checks.valid_format(
+        issn,
+        None,
+        ISSN_FORMAT.match,
+        rules["issn_format_error_level"],
+        expected_format="NNNN-NNNC",
+        title="ISSN format",
+        advice=N_('Correct "{value}": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X'),
+    )
+
+
+def validate_issn_pub_type_is_unique(journal_meta, rules):
+    """Não há dois ``<issn>`` com o mesmo ``@pub-type``."""
     yield from checks.unique(
-        issns,
+        journal_meta.findall("issn"),
         lambda node: node.get("pub-type"),
         rules["issn_pub_type_uniqueness_error_level"],
         label="@pub-type",
@@ -170,10 +208,11 @@ def validate_attributes(journal_meta, rules):
     )
 
 
-def validate_journal_data(journal_meta, rules, journal_data):
+def validate_abbrev_journal_title_is_registered(journal_meta, rules, journal_data):
     """
-    Compara o XML com os dados registrados do periódico. A ausência dos
-    elementos é informada por ``validate_presence``.
+    ``<abbrev-journal-title abbrev-type="publisher">`` é o título abreviado
+    registrado do periódico. A ausência do elemento é informada por
+    ``validate_journal_meta_has_abbrev_journal_title``.
     """
     expected = _text(journal_data.get("abbrev_journal_title"))
     node = journal_meta.find(ABBREV_TITLE)
@@ -182,31 +221,36 @@ def validate_journal_data(journal_meta, rules, journal_data):
             node, expected, rules["abbrev_journal_title_error_level"], "abbrev-journal-title value"
         )
 
+
+def validate_journal_id_nlm_ta_is_registered(journal_meta, rules, journal_data):
+    """
+    ``<journal-id journal-id-type="nlm-ta">`` existe e é o título NLM
+    registrado do periódico (quando o periódico tem título NLM).
+    """
     expected = _text(journal_data.get("nlm_journal_title"))
-    if expected:
-        node = journal_meta.find(NLM_TA)
-        if node is not None:
-            yield _compare(node, expected, rules["nlm_journal_title_error_level"], "nlm-ta value")
-        else:
-            yield result(
-                journal_meta,
-                title="nlm-ta value",
-                item="journal-meta",
-                sub_item="journal-id",
-                validation_type="exist",
-                is_valid=False,
-                error_level=rules["nlm_journal_title_error_level"],
-                expected=expected,
-                obtained=None,
-                problem=N_('{element} does not have <journal-id journal-id-type="nlm-ta">, but the journal is registered with the NLM title "{expected}"'),
-                advice=N_('Add <journal-id journal-id-type="nlm-ta">{expected}</journal-id> inside {element}'),
-                params={"expected": expected},
-            )
+    if not expected:
+        return
+    node = journal_meta.find(NLM_TA)
+    if node is not None:
+        yield _compare(node, expected, rules["nlm_journal_title_error_level"], "nlm-ta value")
+        return
+    yield result(
+        journal_meta,
+        title="nlm-ta value",
+        item="journal-meta",
+        sub_item="journal-id",
+        validation_type="exist",
+        is_valid=False,
+        error_level=rules["nlm_journal_title_error_level"],
+        expected=expected,
+        obtained=None,
+        problem=N_('{element} does not have <journal-id journal-id-type="nlm-ta">, but the journal is registered with the NLM title "{expected}"'),
+        advice=N_('Add <journal-id journal-id-type="nlm-ta">{expected}</journal-id> inside {element}'),
+        params={"expected": expected},
+    )
 
-    yield from validate_publishers(journal_meta, rules, journal_data)
 
-
-def validate_publishers(journal_meta, rules, journal_data):
+def validate_publisher_name_is_registered(journal_meta, rules, journal_data):
     """
     Cada ``<publisher-name>`` deve ser uma editora registrada e cada editora
     registrada deve estar no XML, em qualquer ordem.
@@ -276,13 +320,29 @@ class XMLJournalMetaValidation:
         root = root_of(self.xml_tree)
         front = root.find("front")
         container = front if front is not None else root
-        error_level = self.rules["journal_meta_error_level"]
-        yield checks.required_element(container, "journal-meta", error_level)
-        yield from checks.at_most_one(container, "journal-meta", error_level)
+        rules = self.rules
+        journal_data = self.journal_data
+
+        yield validate_front_has_journal_meta(container, rules)
+        yield from validate_journal_meta_occurs_once(container, rules)
 
         journal_meta = container.find("journal-meta")
         if journal_meta is None:
             return
-        yield from validate_presence(journal_meta, self.rules, self.journal_data)
-        yield from validate_attributes(journal_meta, self.rules)
-        yield from validate_journal_data(journal_meta, self.rules, self.journal_data)
+        yield validate_journal_meta_has_publisher_id(journal_meta, rules)
+        yield validate_journal_meta_has_journal_title(journal_meta, rules)
+        yield validate_journal_meta_has_abbrev_journal_title(journal_meta, rules, journal_data)
+        yield validate_journal_meta_has_issn(journal_meta, rules)
+        yield validate_journal_meta_has_publisher_name(journal_meta, rules, journal_data)
+
+        yield from validate_journal_id_type_is_allowed(journal_meta, rules)
+        for issn in journal_meta.findall("issn"):
+            yield validate_issn_pub_type_is_allowed(issn, rules)
+            response = validate_issn_format(issn, rules)
+            if response:
+                yield response
+        yield from validate_issn_pub_type_is_unique(journal_meta, rules)
+
+        yield from validate_abbrev_journal_title_is_registered(journal_meta, rules, journal_data)
+        yield from validate_journal_id_nlm_ta_is_registered(journal_meta, rules, journal_data)
+        yield from validate_publisher_name_is_registered(journal_meta, rules, journal_data)
