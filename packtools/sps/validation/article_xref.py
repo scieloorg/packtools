@@ -132,23 +132,31 @@ def cited_range_ends(first, last):
     return start[0], end[0]
 
 
-def validate_xref(xref, targets_by_id, rules):
-    """Valida um ``<xref>``."""
-    yield checks.required_attribute(
+def validate_xref_has_rid(xref, rules):
+    """``<xref>`` deve ter ``@rid``."""
+    return checks.required_attribute(
         xref,
         "rid",
         rules["rid_presence_error_level"],
         example='<xref ref-type="bibr" rid="B1">',
         title="xref @rid",
     )
-    yield checks.required_attribute(
+
+
+def validate_xref_has_ref_type(xref, rules):
+    """``<xref>`` deve ter ``@ref-type``."""
+    return checks.required_attribute(
         xref,
         "ref-type",
         rules["ref_type_presence_error_level"],
         example='<xref ref-type="bibr" rid="B1">',
         title="xref @ref-type",
     )
-    response = checks.allowed_value(
+
+
+def validate_xref_ref_type_is_allowed(xref, rules):
+    """``@ref-type`` (se houver) deve estar em ``ref_type_list``."""
+    return checks.allowed_value(
         xref,
         "ref-type",
         rules["ref_type_list"],
@@ -156,8 +164,10 @@ def validate_xref(xref, targets_by_id, rules):
         required=False,
         title="xref @ref-type value",
     )
-    if response:
-        yield response
+
+
+def validate_xref_rid_matches_element_id(xref, targets_by_id, rules):
+    """Cada valor de ``@rid`` deve ser o ``@id`` de um elemento."""
     for rid in rids(xref):
         yield checks.reference_exists(
             xref,
@@ -168,7 +178,20 @@ def validate_xref(xref, targets_by_id, rules):
         )
 
 
-def validate_cited(node, cited, error_level):
+def validate_xref(xref, targets_by_id, rules):
+    """
+    Valida um ``<xref>``: presença de ``@rid`` e ``@ref-type``, valor de
+    ``@ref-type`` e correspondência de ``@rid`` com um ``@id``.
+    """
+    yield validate_xref_has_rid(xref, rules)
+    yield validate_xref_has_ref_type(xref, rules)
+    response = validate_xref_ref_type_is_allowed(xref, rules)
+    if response:
+        yield response
+    yield from validate_xref_rid_matches_element_id(xref, targets_by_id, rules)
+
+
+def validate_element_is_cited_by_xref(node, cited, error_level):
     """O elemento ``node`` deve ser citado por algum ``<xref>`` do documento."""
     node_id = node.get("id")
     ref_type = REF_TYPE.get(node.tag, node.tag)
@@ -207,17 +230,14 @@ class ArticleXrefValidation:
         return dict(DEFAULT_RULES)
 
     def validate(self):
-        yield from self.validate_xrefs()
-        yield from self.validate_bibr_presence()
-        yield from self.validate_cited_elements()
-
-    def validate_xrefs(self):
-        """Valida cada ``<xref>`` (``@rid``, ``@ref-type`` e destino)."""
+        # cada <xref>: @rid, @ref-type e destino
         all_ids = ids(root_of(self.xml_tree).xpath(".//*[@id]"))
         for doc in documents(self.xml_tree):
             targets_by_id = {**all_ids, **ids(own(doc, ".//*[@id]"))}
             for xref in own(doc, ".//xref"):
                 yield from validate_xref(xref, targets_by_id, self.params)
+        yield from self.validate_bibr_presence()
+        yield from self.validate_elements_are_cited_by_xref()
 
     def validate_bibr_presence(self):
         """
@@ -252,7 +272,7 @@ class ArticleXrefValidation:
                 params={"article_type": article_type(doc)},
             )
 
-    def validate_cited_elements(self):
+    def validate_elements_are_cited_by_xref(self):
         """
         Os elementos de ``elements_requires_xref_rid`` e os que têm os
         atributos de ``attrib_name_and_value_requires_xref`` devem ser
@@ -279,7 +299,7 @@ class ArticleXrefValidation:
                     checked.add(node)
                     if cited is None:
                         cited = cited_ids(doc)
-                    yield validate_cited(node, cited, error_level)
+                    yield validate_element_is_cited_by_xref(node, cited, error_level)
 
 
 def bibr_owner(xref):
