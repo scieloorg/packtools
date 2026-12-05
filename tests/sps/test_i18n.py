@@ -618,9 +618,9 @@ class I18nTest(unittest.TestCase):
                     return next(validate_license_code_is_checked_against_journal(xmltree, PERMISSIONS_RULES))
 
                 result = Context().run(validate)
-                self.assertEqual(msg_text, result["msg_text"])
-                self.assertEqual(adv_text, result["adv_text"])
-                self.assertEqual("by", result["msg_params"]["code"])
+                params = {"line": result["line"], "element": result["xml"], "code": "by"}
+                self.assertEqual(msg_text.format(**params), result["message"])
+                self.assertEqual(adv_text.format(**params), result["advice"])
 
     def test_catalogs_translate_corresp_bold_advice(self):
         from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
