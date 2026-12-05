@@ -38,34 +38,42 @@ DEFAULT_RULES = {
 AUTHOR = '<person-group person-group-type="author">'
 
 
-def validate_product_type(product, rules):
-    allowed = rules["product_type_list"]
-    if not product.get("product-type"):
-        return checks.required_attribute(
-            product,
-            "product-type",
-            rules["product_type_presence_error_level"],
-            example=f'<product product-type="{allowed[0]}">',
-            title="@product-type attribute",
-        )
+def validate_product_has_product_type(product, rules):
+    """``<product>`` tem ``@product-type``."""
+    return checks.required_attribute(
+        product,
+        "product-type",
+        rules["product_type_presence_error_level"],
+        example=f'<product product-type="{rules["product_type_list"][0]}">',
+        title="@product-type attribute",
+    )
+
+
+def validate_product_type_is_allowed(product, rules):
+    """``@product-type`` tem um dos valores permitidos."""
     return checks.allowed_value(
         product,
         "product-type",
-        allowed,
+        rules["product_type_list"],
         rules["product_type_value_error_level"],
         title="@product-type value",
     )
 
 
-def validate_children(product, rules):
-    yield checks.required_element(
+def validate_product_has_source(product, rules):
+    """``<product>`` tem ``<source>`` (título do livro) não vazio."""
+    return checks.required_element(
         product,
         "source[normalize-space()]",
         rules["source_presence_error_level"],
         example="<source>Book title</source>",
         title="source element",
     )
-    yield checks.required_element(
+
+
+def validate_product_has_author(product, rules):
+    """``<product>`` tem ``<person-group person-group-type="author">`` (recomendado)."""
+    return checks.required_element(
         product,
         'person-group[@person-group-type="author"]',
         rules["author_presence_error_level"],
@@ -77,14 +85,22 @@ def validate_children(product, rules):
         expected=AUTHOR,
         params={"child": AUTHOR},
     )
-    yield checks.required_element(
+
+
+def validate_product_has_publisher_name(product, rules):
+    """``<product>`` tem ``<publisher-name>`` não vazio (recomendado)."""
+    return checks.required_element(
         product,
         "publisher-name[normalize-space()]",
         rules["publisher_name_presence_error_level"],
         example="<publisher-name>Publisher name</publisher-name>",
         title="publisher-name in product",
     )
-    yield checks.required_element(
+
+
+def validate_product_has_year(product, rules):
+    """``<product>`` tem ``<year>`` não vazio (recomendado)."""
+    return checks.required_element(
         product,
         "year[normalize-space()]",
         rules["year_presence_error_level"],
@@ -93,7 +109,7 @@ def validate_children(product, rules):
     )
 
 
-def validate_article_type(product, doc, rules):
+def validate_product_article_type_is_book_review(product, doc, rules):
     """O documento com ``<product>`` deve ser uma resenha (book-review)."""
     typed = doc.getparent() if is_translation(doc) else doc
     doc_type = article_type(doc)
@@ -115,10 +131,20 @@ def validate_article_type(product, doc, rules):
 
 
 def validate_product(product, doc, rules):
-    """Valida um ``<product>``."""
-    yield validate_product_type(product, rules)
-    yield from validate_children(product, rules)
-    yield validate_article_type(product, doc, rules)
+    """
+    Valida um ``<product>``: ``@product-type`` presente e permitido;
+    ``<source>``, autor, ``<publisher-name>`` e ``<year>``; documento do tipo
+    book-review.
+    """
+    if product.get("product-type"):
+        yield validate_product_type_is_allowed(product, rules)
+    else:
+        yield validate_product_has_product_type(product, rules)
+    yield validate_product_has_source(product, rules)
+    yield validate_product_has_author(product, rules)
+    yield validate_product_has_publisher_name(product, rules)
+    yield validate_product_has_year(product, rules)
+    yield validate_product_article_type_is_book_review(product, doc, rules)
 
 
 class ArticleProductValidation:
