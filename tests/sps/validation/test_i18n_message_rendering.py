@@ -164,61 +164,46 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     result["adv_text"].format(**result["adv_params"]),
                 )
 
-    def test_missing_data_availability_message_is_localized(self):
+    def test_missing_sec_title_message_is_localized(self):
         xmltree = etree.fromstring(
-            """
-            <article article-type="research-article" xml:lang="en">
-              <body>
-                <sec sec-type="methods">
-                  <title>Methods</title>
-                  <p>Content.</p>
-                </sec>
-              </body>
-            </article>
-            """
+            '<article article-type="research-article" xml:lang="en">\n'
+            "<body>\n"
+            '<sec sec-type="methods"><p>Content.</p></sec>\n'
+            "</body>\n"
+            "</article>"
         )
-        params = {
-            "data_availability_required_article_types": [
-                "research-article",
-            ],
-            "data_availability_error_level": "ERROR",
-        }
         expected = {
             "pt_BR": (
-                "A declaração de disponibilidade de dados está ausente; "
-                'esperava-se <sec sec-type="data-availability"> em <body> '
-                'ou <back>, ou <fn fn-type="data-availability">'
+                'Linha 3: <sec sec-type="methods"> não tem título, que é '
+                "obrigatório para a acessibilidade",
+                'Acrescente o título da seção dentro de <sec sec-type="methods">. '
+                "Exemplo: <title>Methods</title>",
             ),
             "es": (
-                "Falta la declaración de disponibilidad de datos; se "
-                'esperaba <sec sec-type="data-availability"> en <body> o '
-                '<back>, o <fn fn-type="data-availability">'
+                'Línea 3: <sec sec-type="methods"> no tiene título, que es '
+                "obligatorio para la accesibilidad",
+                'Agregue el título de la sección dentro de <sec sec-type="methods">. '
+                "Ejemplo: <title>Methods</title>",
             ),
         }
 
-        for locale, translated_message in expected.items():
+        for locale, (translated_message, translated_advice) in expected.items():
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    return next(
-                        XMLSecValidation(
-                            xmltree,
-                            params,
-                        ).validate_data_availability_presence()
-                    )
+                    return next(XMLSecValidation(xmltree, {}).validate())
 
                 result = Context().run(validate)
 
-                self.assertEqual("missing", result["got_value"])
                 self.assertEqual(
-                    "Got missing, expected <sec "
-                    'sec-type="data-availability"> in <body> or <back>, '
-                    'or <fn fn-type="data-availability">',
+                    'Line 3: <sec sec-type="methods"> does not have a title, '
+                    "which is required for accessibility",
                     result["message"],
                 )
+                self.assertEqual(translated_message, render_message(result))
                 self.assertEqual(
-                    translated_message,
-                    render_message(result),
+                    translated_advice,
+                    result["adv_text"].format(**result["adv_params"]),
                 )
 
     def test_fallback_normalizes_nested_display_values_only(self):
