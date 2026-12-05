@@ -93,22 +93,12 @@ def validate_article_ids(xmltree, params):
     validator = ArticleIdValidation(xmltree, params["article_ids_rules"])
     yield from validator.validate_article_id_other()
 
-    article_doi_rules = params["article_doi_rules"]
-    validator = ArticleDoiValidation(xmltree)
-    yield from validator.validate_doi_exists(
-        error_level=article_doi_rules["error_level"]
-    )
-
-    yield from validator.validate_doi_registered(
-        callable_get_data=params.get("doi_api_get"),
-        error_level=article_doi_rules["registered_doi_error_level"],
-    )
-    yield from validator.validate_all_dois_are_unique(
-        error_level=article_doi_rules["unique_error_level"]
-    )
-    yield from validator.validate_different_doi_in_translation(
-        error_level=article_doi_rules["translation_doi_error_level"]
-    )
+    # cópia: não altera as regras compartilhadas
+    article_doi_rules = {**params["article_doi_rules"]}
+    if params.get("doi_api_get"):
+        article_doi_rules["doi_api_get"] = params["doi_api_get"]
+    validator = ArticleDoiValidation(xmltree, article_doi_rules)
+    yield from validator.validate()
 
 
 def validate_references(xmltree, params):
