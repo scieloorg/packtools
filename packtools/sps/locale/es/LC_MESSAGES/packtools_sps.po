@@ -2089,3 +2089,33 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "In {element}, the URL \"{value}\" does not start with http:// or https://"
+msgstr "En {element}, la URL \"{value}\" no comienza con http:// o https://"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Write the complete URL in {attribute}, starting with http:// or https://. Example: {example}"
+msgstr "Escriba la URL completa en {attribute}, comenzando con http:// o https://. Ejemplo: {example}"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "The text \"{text}\" of {element} is generic and does not say where the link leads"
+msgstr "El texto \"{text}\" de {element} es genérico y no dice adónde lleva el enlace"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Replace \"{text}\" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"SciELO Brazil website\">{text}</ext-link>"
+msgstr "Reemplace \"{text}\" por un texto que describa el destino del enlace, o descríbalo en @xlink:title. Ejemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"Sitio de SciELO Brasil\">{text}</ext-link>"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "The text of {element} is the URL itself, which does not say where the link leads"
+msgstr "El texto de {element} es la propia URL, que no dice adónde lleva el enlace"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Add @xlink:title describing the destination of the link. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"SciELO Brazil website\">{href}</ext-link>"
+msgstr "Agregue @xlink:title describiendo el destino del enlace. Ejemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"Sitio de SciELO Brasil\">{href}</ext-link>"
