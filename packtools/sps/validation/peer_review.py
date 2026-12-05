@@ -1,5 +1,5 @@
 from packtools.sps.validation.models.peer_review import PeerReview
-from packtools.sps.validation.article_contribs import ContribValidation
+from packtools.sps.validation import article_contribs
 
 from packtools.sps.validation.related_articles import (
     FulltextRelatedArticlesValidation,
@@ -181,9 +181,9 @@ class PeerReviewValidation:
         """Validate all contributors in the peer review"""
         # esta validação está propositalmente redundante
         # isso terá sido validado ao validar contrib genericamente
-        for contrib in self.peer_review.contribs:
-            validator = ContribValidation(contrib.data, self.params)
-            yield from validator.validate()
+        rules = {**article_contribs.DEFAULT_RULES, **self.params}
+        for contrib in article_contribs.contribs(self.node):
+            yield from article_contribs.validate_contrib(contrib, rules)
 
     def validate_history_dates(self):
         """Validate dates in the peer review"""

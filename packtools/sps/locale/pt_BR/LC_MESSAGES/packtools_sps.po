@@ -2089,3 +2089,249 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\" written as a link"
+msgstr "{contrib} tem o ORCID \"{orcid}\" escrito como link"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Keep only the identifier, without https://orcid.org/. Example: {example}"
+msgstr "Mantenha só o identificador, sem https://orcid.org/. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which does not follow the format 0000-0000-0000-0000"
+msgstr "{contrib} tem o ORCID \"{orcid}\", que não segue o formato 0000-0000-0000-0000"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the ORCID: it has 16 characters in 4 groups of 4, separated by hyphens. Example: {example}"
+msgstr "Corrija o ORCID: ele tem 16 caracteres em 4 grupos de 4, separados por hífen. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which has characters other than digits"
+msgstr "{contrib} tem o ORCID \"{orcid}\", que tem caracteres que não são dígitos"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the ORCID: use only digits, except the last character, which can be a digit or X. Example: {example}"
+msgstr "Corrija o ORCID: use só dígitos, exceto o último caractere, que pode ser um dígito ou X. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", whose last character (check digit) is not correct"
+msgstr "{contrib} tem o ORCID \"{orcid}\", cujo último caractere (dígito verificador) não está correto"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "The ORCID was probably typed wrong. Confirm the correct ORCID with the author or at https://orcid.org"
+msgstr "O ORCID provavelmente foi digitado errado. Confirme o ORCID correto com o autor ou em https://orcid.org"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which ends with a lowercase x"
+msgstr "{contrib} tem o ORCID \"{orcid}\", que termina com x minúsculo"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace the lowercase x with uppercase X: \"{fixed}\""
+msgstr "Troque o x minúsculo por X maiúsculo: \"{fixed}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} is a member of the group listed in <contrib-group content-type=\"collab-list\"> and does not have <name>"
+msgstr "{element} é membro do grupo listado em <contrib-group content-type=\"collab-list\"> e não tem <name>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the member inside {element}. Example: {example}"
+msgstr "Acrescente o nome do membro dentro de {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has the CRediT URI \"{uri}\" written differently from the official one"
+msgstr "{element} tem a URI CRediT \"{uri}\" escrita de forma diferente da oficial"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace \"{uri}\" with \"{expected_uri}\""
+msgstr "Troque \"{uri}\" por \"{expected_uri}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has the value \"{uri}\" in @content-type, which is not a CRediT taxonomy URI"
+msgstr "{element} tem o valor \"{uri}\" em @content-type, que não é uma URI da taxonomia CRediT"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "In @content-type, use the URI of the CRediT term that corresponds to the role. Example: {example}. The list of terms is at https://credit.niso.org/"
+msgstr "Em @content-type, use a URI do termo CRediT que corresponde à contribuição. Exemplo: {example}. A lista de termos está em https://credit.niso.org/"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} lists people, and the document has <collab>, but the group is not identified as the list of members of <collab>"
+msgstr "{element} lista pessoas, e o documento tem <collab>, mas o grupo não está identificado como a lista de membros de <collab>"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "If these people are members of the group in <collab>, use <contrib-group content-type=\"collab-list\">. Example: <contrib-group content-type=\"collab-list\"><contrib contrib-type=\"author\"><name>...</name></contrib></contrib-group>"
+msgstr "Se essas pessoas são membros do grupo em <collab>, use <contrib-group content-type=\"collab-list\">. Exemplo: <contrib-group content-type=\"collab-list\"><contrib contrib-type=\"author\"><name>...</name></contrib></contrib-group>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} does not have the name of the reviewer (<name>) or <anonymous/>"
+msgstr "{element} não tem o nome do parecerista (<name>) nem <anonymous/>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the reviewer inside {element}. Example: {example}. If the review is anonymous, add <anonymous/>"
+msgstr "Acrescente o nome do parecerista dentro de {element}. Exemplo: {example}. Se o parecer é anônimo, acrescente <anonymous/>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} does not have the name of the person (<name>) or of the institution (<collab>)"
+msgstr "{element} não tem o nome da pessoa (<name>) nem da instituição (<collab>)"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the person inside {element}. Example: {example}. For an institution or group, use <collab>Name of the group</collab>"
+msgstr "Acrescente o nome da pessoa dentro de {element}. Exemplo: {example}. Para uma instituição ou grupo, use <collab>Nome do grupo</collab>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} is a member of the group listed in <contrib-group content-type=\"collab-list\"> and does not have ORCID"
+msgstr "{contrib} é membro do grupo listado em <contrib-group content-type=\"collab-list\"> e não tem ORCID"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the ORCID of the member inside {element}. Example: {example}. Without ORCID, the members cannot have the article credited to them in their curricula"
+msgstr "Acrescente o ORCID do membro dentro de {element}. Exemplo: {example}. Sem ORCID, os membros não conseguem ter o artigo creditado em seus currículos"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have ORCID"
+msgstr "{contrib} não tem ORCID"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the ORCID of the author inside {element}. Example: {example}"
+msgstr "Acrescente o ORCID do autor dentro de {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"{value}\", but a group of members of <collab> is identified with content-type=\"collab-list\""
+msgstr "{element} tem content-type=\"{value}\", mas um grupo de membros de <collab> é identificado com content-type=\"collab-list\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace content-type=\"{value}\" with content-type=\"collab-list\""
+msgstr "Troque content-type=\"{value}\" por content-type=\"collab-list\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has no <contrib contrib-type=\"author\">"
+msgstr "{element} não tem <contrib contrib-type=\"author\">"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "Identify the authors of the document with <contrib contrib-type=\"author\">"
+msgstr "Identifique os autores do documento com <contrib contrib-type=\"author\">"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"collab-list\", which identifies the members of a <collab>, but the document has no <collab>"
+msgstr "{element} tem content-type=\"collab-list\", que identifica os membros de um <collab>, mas o documento não tem <collab>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Remove content-type=\"collab-list\" from {element} or add the <contrib> with the <collab> of which these people are members"
+msgstr "Remova content-type=\"collab-list\" de {element} ou acrescente o <contrib> com o <collab> do qual essas pessoas são membros"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"{value}\", which is not expected in a group of authors"
+msgstr "{element} tem content-type=\"{value}\", que não é esperado em um grupo de autores"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Remove content-type=\"{value}\" from {element}"
+msgstr "Remova content-type=\"{value}\" de {element}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have <role>, which describes the contribution of the contributor"
+msgstr "{contrib} não tem <role>, que descreve a contribuição do colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add <role> inside {element}. Example: {example}"
+msgstr "Acrescente <role> dentro de {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "It was not possible to confirm automatically that the ORCID \"{orcid}\" of {contrib} is registered"
+msgstr "Não foi possível confirmar automaticamente que o ORCID \"{orcid}\" de {contrib} está registrado"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Check at https://orcid.org/{orcid} that the ORCID exists and belongs to {name}"
+msgstr "Verifique em https://orcid.org/{orcid} se o ORCID existe e pertence a {name}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have affiliation"
+msgstr "{contrib} não tem afiliação"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add <xref ref-type=\"aff\" rid=\"aff1\"/> inside {element}, where \"aff1\" is the id of the <aff> of this contributor"
+msgstr "Acrescente <xref ref-type=\"aff\" rid=\"aff1\"/> dentro de {element}, sendo \"aff1\" o id da <aff> deste colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} of {contrib} refers to the affiliation \"{rid}\", but there is no <aff id=\"{rid}\"> in this document"
+msgstr "{element} de {contrib} se refere à afiliação \"{rid}\", mas não há <aff id=\"{rid}\"> neste documento"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the rid of {element} with the id of the <aff> of this contributor, or add the missing <aff id=\"{rid}\">"
+msgstr "Corrija o rid de {element} com o id da <aff> deste colaborador, ou acrescente a <aff id=\"{rid}\"> que falta"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not use the CRediT taxonomy in <role>, but other contributors of the document use it (line {lines})"
+msgstr "{contrib} não usa a taxonomia CRediT em <role>, mas outros colaboradores do documento a usam (linha {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy for all contributors or for none: add to each <role> of {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use a taxonomia CRediT para todos os colaboradores ou para nenhum: acrescente em cada <role> de {element} o @content-type com a URI do termo CRediT correspondente. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has roles with the CRediT taxonomy (@content-type) and {element} without it"
+msgstr "{contrib} tem contribuições com a taxonomia CRediT (@content-type) e {element} sem ela"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in all <role> of the contributor: add to {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use a taxonomia CRediT em todos os <role> do colaborador: acrescente em {element} o @content-type com a URI do termo CRediT correspondente. Exemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The ORCID \"{orcid}\" of {contrib} is also assigned to {others} (line {lines})"
+msgstr "O ORCID \"{orcid}\" de {contrib} também está atribuído a {others} (linha {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "Each person has their own ORCID. Confirm the correct ORCID of each contributor with the authors"
+msgstr "Cada pessoa tem o seu próprio ORCID. Confirme com os autores o ORCID correto de cada colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} uses {attribute}=\"{value}\", which is already used by <contrib> of the main article (line {lines})"
+msgstr "{element} usa {attribute}=\"{value}\", que já é usado por <contrib> do artigo principal (linha {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use in {document} a value different from the one of the main article. Example: {attribute}=\"{value}-{suffix}\""
+msgstr "Use em {document} um valor diferente do usado no artigo principal. Exemplo: {attribute}=\"{value}-{suffix}\""
