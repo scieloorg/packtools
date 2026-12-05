@@ -70,7 +70,7 @@ def looks_like_award_ids(text, special_chars):
     return items
 
 
-def validate_award_ids_mentioned(xmltree, rules):
+def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     """
     Números que parecem de contrato nos textos de financiamento devem estar
     em algum ``<award-id>``. Um resultado por número, apontando o primeiro
@@ -109,19 +109,28 @@ def validate_award_ids_mentioned(xmltree, rules):
 # ---------------------------------------------------------------------------
 
 
-def validate_award_group(award_group, rules):
-    yield checks.required_element(
+def validate_award_group_has_funding_source(award_group, rules):
+    """``<award-group>`` tem ``<funding-source>``."""
+    return checks.required_element(
         award_group,
         "funding-source",
         rules["funding_source_in_award_group_error_level"],
         example="<funding-source>name of the funding institution</funding-source>",
     )
+
+
+def validate_award_id_consistent_with_funding_source(award_group, rules):
+    """
+    Em ``<award-group>``, um ``<award-id>`` ou um ``<award-id>`` para cada
+    ``<funding-source>``. Sem ``<award-id>`` ou sem ``<funding-source>``, não
+    se aplica (a ausência de ``<funding-source>`` é informada por
+    ``validate_award_group_has_funding_source``).
+    """
     sources = len(award_group.findall("funding-source"))
     awards = len(award_group.findall("award-id"))
     if not awards or not sources:
-        # sem <funding-source>: já informado acima
-        return
-    yield result(
+        return None
+    return result(
         award_group,
         title="award-id and funding-source consistency",
         item="award-group",
@@ -159,7 +168,7 @@ def funding_texts(document):
     return texts
 
 
-def validate_funding_statement_text(funding_group, rules):
+def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules):
     """
     O texto de ``<funding-statement>`` deve corresponder ao das notas de
     financiamento ou dos agradecimentos. Só se aplica quando há
@@ -189,22 +198,27 @@ def validate_funding_statement_text(funding_group, rules):
     )
 
 
-def validate_funding_group(funding_group, rules):
-    """Valida um ``<funding-group>``."""
-    yield checks.required_element(
+def validate_funding_group_has_funding_statement(funding_group, rules):
+    """``<funding-group>`` tem ``<funding-statement>``."""
+    return checks.required_element(
         funding_group,
         "funding-statement",
         rules["funding_statement_error_level"],
         example="<funding-statement>This study was funded by ...</funding-statement>",
     )
-    yield validate_funding_statement_text(funding_group, rules)
+
+
+def validate_funding_group_has_no_label(funding_group, rules):
+    """``<label>`` não é permitido em ``<funding-group>``."""
     yield from checks.forbidden(funding_group, ".//label", rules["label_absence_error_level"])
+
+
+def validate_funding_group_has_no_title(funding_group, rules):
+    """``<title>`` não é permitido em ``<funding-group>``."""
     yield from checks.forbidden(funding_group, ".//title", rules["title_absence_error_level"])
-    for award_group in funding_group.findall("award-group"):
-        yield from validate_award_group(award_group, rules)
 
 
-def validate_funding_group_occurrence(meta, rules):
+def validate_funding_group_occurs_once(meta, rules):
     """No máximo um ``<funding-group>`` em ``meta``."""
     found = meta.findall("funding-group")
     if len(found) == 1:
@@ -236,11 +250,22 @@ class FundingGroupValidation:
         self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
+        rules = self.params
         for doc in documents(self.xml_tree):
             meta = metadata(doc)
             if meta is None:
                 continue
-            yield from validate_funding_group_occurrence(meta, self.params)
+            yield from validate_funding_group_occurs_once(meta, rules)
             for funding_group in meta.findall("funding-group"):
-                yield from filter(None, validate_funding_group(funding_group, self.params))
-        yield from validate_award_ids_mentioned(self.xml_tree, self.params)
+                yield from filter(None, self._validate_funding_group(funding_group))
+        yield from validate_mentioned_contract_numbers_have_award_id(self.xml_tree, rules)
+
+    def _validate_funding_group(self, funding_group):
+        rules = self.params
+        yield validate_funding_group_has_funding_statement(funding_group, rules)
+        yield validate_funding_statement_matches_ack_or_funding_note(funding_group, rules)
+        yield from validate_funding_group_has_no_label(funding_group, rules)
+        yield from validate_funding_group_has_no_title(funding_group, rules)
+        for award_group in funding_group.findall("award-group"):
+            yield validate_award_group_has_funding_source(award_group, rules)
+            yield validate_award_id_consistent_with_funding_source(award_group, rules)
