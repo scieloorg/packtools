@@ -2089,3 +2089,33 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} is in the language \"{lang}\", but there is no title in \"{lang}\""
+msgstr "{element} está en el idioma \"{lang}\", pero no hay título en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the title in \"{lang}\". In <article> and in <sub-article> use <article-title>; for other languages, use <trans-title-group xml:lang=\"{lang}\"><trans-title>...</trans-title></trans-title-group> in <title-group>"
+msgstr "Agregue el título en \"{lang}\". En <article> y en <sub-article> use <article-title>; para otros idiomas, use <trans-title-group xml:lang=\"{lang}\"><trans-title>...</trans-title></trans-title-group> en <title-group>"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} is the abstract in \"{lang}\", but there are no keywords in \"{lang}\""
+msgstr "{element} es el resumen en \"{lang}\", pero no hay palabras clave en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the keywords in \"{lang}\" after the abstract. Example: <kwd-group xml:lang=\"{lang}\"><title>Keywords</title><kwd>...</kwd></kwd-group>"
+msgstr "Agregue las palabras clave en \"{lang}\" después del resumen. Ejemplo: <kwd-group xml:lang=\"{lang}\"><title>Palabras clave</title><kwd>...</kwd></kwd-group>"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} has keywords in \"{lang}\", but there is no abstract in \"{lang}\""
+msgstr "{element} tiene palabras clave en \"{lang}\", pero no hay resumen en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the abstract in \"{lang}\" (<abstract> or <trans-abstract xml:lang=\"{lang}\">) or, if the document has no abstract in \"{lang}\", remove these keywords"
+msgstr "Agregue el resumen en \"{lang}\" (<abstract> o <trans-abstract xml:lang=\"{lang}\">) o, si el documento no tiene resumen en \"{lang}\", elimine esas palabras clave"
