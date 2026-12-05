@@ -10,7 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.article_license import ArticleLicenseValidation
+from packtools.sps.validation.permissions import validate_unchecked_license_code, DEFAULT_RULES as PERMISSIONS_RULES
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -586,12 +586,12 @@ class I18nTest(unittest.TestCase):
         )
         expected = {
             "pt_BR": (
-                "Obtido {obtained}, mas não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
-                "Não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
+                'Linha {line}: {element} indica a licença "{code}", que não foi comparada com a licença do periódico porque o código de licença do periódico não foi informado',
+                'Verifique se "{code}" é a licença adotada pelo periódico',
             ),
             "es": (
-                "Se obtuvo {obtained}, pero no se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
-                "No se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
+                'Línea {line}: {element} indica la licencia "{code}", que no se comparó con la licencia de la revista porque no se informó el código de licencia de la revista',
+                'Verifique si "{code}" es la licencia adoptada por la revista',
             ),
         }
         for locale, (msg_text, adv_text) in expected.items():
@@ -599,12 +599,12 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return next(ArticleLicenseValidation(xmltree).validate_license_code(None))
+                    return next(validate_unchecked_license_code(xmltree, PERMISSIONS_RULES))
 
                 result = Context().run(validate)
                 self.assertEqual(msg_text, result["msg_text"])
                 self.assertEqual(adv_text, result["adv_text"])
-                self.assertEqual({"obtained": "by"}, result["msg_params"])
+                self.assertEqual("by", result["msg_params"]["code"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
