@@ -386,7 +386,8 @@ class TestConditionalHistoryDates(TestCase):
         for group_result in validate_xml_content(tree, get_default_rules()):
             if group_result['group'] == 'history':
                 return [
-                    item['adv_params']['date_type']
+                    # título: "required date: <date-type>"
+                    item['title'].split(': ', 1)[1]
                     for item in group_result['items']
                     if item and item['response'] != 'OK'
                     and item['title'].startswith('required date')
