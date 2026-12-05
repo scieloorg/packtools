@@ -2089,3 +2089,33 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element} con uno de los valores: {allowed}. Ejemplo: {example}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} has {count} <list-item>, but a list must have at least {min_items}"
+msgstr "{element} tiene {count} <list-item>, pero una lista debe tener al menos {min_items}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Put each item of the list in its own <list-item>, inside {element}. If the content is not a list, remove <list> and keep the content in a paragraph (<p>)"
+msgstr "Ponga cada ítem de la lista en su propio <list-item>, dentro de {element}. Si el contenido no es una lista, elimine <list> y mantenga el contenido en un párrafo (<p>)"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} is not used in <list-item>: the numbers, letters or bullets of the list are generated from @list-type"
+msgstr "{element} no se usa en <list-item>: los números, letras o viñetas de la lista se generan a partir de @list-type"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Remove {element} from each <list-item> and indicate the type of marker in @list-type of {container} ({allowed})"
+msgstr "Elimine {element} de cada <list-item> e indique el tipo de marcador en @list-type de {container} ({allowed})"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
+msgstr "Escriba el contenido del ítem en <p>, dentro de {element}, o elimine el {element} vacío"
