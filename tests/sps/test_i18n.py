@@ -15,7 +15,7 @@ from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
 )
-from packtools.sps.validation.product import ProductValidation
+from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
 
@@ -94,6 +94,10 @@ class I18nTest(unittest.TestCase):
         incomplete = []
 
         for path in validation_dir.glob("*.py"):
+            if path.name == "result.py":
+                # result() entrega message/advice já traduzidos e formatados,
+                # sem os modelos (ver tests/sps/validation/test_checks.py)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Dict):
@@ -686,13 +690,11 @@ class I18nTest(unittest.TestCase):
         )
 
     def test_product_and_parameterized_advice_contract_in_supported_locales(self):
-        product_data = {
-            "product_type": None,
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "book-review",
-            "parent_lang": "en",
-        }
+        product_xml = etree.fromstring(
+            '<article article-type="book-review" xml:lang="en"><front>'
+            "<article-meta><product><source>Book</source></product>"
+            "</article-meta></front></article>"
+        )
         issn_xml = etree.fromstring(
             """
             <article>
@@ -706,14 +708,14 @@ class I18nTest(unittest.TestCase):
         )
         expectations = {
             "pt_BR": {
-                "product": 'Adicione o atributo @product-type="book" a <product>.',
+                "product": "Acrescente o atributo {attribute} em {element}. Exemplo: {example}",
                 "issn": (
                     "Corrija o formato do ISSN para o padrão XXXX-XXXX."
                     " Valor atual: {issn_value}"
                 ),
             },
             "es": {
-                "product": 'Agregue el atributo @product-type="book" a <product>.',
+                "product": "Agregue el atributo {attribute} a {element}. Ejemplo: {example}",
                 "issn": (
                     "Corrija el formato del ISSN al patrón XXXX-XXXX."
                     " Valor actual: {issn_value}"
@@ -725,10 +727,12 @@ class I18nTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    product = ProductValidation(
-                        product_data,
-                        {"product_type_presence_error_level": "CRITICAL"},
-                    ).validate_product_type_presence()
+                    product = next(
+                        ArticleProductValidation(
+                            product_xml,
+                            {"product_type_presence_error_level": "CRITICAL"},
+                        ).validate()
+                    )
                     issn = next(
                         ISSNFormatValidation(issn_xml).validate_issn_format()
                     )
@@ -736,12 +740,15 @@ class I18nTest(unittest.TestCase):
 
                 product, issn = Context().run(validate)
 
+                # resultados de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    'Add @product-type="book" attribute to <product>.',
+                    translated["product"].format(
+                        attribute="@product-type",
+                        element="<product>",
+                        example='<product product-type="book">',
+                    ),
                     product["advice"],
                 )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual({}, product["adv_params"])
                 self.assertEqual(
                     "Correct ISSN format to XXXX-XXXX pattern."
                     " Current value: invalid",
