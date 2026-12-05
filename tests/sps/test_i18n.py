@@ -545,7 +545,12 @@ class I18nTest(unittest.TestCase):
                 result = Context().run(validate)
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
-                    {"declared": "sps-1.9", "current": "sps-1.10"},
+                    {
+                        "line": 1,
+                        "element": '<article dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">',
+                        "declared": "sps-1.9",
+                        "current": "sps-1.10",
+                    },
                     result["adv_params"],
                 )
 
