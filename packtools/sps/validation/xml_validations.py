@@ -39,6 +39,7 @@ from packtools.sps.validation.peer_review import XMLPeerReviewValidation
 from packtools.sps.validation.references import ReferencesValidation
 from packtools.sps.validation.related_articles import XMLRelatedArticlesValidation
 from packtools.sps.validation.tablewrap import ArticleTableWrapValidation
+from packtools.sps.validation.alternatives import XMLAlternativesValidation
 
 from packtools.sps.validation.media import XMLMediaValidation
 from packtools.sps.validation.accessibility_data import XMLAccessibilityDataValidation
@@ -192,6 +193,11 @@ def validate_figs(xmltree, params):
 
 def validate_tablewraps(xmltree, params):
     validator = ArticleTableWrapValidation(xmltree, params["table_wrap_rules"])
+    yield from validator.validate()
+
+
+def validate_alternatives(xmltree, params):
+    validator = XMLAlternativesValidation(xmltree, params.get("alternatives_rules"))
     yield from validator.validate()
 
 
