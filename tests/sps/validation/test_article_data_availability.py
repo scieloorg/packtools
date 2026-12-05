@@ -1,470 +1,210 @@
 import unittest
+
 from lxml import etree
 
 from packtools.sps.validation.article_data_availability import (
     DataAvailabilityValidation,
 )
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+
+SEC = (
+    '<sec sec-type="data-availability" specific-use="data-available">'
+    "<title>Data availability</title><p>Data at https://osf.io/x</p></sec>"
+)
+FN = (
+    '<fn-group><fn fn-type="data-availability" specific-use="data-in-article" id="fn1">'
+    "<p>The data are in the article.</p></fn></fn-group>"
+)
 
 
-class DataAvailabilityValidationTest(unittest.TestCase):
-    def _assert_validation_keys(self, obtained, expected):
-        """Helper method to check specific keys in the validation result"""
-        keys_to_check = ["got_value", "expected_value", "advice", "response"]
+def article(back="", body="", article_type="research-article", sub_articles=""):
+    return (
+        f'<article article-type="{article_type}" xml:lang="en">\n'
+        f"<body>{body}</body>\n"
+        f"<back>{back}</back>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
 
-        for k in keys_to_check:
-            with self.subTest(k):
-                self.assertEqual(expected[k], obtained[k])
 
-    def test_validate_data_availability_fn_ok(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <back>
-                        <fn-group>
-                            <fn fn-type="data-availability" specific-use="data-available" id="fn1">
-                                <label>Data Availability Statement</label>
-                                <p>The data and code used to generate plots and perform statistical analyses have been
-                                uploaded to the Open Science Framework archive: <ext-link ext-link-type="uri"
-                                xlink:href="https://osf.io/jw6vg/?view_only=0335a15b6db3477f93d0ae636cdf3b4e">https://osf.io/j
-                                w6vg/?view_only=0335a15b6db3477f93d0ae636cdf3b4e</ext-link>.</p>
-                            </fn>
-                        </fn-group>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
+def translation(back="", lang="pt", id="s1"):
+    return (
+        f'<sub-article article-type="translation" id="{id}" xml:lang="{lang}">\n'
+        f"<back>{back}</back>\n"
+        "</sub-article>"
+    )
 
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
 
-        # Check validation count - one exist validation + one mode validation
-        self.assertEqual(2, len(validations))
+def validate(xml, params=None):
+    return list(
+        DataAvailabilityValidation(etree.fromstring(xml), params).validate_data_availability()
+    )
 
-        # Check the mode validation (should be the second one)
-        mode_validation = validations[1]
-        self.assertEqual("data availability mode", mode_validation["title"])
-        self.assertEqual("OK", mode_validation["response"])
-        self.assertEqual("data-available", mode_validation["got_value"])
+
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+class PresenceTest(unittest.TestCase):
+    def test_required_and_present_in_sec(self):
+        results = validate(article(SEC))
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            f"one of {params['specific_use_list']}",
-            mode_validation["expected_value"],
+            ["data availability statement", "data availability mode"],
+            [r["title"] for r in results],
         )
-        self.assertIsNone(mode_validation["advice"])
+        self.assertEqual("/article/back/sec", results[0]["xpath"])
+        self.assertEqual("sec", results[1]["item"])
 
-    def test_validate_data_availability_sec_ok(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <back>
-                        <sec sec-type="data-availability" specific-use="data-available-upon-request">
-                            <label>Data availability statement</label>
-                            <p>Data will be available upon request.</p>
-                        </sec>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
+    def test_required_and_present_in_fn(self):
+        results = validate(article(FN))
+        self.assertEqual([], problems(results))
+        self.assertEqual("fn", results[1]["item"])
+        self.assertEqual("/article/back/fn-group/fn", results[1]["xpath"])
 
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
+    def test_required_and_present_in_body(self):
+        self.assertEqual([], problems(validate(article(body=SEC))))
 
-        # Check validation count - one exist validation + one mode validation
-        self.assertEqual(2, len(validations))
-
-        # Check the mode validation (should be the second one)
-        mode_validation = validations[1]
-        self.assertEqual("data availability mode", mode_validation["title"])
-        self.assertEqual("OK", mode_validation["response"])
-        self.assertEqual("data-available-upon-request", mode_validation["got_value"])
+    def test_required_and_missing(self):
+        results = validate(article())
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("article", result["item"])
+        self.assertEqual("/article", result["xpath"])
+        self.assertEqual(1, result["line"])
+        self.assertEqual("data availability statement", result["expected_value"])
+        self.assertIsNone(result["got_value"])
         self.assertEqual(
-            f"one of {params['specific_use_list']}",
-            mode_validation["expected_value"],
+            'Line 1: <article article-type="research-article" xml:lang="en"> has no data '
+            "availability statement, which is required in documents of type research-article",
+            result["message"],
         )
-        self.assertIsNone(mode_validation["advice"])
-
-    def test_validate_data_availability_both_sec_and_fn_ok(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <back>
-                        <sec sec-type="data-availability" specific-use="data-available-upon-request">
-                            <label>Data availability statement</label>
-                            <p>Data will be available upon request.</p>
-                        </sec>
-                        <fn-group>
-                            <fn fn-type="data-availability" specific-use="data-available" id="fn1">
-                                <label>Data Availability Statement</label>
-                                <p>The data and code used to generate plots and perform statistical analyses have been
-                                uploaded to the Open Science Framework archive.</p>
-                            </fn>
-                        </fn-group>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
-
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Check validation count - one exist validation + two mode validations (one for each item)
-        self.assertEqual(3, len(validations))
-
-        # Check the first mode validation (should be for one of the items)
-        first_mode_validation = validations[1]
-        self.assertEqual("data availability mode", first_mode_validation["title"])
-        self.assertEqual("OK", first_mode_validation["response"])
-
-        # Check the second mode validation (should be for the other item)
-        second_mode_validation = validations[2]
-        self.assertEqual("data availability mode", second_mode_validation["title"])
-        self.assertEqual("OK", second_mode_validation["response"])
-
-        # Verify we have one validation for each type
-        specific_uses = [validations[1]["got_value"], validations[2]["got_value"]]
-        self.assertIn("data-available", specific_uses)
-        self.assertIn("data-available-upon-request", specific_uses)
-
-    def test_validate_data_availability_fn_not_ok(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <back>
-                        <fn-group>
-                            <fn fn-type="data-availability" specific-use="data-available" id="fn1">
-                                <label>Data Availability Statement</label>
-                                <p>The data and code used to generate plots and perform statistical analyses have been
-                                uploaded to the Open Science Framework archive.</p>
-                            </fn>
-                        </fn-group>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": ["data-not-available", "uninformed"],
-            "error_level": "ERROR",
-        }
-
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Check validation count - one exist validation + one mode validation
-        self.assertEqual(2, len(validations))
-
-        # Check the mode validation (should be the second one)
-        mode_validation = validations[1]
-        self.assertEqual("data availability mode", mode_validation["title"])
-        self.assertEqual("ERROR", mode_validation["response"])
-        self.assertEqual("data-available", mode_validation["got_value"])
         self.assertEqual(
-            f"one of {params['specific_use_list']}",
-            mode_validation["expected_value"],
+            "Add the data availability statement in <back> as a section or as a footnote "
+            '<fn fn-type="data-availability" specific-use="...">. Example: '
+            '<sec sec-type="data-availability" specific-use="data-available">'
+            "<title>Data availability</title><p>...</p></sec>. In specific-use, use one of: "
+            "data-available, data-available-upon-request, data-not-available, uninformed, "
+            "data-in-article",
+            result["advice"],
         )
-        self.assertIn("Complete  specific-use=", mode_validation["advice"])
+
+    def test_unknown_type_is_required(self):
+        self.assertEqual(1, len(problems(validate(article(article_type="unknown")))))
+
+    def test_optional(self):
+        self.assertEqual([], validate(article(article_type="editorial")))
+        results = validate(article(SEC, article_type="editorial"))
+        self.assertEqual(["data availability mode"], [r["title"] for r in results])
+
+    def test_unexpected_and_absent(self):
+        results = validate(article(article_type="correction"))
+        self.assertEqual(1, len(results))
+        self.assertEqual("OK", results[0]["response"])
+
+    def test_unexpected_and_present(self):
+        results = problems(validate(article(SEC, article_type="correction")))
+        self.assertEqual(1, len(results))
+        self.assertEqual("/article/back/sec", results[0]["xpath"])
+        self.assertEqual("/article", results[0]["related"][0]["xpath"])
         self.assertEqual(
-            mode_validation["adv_text"].format(**mode_validation["adv_params"]),
-            mode_validation["advice"],
+            'Line 3: <sec sec-type="data-availability" specific-use="data-available"> is a '
+            "data availability statement, which is not expected in documents of type correction",
+            results[0]["message"],
         )
-
-    def test_validate_data_availability_without_data_availability(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <back>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
-
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Check validation count - should be one exist validation (no mode validation since no items exist)
-        self.assertEqual(1, len(validations))
-
-        # Check the existence validation
-        exist_validation = validations[0]
-        self.assertEqual("data availability statement", exist_validation["title"])
-        self.assertEqual("ERROR", exist_validation["response"])
-        self.assertIsNone(exist_validation["got_value"].get("tag"))
-        self.assertIn("Mark in <article>", exist_validation["advice"])
         self.assertEqual(
-            exist_validation["adv_text"].format(**exist_validation["adv_params"]),
-            exist_validation["advice"],
+            'Remove <sec sec-type="data-availability" specific-use="data-available">, or check '
+            'whether article-type="correction" is correct',
+            results[0]["advice"],
         )
 
-    def test_validate_data_availability_article_type_optional(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="letter" xml:lang="pt">
-                    <back>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
+    def test_rules_from_params(self):
+        params = {"article-types": {"editorial": "required"}}
+        self.assertEqual(1, len(problems(validate(article(article_type="editorial"), params))))
 
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
 
-        # Check validation count - should be one exist validation (which should pass because it's optional)
-        self.assertEqual(1, len(validations))
+class TranslationTest(unittest.TestCase):
+    def test_translation_without_statement(self):
+        results = problems(validate(article(SEC, sub_articles=translation())))
+        self.assertEqual(1, len(results))
+        self.assertEqual("sub-article", results[0]["parent"])
+        self.assertEqual("s1", results[0]["parent_id"])
+        self.assertEqual("pt", results[0]["parent_lang"])
+        self.assertEqual("/article/sub-article", results[0]["xpath"])
 
-        # Check the existence validation
-        exist_validation = validations[0]
-        self.assertEqual("data availability statement", exist_validation["title"])
-        self.assertEqual("OK", exist_validation["response"])
-        self.assertIsNone(exist_validation["advice"])
-
-    def test_validate_data_availability_case_report_required(self):
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="case-report" xml:lang="pt">
-                    <back>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-
-        validations = list(
-            DataAvailabilityValidation(xmltree).validate_data_availability_exist()
-        )
-
-        self.assertEqual(1, len(validations))
-        self.assertEqual("CRITICAL", validations[0]["response"])
-        self.assertIn("Mark in <article>", validations[0]["advice"])
-
-    def test_validate_data_availability_case_report_required_in_rules_file(self):
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="case-report" xml:lang="pt">
-                    <back>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = get_default_rules()["data_availability_rules"]
-
-        validations = list(
-            DataAvailabilityValidation(xmltree, params).validate_data_availability_exist()
-        )
-
-        self.assertEqual(1, len(validations))
-        self.assertEqual("CRITICAL", validations[0]["response"])
-
-    def test_validate_data_availability_article_type_unexpected_with_statement(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="correction" xml:lang="pt">
-                    <back>
-                        <sec sec-type="data-availability" specific-use="data-available-upon-request">
-                            <label>Data availability statement</label>
-                            <p>Data will be available upon request.</p>
-                        </sec>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
-
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Should have one existence validation (which should fail because it's unexpected)
-        # and one mode validation (which should pass because the format is correct)
-        self.assertEqual(2, len(validations))
-
-        # Check the existence validation
-        exist_validation = validations[0]
-        self.assertEqual("data availability statement", exist_validation["title"])
-        self.assertEqual("ERROR", exist_validation["response"])
-        self.assertIn("Remove from <article>", exist_validation["advice"])
+    def test_translation_with_statement(self):
+        results = validate(article(SEC, sub_articles=translation(SEC)))
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            exist_validation["adv_text"].format(**exist_validation["adv_params"]),
-            exist_validation["advice"],
+            ["article", "sub-article", "article", "sub-article"],
+            [r["parent"] for r in results],
         )
 
-        # Check the mode validation
-        mode_validation = validations[1]
-        self.assertEqual("data availability mode", mode_validation["title"])
-        self.assertEqual("OK", mode_validation["response"])
+    def test_translation_with_same_lang_is_validated_separately(self):
+        results = problems(validate(article(SEC, sub_articles=translation(lang="en"))))
+        self.assertEqual(["s1"], [r["parent_id"] for r in results])
 
-    def test_validate_data_availability_subarticle(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">
-                    <back>
-                        <sec sec-type="data-availability" specific-use="data-available-upon-request">
-                            <label>Data availability statement</label>
-                            <p>Data will be available upon request.</p>
-                        </sec>
-                    </back>
-                    <sub-article article-type="translation" id="TRen" xml:lang="en">
-                        <back>
-                            <fn-group>
-                                <fn fn-type="data-availability" specific-use="data-available" id="fn1">
-                                    <label>Data Availability Statement</label>
-                                    <p>The data and code used to generate plots.</p>
-                                </fn>
-                            </fn-group>
-                        </back>
-                    </sub-article>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
+    def test_reviewer_report_is_not_validated(self):
+        sub = (
+            '<sub-article article-type="reviewer-report" id="r1" xml:lang="en">'
+            "<back/></sub-article>"
+        )
+        self.assertEqual([], problems(validate(article(SEC, sub_articles=sub))))
 
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Should have two existence validations (one for main article, one for sub-article)
-        # and two mode validations (one for each item)
-        self.assertEqual(4, len(validations))
-
-        # Check that we have validations for both languages
-        existence_validations = [
-            v for v in validations if v["title"] == "data availability statement"
-        ]
-        languages = set()
-        for v in existence_validations:
-            data = v.get("data", {})
-            if "parent_lang" in data:
-                languages.add(data["parent_lang"])
-
-        self.assertEqual({"pt", "en"}, languages)
-
-    def test_validate_data_availability_body_section(self):
-        self.maxDiff = None
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                dtd-version="1.0" article-type="research-article" xml:lang="pt">
-                    <body>
-                        <sec sec-type="data-availability" specific-use="data-available-upon-request">
-                            <label>Data availability statement</label>
-                            <p>Data will be available upon request.</p>
-                        </sec>
-                    </body>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = {
-            "specific_use_list": [
-                "data-available",
-                "data-available-upon-request",
-            ],
-            "error_level": "ERROR",
-        }
-
-        validation = DataAvailabilityValidation(xmltree, params)
-        validations = list(validation.validate_data_availability())
-
-        # Check validation count - one exist validation + one mode validation
-        self.assertEqual(2, len(validations))
-
-        # Check the mode validation (should be the second one)
-        mode_validation = validations[1]
-        self.assertEqual("data availability mode", mode_validation["title"])
-        self.assertEqual("OK", mode_validation["response"])
-        self.assertEqual("data-available-upon-request", mode_validation["got_value"])
+    def test_nested_translation_counted_once(self):
+        nested = translation(SEC.replace("data-available", "bad"), lang="es", id="s2")
+        sub = (
+            '<sub-article article-type="reviewer-report" id="r1" xml:lang="en">'
+            f"<back/>{nested}</sub-article>"
+        )
+        results = problems(validate(article(SEC, sub_articles=sub)))
+        self.assertEqual(1, len(results))
+        self.assertEqual("s2", results[0]["parent_id"])
+        self.assertEqual("data availability mode", results[0]["title"])
 
 
-class ExpressionOfConcernDataAvailabilityTest(unittest.TestCase):
-    def test_without_statement_is_valid_in_article_and_translation(self):
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="expression-of-concern" xml:lang="pt">
-                    <body><p>Texto</p></body>
-                    <sub-article article-type="translation" id="s1" xml:lang="en">
-                        <body><p>Text</p></body>
-                    </sub-article>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        for params in (None, get_default_rules()["data_availability_rules"]):
-            with self.subTest(params=bool(params)):
-                validations = list(
-                    DataAvailabilityValidation(xmltree, params).validate_data_availability_exist()
-                )
-                self.assertEqual(
-                    [("article", "OK"), ("sub-article", "OK")],
-                    [(v["parent"], v["response"]) for v in validations],
-                )
-
-    def test_with_statement_is_unexpected(self):
-        xml = """
-                <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="expression-of-concern" xml:lang="pt">
-                    <back>
-                        <fn-group>
-                            <fn fn-type="data-availability" specific-use="data-available" id="fn1">
-                                <p>Dados disponíveis.</p>
-                            </fn>
-                        </fn-group>
-                    </back>
-                </article>
-            """
-        xmltree = etree.fromstring(xml)
-        params = get_default_rules()["data_availability_rules"]
-
-        validations = list(
-            DataAvailabilityValidation(xmltree, params).validate_data_availability_exist()
+class SpecificUseTest(unittest.TestCase):
+    def test_missing(self):
+        sec = '<sec sec-type="data-availability"><p>x</p></sec>'
+        results = problems(validate(article(sec)))
+        self.assertEqual(1, len(results))
+        self.assertEqual("data availability mode", results[0]["title"])
+        self.assertEqual("/article/back/sec", results[0]["xpath"])
+        self.assertEqual(
+            'Line 3: <sec sec-type="data-availability"> does not have the attribute '
+            "@specific-use, which tells whether the data are available",
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Add to <sec sec-type="data-availability"> the attribute specific-use with one of: '
+            "data-available, data-available-upon-request, data-not-available, uninformed, "
+            'data-in-article. Example: specific-use="data-available"',
+            results[0]["advice"],
         )
 
-        self.assertEqual(1, len(validations))
-        self.assertEqual("CRITICAL", validations[0]["response"])
-        self.assertIn("unexpected for expression-of-concern", validations[0]["advice"])
+    def test_invalid(self):
+        fn = '<fn-group><fn fn-type="data-availability" specific-use="open"><p>x</p></fn></fn-group>'
+        results = problems(validate(article(fn)))
+        self.assertEqual(1, len(results))
+        self.assertEqual("fn", results[0]["item"])
+        self.assertEqual("open", results[0]["got_value"])
+        self.assertEqual(
+            'Line 3: In <fn fn-type="data-availability" specific-use="open">, the value "open" '
+            "of @specific-use is not one of the types of data availability",
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Replace "open" with one of the allowed values: data-available, '
+            "data-available-upon-request, data-not-available, uninformed, data-in-article",
+            results[0]["advice"],
+        )
+
+    def test_each_statement_is_validated(self):
+        results = validate(article(SEC + FN))
+        self.assertEqual(
+            ["/article/back/sec", "/article/back/fn-group/fn"],
+            [r["xpath"] for r in results if r["title"] == "data availability mode"],
+        )
 
 
 if __name__ == "__main__":
