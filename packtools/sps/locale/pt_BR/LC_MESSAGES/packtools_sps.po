@@ -2089,3 +2089,23 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} is not cited in the text: no <xref> has rid=\"{id}\""
+msgstr "{element} não é citado no texto: nenhum <xref> tem rid=\"{id}\""
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark the mentions of {element} in the text with <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Example: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+msgstr "Marque as menções a {element} no texto com <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Exemplo: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} has no <xref ref-type=\"bibr\">: no bibliographic reference is cited in the text"
+msgstr "{element} não tem <xref ref-type=\"bibr\">: nenhuma referência bibliográfica é citada no texto"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark each citation of a bibliographic reference in the text with <xref ref-type=\"bibr\">. Example: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Documents of type {article_type} must cite at least one reference (SciELO Brasil criterion)"
+msgstr "Marque cada citação de referência bibliográfica no texto com <xref ref-type=\"bibr\">. Exemplo: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Documentos do tipo {article_type} devem citar ao menos uma referência (critério SciELO Brasil)"
