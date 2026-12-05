@@ -2089,3 +2089,23 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} is inside {container}, but every <app> must be inside <app-group>, even if there is only one"
+msgstr "{element} está dentro de {container}, mas todo <app> deve estar dentro de <app-group>, mesmo que haja apenas um"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "Put {element} inside <app-group>. Example: <app-group><app id=\"app1\"><label>Appendix 1</label>...</app></app-group>"
+msgstr "Coloque {element} dentro de <app-group>. Exemplo: <app-group><app id=\"app1\"><label>Apêndice 1</label>...</app></app-group>"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} has no <app>, but documents of type {article_type} usually have appendices"
+msgstr "{element} não tem <app>, mas documentos do tipo {article_type} costumam ter apêndices"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Se o documento tiver apêndices ou anexos, identifique cada um com <app> dentro de <app-group>, em <back>. Se não tiver, verifique se article-type=\"{article_type}\" está correto"
