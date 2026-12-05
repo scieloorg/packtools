@@ -1974,3 +1974,178 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Linha {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} não tem o atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Acrescente o atributo {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} não tem {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Acrescente {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "O conteúdo \"{value}\" de {element} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Preencha {element} com um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que também é usado na(s) linha(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} deve ser usado uma única vez. Altere \"{value}\" para que seja diferente em cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} faz referência a \"{rid}\", mas não existe elemento com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique se \"{rid}\" está escrito exatamente como o id do elemento referenciado. Se esse elemento não existir, acrescente-o com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tem {count} {child}, mas só é permitido um"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenha apenas um {child} em {container} (linhas {lines}): junte os conteúdos ou remova os excedentes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} não é permitido em {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "In {element}, \"{value}\" is not a valid country code"
+msgstr "Em {element}, \"{value}\" não é um código de país válido"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the two-letter country code of ISO 3166-1, in capital letters, for example <country country=\"BR\">Brasil</country>"
+msgstr "Substitua \"{value}\" pelo código do país de duas letras da ISO 3166-1, em maiúsculas, por exemplo <country country=\"BR\">Brasil</country>"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation (<institution content-type=\"original\">)"
+msgstr "{element} tem \"{value}\", que não está na afiliação original (<institution content-type=\"original\">)"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Add \"{value}\" to <institution content-type=\"original\">: the email marked with <email> must also be in the original text of the affiliation"
+msgstr "Acrescente \"{value}\" a <institution content-type=\"original\">: o email marcado com <email> também deve estar no texto original da afiliação"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation: \"{original}\""
+msgstr "{element} tem \"{value}\", que não está na afiliação original: \"{original}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Copy the text of {element} from the original affiliation, exactly as it is there"
+msgstr "Copie o texto de {element} da afiliação original, exatamente como está lá"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has text that is not identified by the other elements of <aff>: \"{leftover}\""
+msgstr "{element} tem texto que não está identificado pelos demais elementos de <aff>: \"{leftover}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "If \"{leftover}\" is part of the affiliation, identify it in <aff> with {missing}, using the same text as in the original"
+msgstr "Se \"{leftover}\" faz parte da afiliação, identifique-o em <aff> com {missing}, usando o mesmo texto do original"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} does not seem to be the translation of {main} (line {main_line}). Different: {differences}"
+msgstr "{element} não parece ser a tradução de {main} (linha {main_line}). Diferentes: {differences}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Check that the affiliations of the translation are in the same order as in the original document and that {element} is the translation of {main}"
+msgstr "Verifique se as afiliações da tradução estão na mesma ordem que no documento original e se {element} é a tradução de {main}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has {obtained} <aff>, but the translated document has {expected}"
+msgstr "{element} tem {obtained} <aff>, mas o documento traduzido tem {expected}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"
+msgstr "Cada <aff> do documento traduzido (linhas {lines}) deve ter sua tradução em {element}, na mesma ordem"
