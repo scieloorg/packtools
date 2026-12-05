@@ -54,7 +54,7 @@ class Report:
 
 class XMLFile:
     # colunas do CSV; "element" é a chave "xml" do resultado (marca de
-    # abertura do nó com problema) e "detail" é a chave "data"
+    # abertura do nó com problema)
     COLS = (
         "response",
         "context",
@@ -64,7 +64,6 @@ class XMLFile:
         "title",
         "message",
         "advice",
-        "detail",
     )
 
     def __init__(self, xml_file_path, xml_csv_path):
@@ -119,7 +118,6 @@ class XMLFile:
             return
         row_ = {k: row.get(k) for k in self.cols}
         row_["element"] = row.get("xml")
-        row_["detail"] = row.get("data")
         return row_
 
     def add_xml(self):

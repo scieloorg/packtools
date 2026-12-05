@@ -5,9 +5,8 @@
 * Validações (`packtools.sps.validation`) refatoradas para validar direto na
   árvore XML, sem `packtools.sps.models` (épico #1535). Cada resultado ganha
   `xpath`, `line`, `xml` e `related`, e as mensagens trazem a linha, o problema
-  e como corrigir, em inglês, português e espanhol. As chaves anteriores do
-  resultado continuam; mudam o texto de `message`/`advice` e o conteúdo de
-  `data`.
+  e como corrigir, em inglês, português e espanhol. Muda o texto de
+  `message`/`advice` (e de vários `title`).
 * `xml_node.with_file_lines(xml_with_pre)` faz `line` ser a linha do arquivo
   XML original.
 * Novo grupo de validação "alternatives"; verificações duplicadas entre
@@ -22,9 +21,13 @@
   (`validate_<elemento>_<aspecto>`, ex.: `validate_fig_has_id`,
   `validate_media_mime_type_is_allowed`), chamada pelo `validate()` da classe
   do módulo.
+* Resultado mais enxuto: removidas as chaves `msg_text`, `msg_params`,
+  `adv_text`, `adv_params` e `data`; `message` e `advice` já vêm traduzidos
+  no idioma de `packtools.sps.i18n.set_locale` (inglês por padrão).
 * `packtools.data_checker`: o CSV passa a ter as colunas `line`, `xpath`,
   `element` (marca de abertura do nó), `title` e `message`; `xml` continua
-  sendo o caminho do arquivo.
+  sendo o caminho do arquivo; a coluna `detail` (vinha de `data`) foi
+  removida.
 * Guia de migração: `docs/validation_migration.rst` (inclui a tabela de
   títulos (`title`) que mudaram).
 

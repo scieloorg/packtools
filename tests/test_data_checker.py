@@ -66,7 +66,7 @@ class XMLDataCheckerCSVTest(unittest.TestCase):
             header = next(csv.reader(fp))
         self.assertEqual(
             ["response", "context", "line", "xpath", "element", "title",
-             "message", "advice", "detail"],
+             "message", "advice"],
             header,
         )
         rows = self._list_rows(csv_path)

@@ -18,11 +18,10 @@ O que não muda
   params)``, ``xml_validator.validate_xml_content(xmltree, rules)``, as
   funções ``xml_validations.validate_*`` e as classes ``XML*Validation`` /
   ``Article*Validation`` usadas por elas (construção e ``.validate()``).
-- Todas as chaves do resultado: ``title``, ``parent``, ``parent_id``,
-  ``parent_article_type``, ``parent_lang``, ``item``, ``sub_item``,
-  ``validation_type``, ``response``, ``expected_value``, ``got_value``,
-  ``message``, ``msg_text``, ``msg_params``, ``advice``, ``adv_text``,
-  ``adv_params``, ``data``.
+- As chaves ``title``, ``parent``, ``parent_id``, ``parent_article_type``,
+  ``parent_lang``, ``item``, ``sub_item``, ``validation_type``, ``response``,
+  ``expected_value``, ``got_value``, ``message`` e ``advice`` (o conteúdo de
+  algumas muda; veja `O resultado`_).
 - Os níveis de erro (``OK``, ``INFO``, ``WARNING``, ``ERROR``, ``CRITICAL``)
   e as chaves de regras já existentes nos JSON de ``validation_rules``, salvo
   as exceções listadas em `Configuração (regras)`_.
@@ -52,51 +51,70 @@ linha contada a partir de ``<article>`` (limite do lxml).
 O resultado
 -----------
 
-Chaves novas
-~~~~~~~~~~~~
+O resultado ficou mais enxuto. Todo resultado tem exatamente estas chaves:
 
-``xpath``
-    caminho do nó com problema, por exemplo ``/article/sub-article/body/fig``.
-    Quando falta um elemento, é o caminho do elemento onde ele deveria estar.
-``line``
-    linha do nó no XML.
-``xml``
-    marca de abertura do nó, por exemplo ``<fig id="f3">``.
-``related``
-    lista de ``{"xpath", "line", "xml"}`` dos outros nós envolvidos: o outro
-    ``@id`` repetido, o destino de um ``@rid``, o original de uma tradução,
-    o elemento que contém o problema etc.
+=========================  ==================================================
+``title``, ``item``,       identificam a verificação
+``sub_item``,
+``validation_type``
+``response``               ``OK``, ``INFO``, ``WARNING``, ``ERROR`` ou
+                           ``CRITICAL``
+``parent``, ``parent_id``, o documento (``<article>``, ``<sub-article>``,
+``parent_article_type``,   ``<response>``) a que o nó pertence
+``parent_lang``
+``xpath``                  **nova**: caminho do nó com problema (se falta um
+                           elemento, o do elemento onde ele deveria estar)
+``line``                   **nova**: linha do nó no arquivo XML (veja
+                           ``with_file_lines``)
+``xml``                    **nova**: marca de abertura do nó, ex.:
+                           ``<fig id="f3">``
+``related``                **nova**: lista de ``{"xpath", "line", "xml"}`` dos
+                           outros nós envolvidos (o outro ``@id`` repetido, o
+                           destino de um ``@rid``, o original de uma
+                           tradução...)
+``expected_value``,        valor esperado e valor encontrado (valores simples:
+``got_value``              texto, número, lista curta)
+``message``                o problema, começando pela linha, no idioma ativo
+``advice``                 como corrigir, no idioma ativo; ``None`` nos ``OK``
+=========================  ==================================================
+
+Chaves removidas
+~~~~~~~~~~~~~~~~
+
+``msg_text``, ``msg_params``, ``adv_text``, ``adv_params``
+    ``message`` e ``advice`` já vêm traduzidos e formatados no idioma ativo
+    (``packtools.sps.i18n.set_locale("pt_BR")``, ``"es"`` ou ``"en"``; sem
+    ``set_locale``, em inglês). Chame ``set_locale`` antes de validar e
+    exiba ``message``/``advice``.
+``data``
+    Era ``{"xml": <marca de abertura>}``, repetindo ``xml``. Para localizar o
+    nó, use ``xpath``, ``line``, ``xml`` e ``related``. Nas verificações de
+    registro (ORCID, DOI), o status obtido está em ``got_value``.
 
 Mensagens
 ~~~~~~~~~
 
-- ``message``: em inglês, começa pela linha e descreve o problema, por exemplo
-  ``Line 57: <fig id="f3"> does not have <graphic>``. Nos resultados ``OK``:
+- ``message`` começa pela linha e descreve o problema, ex.:
+  ``Line 57: <fig id="f3"> does not have <graphic>`` (em português:
+  ``Linha 57: <fig id="f3"> não tem <graphic>``). Nos resultados ``OK``:
   ``Line 57: Got <valor>, expected <esperado>``.
-- ``advice``: em inglês, diz como corrigir, muitas vezes com um exemplo de XML,
-  por exemplo ``Add <graphic xlink:href="image.jpg"/> inside <fig id="f3">``.
-  É ``None`` nos resultados ``OK``.
-- ``msg_text`` + ``msg_params`` e ``adv_text`` + ``adv_params``: as mesmas
-  mensagens no idioma ativo (``packtools.sps.i18n.set_locale``), a serem
-  formatadas com ``msg_text.format(**msg_params)``. A aplicação deve exibir
-  essas, e não ``message``/``advice``, para o usuário ver o texto traduzido.
-- O texto das mensagens mudou em todos os módulos. Não dependa do texto de
+- ``advice`` diz como corrigir, muitas vezes com um exemplo de XML, ex.:
+  ``Add <graphic xlink:href="image.jpg"/> inside <fig id="f3">``.
+- O texto mudou em todos os módulos. Não dependa do texto de
   ``message``/``advice`` para identificar uma verificação: use ``title``,
-  ``item``, ``sub_item`` e ``validation_type``.
+  ``item``, ``sub_item``, ``validation_type`` e o grupo.
 - As mensagens não trazem mais listas e dicionários Python, ``None``, o
   elemento inteiro serializado nem "Consult SPS documentation".
 
 Outras mudanças
 ~~~~~~~~~~~~~~~
 
-- ``data``: na maioria das verificações passa a ser ``{"xml": <marca de
-  abertura do nó>}``, em vez dos dados extraídos pelos models.
-- ``expected_value`` e ``got_value``: valores simples (texto, número, lista
-  curta), em vez de dicionários ou do XML serializado.
+- ``expected_value`` e ``got_value``: valores simples, em vez de dicionários
+  ou do XML serializado.
 - ``parent``/``parent_id``/``parent_article_type``/``parent_lang``: vêm do
-  documento a que o nó pertence (``<article>``, ``<sub-article>`` ou
-  ``<response>``). Antes, problemas de ``<sub-article>`` às vezes apareciam
-  como do artigo, e ``<sub-article>`` aninhado era informado duas vezes.
+  documento a que o nó pertence. Antes, problemas de ``<sub-article>`` às
+  vezes apareciam como do artigo, e ``<sub-article>`` aninhado era informado
+  duas vezes.
 - ``title``: muitos títulos mudaram; veja a seção seguinte.
 
 Títulos (``title``)
@@ -455,12 +473,45 @@ Como migrar uma aplicação
 -------------------------
 
 1. Validar ``with_file_lines(xml_with_pre)`` em vez de ``xml_with_pre.xmltree``.
-2. Exibir ``msg_text.format(**msg_params)`` e
-   ``adv_text.format(**adv_params)`` (idioma ativo), junto com ``line``, e
-   guardar ``xpath``/``related`` se for útil localizar o nó.
-3. Não depender do texto de ``message``/``advice`` nem do conteúdo de
-   ``data``.
+2. Chamar ``packtools.sps.i18n.set_locale(<idioma do usuário>)`` antes de
+   validar e exibir ``message`` e ``advice``, junto com ``line``; guardar
+   ``xpath``/``xml``/``related`` se for útil localizar o nó.
+3. Deixar de ler ``msg_text``, ``msg_params``, ``adv_text``, ``adv_params`` e
+   ``data`` (removidas) e de depender do texto de ``message``/``advice``.
 4. Decidir sobre a consulta ao Crossref: informar ``doi_api_get`` ou
    ``article_doi_rules["skip_doi_check"] = False`` para mantê-la.
 5. Rever filtros por grupo, se houver (grupo novo ``"alternatives"`` e
    verificações que mudaram de grupo).
+
+
+Impacto nas aplicações conhecidas
+---------------------------------
+
+Levantado nos repositórios em 2026-12-05.
+
+scms-upload (branch ``rc-v4``, ``upload/validation/xml_data_checker.py``)
+    Usa ``response``, ``message``/``advice``, ``title``, ``item``,
+    ``sub_item``, ``parent``, ``parent_id``, ``parent_article_type``,
+    ``validation_type``, ``expected_value``, ``got_value``: continuam.
+    Ajustar: chamar ``set_locale`` para guardar a mensagem no idioma do
+    usuário; validar ``with_file_lines(xml_with_pre)``; em
+    ``upload/views/reports.py``, ``data["data"]["contrib_full_name"]``,
+    ``data["data"]["ref_id"]`` e ``data["apparent_line"]`` não existem mais:
+    usar ``xml`` (traz o ``@id``), ``line`` e ``related``.
+scielo-tools (``xml_manager/utils.py``)
+    Usa as mesmas chaves de identificação e ``advice``: continuam.
+    Ajustar: o filtro ``has_aff_xref`` lê ``data["contrib_xref"]``, que não
+    existe mais (a verificação de afiliação agora considera o ``<xref
+    ref-type="aff">`` do ``<contrib>``); ``is_unresolved_doi_check`` compara o
+    texto de ``advice`` com ``"Unable to check if "``, que mudou: sem
+    ``doi_api_get`` o Crossref não é consultado (``skip_doi_check`` é ``True``
+    por padrão).
+spsvalidator (``domain/validation.py``)
+    ``_localized_field`` usa ``msg_text``/``adv_text`` e, sem eles, cai em
+    ``message``/``advice``, que já vêm no idioma de ``set_locale`` (chamado
+    em ``app.py``): funciona sem mudança, mas ``_localized_field`` pode ser
+    removida. Os detalhes técnicos (``item``, ``sub_item``,
+    ``validation_type``, ``expected_value``, ``got_value``) continuam.
+    O teste ``test_packtools_locale_sync`` usa um msgid antigo do catálogo
+    (``"Missing <alt-text>. ..."``), que não é mais usado pelas validações.
+
