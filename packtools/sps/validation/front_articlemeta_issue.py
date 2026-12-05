@@ -1,51 +1,50 @@
+"""
+Validação da faixa bibliográfica de ``<article-meta>`` (SPS 1.10):
+``<volume>``, ``<issue>``, ``<supplement>`` e paginação (``<fpage>``,
+``<lpage>``, ``<elocation-id>``).
+
+Cada ``<issue>`` recebe um só resultado de formato: um valor como
+"Suppl. 1" é informado uma vez, com a forma esperada ("suppl 1"), e não
+como pontuação, maiúscula, nomenclatura e formato separadamente.
+"""
+
 import re
 
-from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
-from packtools.sps.validation.utils import build_crossref_max_length_responses, build_response
-from packtools.sps import i18n
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.utils import CROSSREF_MAX_LENGTH
+from packtools.sps.validation.xml_node import node_text, root_of, start_tag
 
+DEFAULT_RULES = {
+    "volume_format_error_level": "CRITICAL",
+    "number_format_error_level": "CRITICAL",
+    "issue_format_error_level": "CRITICAL",
+    "issue_element_uniqueness_error_level": "ERROR",
+    "no_supplement_element_error_level": "CRITICAL",
+    "expected_issues_error_level": "CRITICAL",
+    "pagination_error_level": "CRITICAL",
+    "crossref_max_length_error_level": "CRITICAL",
+    "journal_data": None,
+}
 
-def is_valid_value(value, zero_is_allowed):
-    """
-    Validates if a given value is a valid alphanumeric or numeric value.
-
-    Args:
-        value (str): The value to be validated
-        zero_is_allowed (bool): Whether zero is considered a valid value
-
-    Returns:
-        dict: Contains validation results including:
-            - got: The input value
-            - expected: What was expected
-            - is_valid: Boolean indicating if the value is valid
-    """
-    if value.isdigit():
-        expected = str(int(value))
-        if not zero_is_allowed and expected == "0":
-            return {
-                "got": value,
-                "expected": "alphanumeric value, except 0",
-                "is_valid": False,
-            }
-        return {"got": value, "expected": expected, "is_valid": expected == value}
-    elif value.isalnum():
-        return {"got": value, "expected": value, "is_valid": True}
-    return {"got": value, "expected": "alphanumeric value", "is_valid": False}
-
+ISSUE_FORMS = "4, 4 suppl 1, suppl 1, spe1"
 
 SUPPLEMENT_TERMS = ("suppl", "supl", "supp", "sup", "supplement", "s")
 SPECIAL_TERMS = ("spe", "esp", "nesp", "nspe", "especial", "noesp")
 
+LEADING_ZERO_DIGITS = re.compile(r"(?:(?<=\D)|^)(0\d+)")
+
 
 def parse_issue_value(issue):
     """
-    Parses the content of <issue> tolerating case, punctuation, leading
-    zeros, missing spaces and variant terms for supplement and special
-    issue.
+    Interpreta o conteúdo de ``<issue>`` tolerando maiúsculas, pontuação,
+    zeros à esquerda, falta de espaços e variantes de suplemento e número
+    especial.
 
-    Returns:
-        dict with "number", "kind" ("suppl", "spe" or None) and "value",
-        or None when the content is not recognized
+    Returns
+    -------
+    dict com "number", "kind" ("suppl", "spe" ou None) e "value", ou None
+    se o conteúdo não for reconhecido.
     """
     text = re.sub(r"[^0-9a-z]+", " ", (issue or "").lower())
     text = re.sub(r"(?<=[0-9])(?=[a-z])|(?<=[a-z])(?=[0-9])", " ", text)
@@ -85,9 +84,9 @@ def parse_issue_value(issue):
 
 def format_issue_value(parsed):
     """
-    Returns the <issue> content in the SPS 1.10 format
-    ("4", "4 suppl 1", "suppl 1" or "spe1"), or None when the supplement or
-    special issue number is missing.
+    Retorna o conteúdo de ``<issue>`` na forma do SPS 1.10 ("4",
+    "4 suppl 1", "suppl 1" ou "spe1"), ou None se falta o número do
+    suplemento ou do número especial.
     """
     number, kind, value = parsed["number"], parsed["kind"], parsed["value"]
     if kind and not value:
@@ -99,659 +98,383 @@ def format_issue_value(parsed):
     return number
 
 
-LEADING_ZERO_DIGITS = re.compile(r"(?:(?<=\D)|^)(0\d+)")
-
-
 def remove_leading_zeros(value):
-    """Removes leading zeros from each digit run: "01a" -> "1a", "a01" -> "a1"."""
+    """Remove zeros à esquerda de cada sequência de dígitos: "01a" -> "1a"."""
     return LEADING_ZERO_DIGITS.sub(lambda m: str(int(m.group(1))), value)
 
 
-class IssueValidation:
+def issue_number_and_supplement(issue, supplement=None):
     """
-    Class responsible for validating journal issue metadata in XML format.
-    Performs various checks on volume, number, and supplement information.
+    Retorna (number, supplement) de ``<issue>`` para comparar com os
+    fascículos cadastrados: "4 suppl 1" -> ("4", "1"), "4 suppl" ->
+    ("4", "0"), "spe1" -> ("spe1", None). ``supplement`` (o conteúdo de
+    ``<supplement>``, se houver) prevalece.
     """
+    number = suppl = None
+    parsed = parse_issue_value(issue)
+    if parsed and parsed["kind"] == "spe":
+        number = f"spe{parsed['value'] or ''}"
+    elif parsed:
+        number = parsed["number"]
+        if parsed["kind"] == "suppl":
+            suppl = parsed["value"] or "0"
+    elif issue:
+        number = issue
+    return number, supplement or suppl
 
-    def __init__(self, xml_tree, params):
-        """
-        Initialize with XML tree and validation parameters.
 
-        Args:
-            xml_tree: XML tree containing issue metadata
-            params: Dictionary of validation parameters
-        """
-        self.xml_tree = xml_tree
-        self.article_issue = ArticleMetaIssue(xml_tree)
-        self.params = params
+# ---------------------------------------------------------------------------
+# <volume>
+# ---------------------------------------------------------------------------
 
-    def validate_volume_format(self):
-        """
-        Validates the format of the volume number.
-        Checks if the volume number is a valid non-zero alphanumeric value.
 
-        Args:
-            error_level: Severity level for validation errors
+def validate_volume_format(volume, rules):
+    """
+    ``<volume>``: letras e números, sem zero à esquerda e diferente de zero.
+    """
+    value = node_text(volume)
+    if not value:
+        return None
+    expected = value
+    problem = advice = None
+    if not value.isalnum():
+        expected = "letters and numbers"
+        problem = N_('The content "{value}" of {element} has characters other than letters and numbers')
+        advice = N_("Keep only the volume number in {element}, without punctuation or spaces. Example: <volume>12</volume>")
+    elif value.isdigit() and int(value) == 0:
+        expected = "volume number other than 0"
+        problem = N_('The content "{value}" of {element} is not a valid volume number')
+        advice = N_('Replace "{value}" with the volume number. Zero is not a valid volume')
+    elif remove_leading_zeros(value) != value:
+        expected = remove_leading_zeros(value)
+        problem = N_('The content "{value}" of {element} has leading zeros')
+        advice = N_('Replace "{value}" with "{expected}"')
+    return result(
+        volume,
+        title="issue volume format",
+        item="volume",
+        validation_type="format",
+        is_valid=problem is None,
+        error_level=rules["volume_format_error_level"],
+        problem=problem,
+        advice=advice,
+        params={"value": value, "expected": expected},
+        expected=expected,
+        obtained=value,
+    )
 
-        Returns:
-            dict: Validation response with results
-        """
-        if self.article_issue.volume:
-            result = is_valid_value(self.article_issue.volume, zero_is_allowed=False)
-            return build_response(
-                title="issue volume format",
-                parent={"parent": "article"},
-                item="volume",
-                sub_item=None,
-                validation_type="format",
-                is_valid=result["is_valid"],
-                expected=result["expected"],
-                obtained=result["got"],
-                advice=f'Replace {result["got"]} in <article-meta><volume> with {result["expected"]}',
-                advice_text=i18n._("Replace {obtained} in <article-meta><volume> with {expected}"),
-                advice_params={
-                    "obtained": result["got"],
-                    "expected": result["expected"],
-                },
-                data=self.article_issue.data,
-                error_level=self.params["volume_format_error_level"],
-                element_name="article-meta",
-                sub_element_name="volume"
+
+# ---------------------------------------------------------------------------
+# <issue>
+# ---------------------------------------------------------------------------
+
+
+def _check_issue(value):
+    """
+    Retorna (is_valid, expected, problem, advice, error_level_key) para o
+    conteúdo de ``<issue>``.
+    """
+    parsed = parse_issue_value(value)
+    if parsed is None:
+        # número não numérico, como "4a"
+        expected = remove_leading_zeros(value.lower())
+        if expected.isalnum() and expected == value:
+            return True, value, None, None, "number_format_error_level"
+        if expected.isalnum():
+            return (
+                False,
+                expected,
+                N_('The content "{value}" of {element} does not follow the SPS format'),
+                N_('Replace "{value}" with "{expected}"'),
+                "number_format_error_level",
             )
-
-    def validate_number_format(self):
-        """
-        Validates the format of the issue number.
-        Checks if the issue number is a valid non-zero alphanumeric value.
-
-        Args:
-            error_level: Severity level for validation errors
-
-        Returns:
-            dict: Validation response with results
-        """
-        number = self.article_issue.number
-        issue = self.article_issue.issue
-        if (
-            not number
-            and issue
-            and self._is_regular_issue_number()
-            and remove_leading_zeros(issue) != issue
-        ):
-            number = issue
-        if number:
-            result = is_valid_value(number, zero_is_allowed=False)
-            if result["is_valid"] and self._is_regular_issue_number():
-                expected = remove_leading_zeros(result["got"])
-                result = {
-                    "got": result["got"],
-                    "expected": expected,
-                    "is_valid": expected == result["got"],
-                }
-            return build_response(
-                title="issue number format",
-                parent={"parent": "article"},
-                item="number",
-                sub_item=None,
-                validation_type="format",
-                is_valid=result["is_valid"],
-                expected=result["expected"],
-                obtained=result["got"],
-                advice=f'Replace {result["got"]} in <article-meta><issue> with {result["expected"]}',
-                advice_text=i18n._("Replace {obtained} in <article-meta><issue> with {expected}"),
-                advice_params={
-                    "obtained": result["got"],
-                    "expected": result["expected"],
-                },
-                data=self.article_issue.data,
-                error_level=self.params["number_format_error_level"],
-                element_name="article-meta",
-                sub_element_name="issue"
-            )
-
-    def _is_regular_issue_number(self):
         return (
-            parse_issue_value(self.article_issue.issue) is None
-            and not self.article_issue.parsed_issue.get("type")
+            False,
+            ISSUE_FORMS,
+            N_('The content "{value}" of {element} is not an issue number, supplement or special issue in the SPS format'),
+            N_('Use only lowercase letters and numbers, without punctuation, in one of the forms: "4" (issue number), "4 suppl 1" (supplement of issue 4), "suppl 1" (supplement of the volume) or "spe1" (special issue)'),
+            "issue_format_error_level",
         )
 
-    def validate_supplement_format(self):
-        """
-        Validates the format of the supplement number.
-        Unlike volume and issue, supplement can be zero.
+    if not parsed["kind"]:
+        if parsed["number"] == "0":
+            return (
+                False,
+                "issue number other than 0",
+                N_('The content "{value}" of {element} is not a valid issue number'),
+                N_('Replace "{value}" with the issue number. If the document has no issue number, remove {element}'),
+                "number_format_error_level",
+            )
+        expected = parsed["number"]
+        return (
+            expected == value,
+            expected,
+            N_('The content "{value}" of {element} does not follow the SPS format'),
+            N_('Replace "{value}" with "{expected}"'),
+            "number_format_error_level",
+        )
 
-        Args:
-            error_level: Severity level for validation errors
+    expected = format_issue_value(parsed)
+    if not expected:
+        if parsed["kind"] == "spe":
+            expected = "speN"
+        elif parsed["number"]:
+            expected = f"{parsed['number']} suppl N"
+        else:
+            expected = "suppl N"
+        return (
+            False,
+            expected,
+            N_('{element} does not have the number of the supplement or special issue'),
+            N_('Add the number of the supplement or special issue in {element}, in the form "{expected}", where N is the number'),
+            "issue_format_error_level",
+        )
+    if parsed["kind"] == "spe" and parsed["number"]:
+        return (
+            False,
+            expected,
+            N_('The content "{value}" of {element} has the issue number {number} together with a special issue, which SPS does not provide for'),
+            N_('Remove the issue number {number} and replace "{value}" with "{expected}"'),
+            "issue_format_error_level",
+        )
+    return (
+        expected == value,
+        expected,
+        N_('The content "{value}" of {element} does not follow the SPS format'),
+        N_('Replace "{value}" with "{expected}"'),
+        "issue_format_error_level",
+    )
 
-        Returns:
-            dict: Validation response with results
-        """
-        if self.article_issue.suppl:
-            result = is_valid_value(self.article_issue.suppl, zero_is_allowed=True)
-            return build_response(
-                title="supplement format",
-                parent={"parent": "article"},
-                item="supplement",
-                sub_item=None,
+
+def validate_issue_format(issue, rules):
+    """
+    ``<issue>``: número ("4"), suplemento ("4 suppl 1", "suppl 1") ou número
+    especial ("spe1"), em minúsculas, sem pontuação e sem zero à esquerda.
+    """
+    value = node_text(issue)
+    if not value:
+        return None
+    is_valid, expected, problem, advice, level = _check_issue(value)
+    parsed = parse_issue_value(value) or {}
+    return result(
+        issue,
+        title="issue format",
+        item="issue",
+        validation_type="format",
+        is_valid=is_valid,
+        error_level=rules[level],
+        problem=problem,
+        advice=advice,
+        params={
+            "value": value,
+            "expected": expected,
+            "number": parsed.get("number"),
+        },
+        expected=expected,
+        obtained=value,
+    )
+
+
+def validate_issue_occurs_once(article_meta, rules):
+    """``<article-meta>`` tem no máximo um ``<issue>``."""
+    yield from checks.at_most_one(
+        article_meta,
+        "issue",
+        rules["issue_element_uniqueness_error_level"],
+        title="issue element uniqueness",
+    )
+
+
+def validate_article_meta_has_no_supplement(article_meta, rules):
+    """
+    ``<supplement>`` não é usado em ``<article-meta>``: o suplemento é
+    identificado em ``<issue>``.
+    """
+    yield from checks.forbidden(
+        article_meta,
+        "supplement",
+        rules["no_supplement_element_error_level"],
+        title="supplement element not allowed",
+        advice=N_('Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>'),
+    )
+
+
+# ---------------------------------------------------------------------------
+# fascículo cadastrado
+# ---------------------------------------------------------------------------
+
+
+def _issue_label(issue):
+    parts = [
+        f"{name} {issue.get(key)}"
+        for key, name in (("volume", "volume"), ("number", "number"), ("supplement", "supplement"))
+        if issue.get(key)
+    ]
+    return ", ".join(parts) or "-"
+
+
+def _normalized(issue):
+    return tuple(issue.get(key) or None for key in ("volume", "number", "supplement"))
+
+
+def validate_issue_is_registered(article_meta, rules):
+    """
+    O fascículo (``<volume>``, ``<issue>``) deve estar entre os cadastrados
+    para o periódico (``journal_data["issues"]``). Sem a lista, não há
+    resultado.
+    """
+    registered = (rules.get("journal_data") or {}).get("issues")
+    if not registered:
+        return None
+    volume = article_meta.find("volume")
+    issue = article_meta.find("issue")
+    supplement = article_meta.find("supplement")
+    number, suppl = issue_number_and_supplement(node_text(issue), node_text(supplement))
+    obtained = {"volume": node_text(volume), "number": number, "supplement": suppl}
+    is_valid = _normalized(obtained) in {_normalized(item) for item in registered}
+    node = next((n for n in (issue, volume) if n is not None), article_meta)
+    return result(
+        node,
+        title="registered issue",
+        item="volume, number, supplement",
+        validation_type="value in list",
+        is_valid=is_valid,
+        error_level=rules["expected_issues_error_level"],
+        problem=N_("The issue identified by <volume> and <issue> ({issue}) is not registered for this journal"),
+        advice=N_("Check the content of <volume> and <issue>. The registered issues are: {registered}"),
+        params={
+            "issue": _issue_label(obtained),
+            "registered": "; ".join(_issue_label(item) for item in registered),
+        },
+        expected=registered,
+        obtained=obtained,
+        related=[n for n in (volume, issue) if n is not None and n is not node],
+    )
+
+
+# ---------------------------------------------------------------------------
+# paginação
+# ---------------------------------------------------------------------------
+
+
+def validate_article_meta_has_pagination(article_meta, rules):
+    """
+    O artigo deve ter ``<elocation-id>`` ou ``<fpage>`` e ``<lpage>``. Sem
+    ``<volume>`` e ``<issue>`` (ahead of print), a paginação não é exigida.
+    """
+    elocation = article_meta.find("elocation-id")
+    fpage = article_meta.find("fpage")
+    lpage = article_meta.find("lpage")
+    has = {
+        "elocation": bool(node_text(elocation)),
+        "fpage": bool(node_text(fpage)),
+        "lpage": bool(node_text(lpage)),
+    }
+    in_issue = bool(node_text(article_meta.find("volume")) or node_text(article_meta.find("issue")))
+
+    node, problem, advice = article_meta, None, None
+    if has["elocation"] or (has["fpage"] and has["lpage"]):
+        pass
+    elif has["fpage"]:
+        node = fpage
+        problem = N_("{element} has no corresponding <lpage>")
+        advice = N_("Add the last page after {element}. Example: <fpage>12</fpage><lpage>20</lpage>")
+    elif has["lpage"]:
+        node = lpage
+        problem = N_("{element} has no corresponding <fpage>")
+        advice = N_("Add the first page before {element}. Example: <fpage>12</fpage><lpage>20</lpage>")
+    elif in_issue:
+        problem = N_("{element} has neither <elocation-id> nor <fpage> and <lpage>")
+        advice = N_("Add the electronic location of the article (<elocation-id>e123</elocation-id>) or its first and last pages (<fpage>12</fpage><lpage>20</lpage>)")
+
+    return result(
+        node,
+        title="Pagination",
+        item="elocation-id | fpage / lpage",
+        sub_item="elocation-id | fpage / lpage",
+        validation_type="match",
+        is_valid=problem is None,
+        error_level=rules["pagination_error_level"],
+        problem=problem,
+        advice=advice,
+        expected="elocation-id or fpage and lpage",
+        obtained=", ".join(
+            start_tag(n) for n in (elocation, fpage, lpage) if n is not None
+        ) or None,
+        related=[n for n in (elocation, fpage, lpage) if n is not None and n is not node],
+    )
+
+
+# ---------------------------------------------------------------------------
+# limite do Crossref
+# ---------------------------------------------------------------------------
+
+
+def validate_crossref_max_length(article_meta, rules):
+    """
+    ``<volume>``, ``<issue>``, ``<fpage>`` e ``<lpage>`` não podem exceder o
+    tamanho aceito pelo Crossref no depósito do DOI.
+    """
+    for name in ("volume", "issue", "fpage", "lpage"):
+        for node in article_meta.findall(name):
+            value = node_text(node)
+            if not value or len(value) <= CROSSREF_MAX_LENGTH:
+                continue
+            yield result(
+                node,
+                title="max length",
+                item="article-meta",
+                sub_item=name,
                 validation_type="format",
-                is_valid=result["is_valid"],
-                expected=result["expected"],
-                obtained=result["got"],
-                advice=f'Replace {result["got"]} in <article-meta><supplement> with {result["expected"]}',
-                advice_text=i18n._("Replace {obtained} in <article-meta><supplement> with {expected}"),
-                advice_params={
-                    "obtained": result["got"],
-                    "expected": result["expected"],
-                },
-                data=self.article_issue.data,
-                error_level=self.params["supplement_format_error_level"],
-                element_name="article-meta",
-                sub_element_name="supplement"
-            )
-
-    def validate_issue_format(self):
-        """
-        Validates special issue or supplement format.
-
-        SPS 1.10 accepts "4 suppl 1", "suppl 1" and "spe1" for supplement and
-        special issue, always with the supplement or special issue number.
-
-        Returns:
-            dict: Validation response, or None when <issue> has only the
-            issue number (validated by validate_number_format)
-        """
-        issue = self.article_issue.issue
-        if not issue:
-            return None
-
-        parsed_issue = self.article_issue.parsed_issue
-        got_number = parsed_issue.get("number")
-        got_type_value = parsed_issue.get("type_value")
-        if not (got_type_value or "").isdigit():
-            got_type_value = "N"
-
-        parsed = parse_issue_value(issue)
-        if parsed and not parsed["kind"]:
-            return None
-        if not parsed and not parsed_issue.get("type"):
-            return None
-
-        formatted = parsed and format_issue_value(parsed)
-        missing_number = bool(parsed) and not formatted
-        if formatted:
-            expected = [formatted]
-        elif missing_number:
-            if parsed["kind"] == "spe":
-                expected = ["speN"]
-            elif parsed["number"]:
-                expected = [f'{parsed["number"]} suppl N']
-            else:
-                expected = ["suppl N"]
-        elif "spe" in issue.lower():
-            expected = [f"spe{got_type_value}"]
-        elif "sup" in issue.lower():
-            if got_number:
-                expected = [f"{got_number} suppl {got_type_value}"]
-            else:
-                expected = [f"suppl {got_type_value}"]
-        else:
-            if got_number:
-                expected = [
-                    f"{got_number} suppl {got_type_value}",
-                    f"spe{got_type_value}",
-                ]
-            else:
-                expected = [f"suppl {got_type_value}", f"spe{got_type_value}"]
-
-        is_valid = bool(formatted) and issue.strip() == formatted
-
-        if is_valid:
-            advice = None
-            advice_text = None
-            advice_params = None
-        elif parsed and parsed["kind"] == "spe" and parsed["number"]:
-            number = parsed["number"]
-            advice = (
-                f"The SPS does not provide for an issue number together with a special issue. "
-                f"Remove {number} from <article-meta><issue>{issue}</issue> and use {expected[0]}"
-            )
-            advice_text = i18n._(
-                "The SPS does not provide for an issue number together with a special issue. "
-                "Remove {number} from <article-meta><issue>{issue}</issue> and use {expected}"
-            )
-            advice_params = {"number": number, "issue": issue, "expected": expected[0]}
-        elif missing_number:
-            advice = (
-                f"Add the supplement or special issue number to "
-                f"<article-meta><issue>{issue}</issue>. Expected format: {expected}"
-            )
-            advice_text = i18n._(
-                "Add the supplement or special issue number to "
-                "<article-meta><issue>{issue}</issue>. Expected format: {expected}"
-            )
-            advice_params = {"issue": issue, "expected": expected}
-        else:
-            advice = f"Replace {issue} in <article-meta><issue> with one of {expected}"
-            advice_text = i18n._("Replace {issue} in <article-meta><issue> with one of {expected}")
-            advice_params = {"issue": issue, "expected": expected}
-
-        return build_response(
-            title="special or supplement",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item="special or supplement",
-            validation_type="format",
-            is_valid=is_valid,
-            expected=expected,
-            obtained=parsed_issue,
-            advice=advice,
-            advice_text=advice_text,
-            advice_params=advice_params,
-            data={"issue": issue},
-            error_level=self.params["issue_format_error_level"],
-        )
-
-    def validate_expected_issues(self):
-        """
-        Validates if the issue exists in the list of expected issues.
-
-        Args:
-            expected_issues: List of valid issues
-            error_level: Severity level for validation errors
-
-        Returns:
-            dict: Validation response with results
-        """
-        issue = {
-            "volume": self.article_issue.volume,
-            "number": self.article_issue.number,
-            "supplement": self.article_issue.suppl,
-        }
-        try:
-            expected_issues = self.params["journal_data"]["issues"]
-        except (KeyError, TypeError) as e:
-            expected_issues = None 
-
-        if not expected_issues:
-            return build_response(
-                title="registered issue",
-                parent={"parent": "article"},
-                item="volume, number, supplement",
-                sub_item=None,
-                validation_type="value in list",
                 is_valid=False,
-                expected="Journal issue registered in title manager or scielo manager or core",
-                obtained=issue,
-                advice="Unable to check if issue is registered",
-                message_text=i18n._(
-                    "Got {issue}, but the registered journal issue could not "
-                    "be checked"
-                ),
-                message_params={"issue": issue},
-                advice_text=i18n._("Unable to check if issue is registered"),
-                advice_params={},
-                data=issue,
-                error_level="WARNING",
+                error_level=rules["crossref_max_length_error_level"],
+                problem=N_("{element} has {length} characters, but Crossref accepts at most {max_length}"),
+                advice=N_("Shorten the content of {element} to at most {max_length} characters"),
+                params={
+                    "length": len(value),
+                    "max_length": CROSSREF_MAX_LENGTH,
+                    "name": name,
+                },
+                expected=f"<{name}> with at most {CROSSREF_MAX_LENGTH} characters",
+                obtained=value,
             )
 
-        return build_response(
-            title="registered issue",
-            parent={"parent": "article"},
-            item="volume, number, supplement",
-            sub_item=None,
-            validation_type="value in list",
-            is_valid=issue in expected_issues,
-            expected=expected_issues,
-            obtained=issue,
-            advice=f'Replace {issue} in <article-meta> with one of {expected_issues}',
-            advice_text=i18n._("Replace {issue} in <article-meta> with one of {expected_issues}"),
-            advice_params={
-                "issue": issue,
-                "expected_issues": expected_issues,
-            },
-            data=issue,
-            error_level=self.params["expected_issues_error_level"],
-        )
 
-    def validate_issue_element_uniqueness(self):
-        """
-        Validates that <issue> element appears at most once in <article-meta>.
-        According to SPS 1.10, only one <issue> element is allowed.
+def _article_meta(xml_tree):
+    return root_of(xml_tree).find("front/article-meta")
 
-        Returns:
-            dict: Validation response with results
-        """
-        issue_elements = self.xml_tree.findall(".//front/article-meta/issue")
-        count = len(issue_elements)
-        is_valid = count <= 1
-        
-        return build_response(
-            title="issue element uniqueness",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item=None,
-            validation_type="unique",
-            is_valid=is_valid,
-            expected="at most one <issue> element in <article-meta>",
-            obtained=f"{count} <issue> element(s) found",
-            advice=f"Remove duplicate <issue> elements from <article-meta>. Found {count} elements, expected at most 1.",
-            advice_text=i18n._("Remove duplicate <issue> elements from <article-meta>. Found {count} elements, expected at most 1."),
-            advice_params={"count": count},
-            data={"issue_count": count, "issue_values": [elem.text for elem in issue_elements]},
-            error_level=self.params.get("issue_element_uniqueness_error_level", "ERROR"),
-        )
 
-    def validate_issue_no_punctuation(self):
-        """
-        Validates that <issue> value does not contain punctuation marks.
-        According to SPS 1.10, punctuation like . , - / : ; are not allowed.
+class IssueValidation:
+    """Valida ``<volume>``, ``<issue>`` e ``<supplement>`` de ``<article-meta>``."""
 
-        Returns:
-            dict: Validation response with results
-        """
-        if not self.article_issue.issue:
-            return None
-            
-        issue_value = self.article_issue.issue
-        # Check for common punctuation marks
-        punctuation_marks = ['.', ',', '-', '/', ':', ';', '!', '?', '(', ')', '[', ']', '{', '}', '"', "'"]
-        found_punctuation = [p for p in punctuation_marks if p in issue_value]
-        is_valid = len(found_punctuation) == 0
-        
-        return build_response(
-            title="issue value without punctuation",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected="issue value without punctuation marks",
-            obtained=issue_value,
-            advice=f"Remove punctuation marks {found_punctuation} from <issue> value '{issue_value}'",
-            advice_text=i18n._("Remove punctuation marks {found_punctuation} from <issue> value '{issue_value}'"),
-            advice_params={
-                "found_punctuation": found_punctuation,
-                "issue_value": issue_value,
-            },
-            data={"issue": issue_value, "punctuation_found": found_punctuation},
-            error_level=self.params.get("issue_no_punctuation_error_level", "ERROR"),
-        )
-
-    def validate_issue_no_uppercase(self):
-        """
-        Validates that <issue> value does not contain uppercase letters.
-        According to SPS 1.10, all letters must be lowercase.
-
-        Returns:
-            dict: Validation response with results
-        """
-        if not self.article_issue.issue:
-            return None
-            
-        issue_value = self.article_issue.issue
-        has_uppercase = any(c.isupper() for c in issue_value)
-        is_valid = not has_uppercase
-        
-        return build_response(
-            title="issue value without uppercase",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected="issue value in lowercase only",
-            obtained=issue_value,
-            advice=f"Convert uppercase letters to lowercase in <issue> value '{issue_value}'. Expected: '{issue_value.lower()}'",
-            advice_text=i18n._("Convert uppercase letters to lowercase in <issue> value '{issue_value}'. Expected: '{expected}'"),
-            advice_params={
-                "issue_value": issue_value,
-                "expected": issue_value.lower(),
-            },
-            data={"issue": issue_value, "expected": issue_value.lower()},
-            error_level=self.params.get("issue_no_uppercase_error_level", "ERROR"),
-        )
-
-    def validate_issue_supplement_nomenclature(self):
-        """
-        Validates that supplement uses correct nomenclature 'suppl'.
-        According to SPS 1.10, must use 'suppl' not 'supl', 'supplement', 'sup'.
-
-        Returns:
-            dict: Validation response with results
-        """
-        if not self.article_issue.issue:
-            return None
-            
-        issue_value = self.article_issue.issue
-        issue_lower = issue_value.lower()
-        
-        # Check if issue contains supplement-related terms
-        if "sup" not in issue_lower:
-            return None
-            
-        # Check for invalid supplement nomenclatures using regex
-        invalid_patterns = []
-        
-        # Check for specific invalid patterns
-        if re.search(r'\bsupl\b', issue_lower):
-            invalid_patterns.append('supl')
-        if re.search(r'\bsupplement\b', issue_lower):
-            invalid_patterns.append('supplement')
-        if re.search(r'\bsup\b', issue_lower):
-            invalid_patterns.append('sup')
-            
-        is_valid = len(invalid_patterns) == 0
-        
-        return build_response(
-            title="issue supplement nomenclature",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item="supplement nomenclature",
-            validation_type="format",
-            is_valid=is_valid,
-            expected="supplement nomenclature as 'suppl'",
-            obtained=issue_value,
-            advice=f"Use 'suppl' for supplement nomenclature in <issue> value '{issue_value}'. Invalid terms found: {invalid_patterns}",
-            advice_text=i18n._("Use 'suppl' for supplement nomenclature in <issue> value '{issue_value}'. Invalid terms found: {invalid_patterns}"),
-            advice_params={
-                "issue_value": issue_value,
-                "invalid_patterns": invalid_patterns,
-            },
-            data={"issue": issue_value, "invalid_terms": invalid_patterns},
-            error_level=self.params.get("issue_supplement_nomenclature_error_level", "ERROR"),
-        )
-
-    def validate_issue_special_nomenclature(self):
-        """
-        Validates that special issues use correct nomenclature 'spe'.
-        According to SPS 1.10, must use 'spe' not 'esp', 'nesp', 'nspe', 'especial', 'noesp'.
-
-        Returns:
-            dict: Validation response with results
-        """
-        if not self.article_issue.issue:
-            return None
-            
-        issue_value = self.article_issue.issue
-        issue_lower = issue_value.lower()
-        
-        tokens = issue_lower.split()
-
-        # Match invalid indicators anchored at the start of each whitespace-separated
-        # token (longest alternative first) to avoid two problems with plain substring
-        # matching: (1) double-matches where a longer indicator also contains a shorter
-        # one (e.g. 'nspe1' should report only 'nspe', not also 'esp'); (2) false
-        # positives where an unrelated token happens to contain the indicator as an
-        # internal substring (e.g. 'resp1' must not match 'esp').
-        indicator_pattern = re.compile(
-            r'^(especial|noesp|nspe|nesp|esp)([0-9a-z]*)?$'
-        )
-
-        found_invalid = []
-        for token in tokens:
-            match = indicator_pattern.match(token)
-            if match:
-                found_invalid.append(match.group(1))
-
-        # If no invalid indicators found and 'spe' is not present, not a special issue
-        if not found_invalid and 'spe' not in issue_lower:
-            return None
-            
-        is_valid = len(found_invalid) == 0
-        
-        return build_response(
-            title="issue special nomenclature",
-            parent={"parent": "article"},
-            item="issue",
-            sub_item="special issue nomenclature",
-            validation_type="format",
-            is_valid=is_valid,
-            expected="special issue nomenclature as 'spe'",
-            obtained=issue_value,
-            advice=f"Use 'spe' for special issue nomenclature in <issue> value '{issue_value}'. Invalid terms found: {found_invalid}",
-            advice_text=i18n._("Use 'spe' for special issue nomenclature in <issue> value '{issue_value}'. Invalid terms found: {found_invalid}"),
-            advice_params={
-                "issue_value": issue_value,
-                "found_invalid": found_invalid,
-            },
-            data={"issue": issue_value, "invalid_terms": found_invalid},
-            error_level=self.params.get("issue_special_nomenclature_error_level", "ERROR"),
-        )
-
-    def validate_no_supplement_element(self):
-        """
-        Validates that <supplement> element does not exist in <article-meta>.
-        According to SPS 1.10, <supplement> is not allowed in <article-meta>.
-        Supplements should be identified in <issue> element instead.
-
-        Returns:
-            dict: Validation response with results
-        """
-        supplement_elements = self.xml_tree.findall(".//front/article-meta/supplement")
-        count = len(supplement_elements)
-        is_valid = count == 0
-        
-        return build_response(
-            title="supplement element not allowed",
-            parent={"parent": "article"},
-            item="supplement",
-            sub_item=None,
-            validation_type="unexpected",
-            is_valid=is_valid,
-            expected="no <supplement> element in <article-meta>",
-            obtained=f"{count} <supplement> element(s) found",
-            advice="Remove <supplement> element(s) from <article-meta>. Use <issue> element to indicate supplements (e.g., '4 suppl 1').",
-            advice_text=i18n._("Remove <supplement> element(s) from <article-meta>. Use <issue> element to indicate supplements (e.g., '4 suppl 1')."),
-            advice_params={},
-            data={"supplement_count": count, "supplement_values": [elem.text for elem in supplement_elements]},
-            error_level=self.params.get("no_supplement_element_error_level", "CRITICAL"),
-        )
-
-    def validate_crossref_max_length(self):
-        """
-        Validates that <volume>, <issue>, <fpage> and <lpage> in <article-meta>
-        do not exceed the length accepted by Crossref for the DOI deposit.
-
-        Yields:
-            dict: Validation response for each element above the limit
-        """
-        yield from build_crossref_max_length_responses(
-            values=[
-                ("volume", self.article_issue.volume),
-                ("issue", self.article_issue.issue),
-                ("fpage", self.article_issue.fpage),
-                ("lpage", self.article_issue.lpage),
-            ],
-            location="<article-meta>",
-            parent={"parent": "article"},
-            item="article-meta",
-            data=self.article_issue.data,
-            error_level=self.params.get("crossref_max_length_error_level", "CRITICAL"),
-        )
+    def __init__(self, xml_tree, params=None):
+        self.xml_tree = xml_tree
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
-        """
-        Performs all validation checks for the issue.
-        Yields validation results for volume, number, supplement formats
-        and checks against expected issues.
-
-        Raises:
-            MissingJournalDataException: If journal_data is missing from params
-        """
-        yield self.validate_volume_format()
-        yield self.validate_number_format()
-        yield self.validate_supplement_format()
-        yield self.validate_issue_format()
-        yield self.validate_expected_issues()
-        # New SPS 1.10 validations for <issue> element
-        yield self.validate_issue_element_uniqueness()
-        yield self.validate_issue_no_punctuation()
-        yield self.validate_issue_no_uppercase()
-        yield self.validate_issue_supplement_nomenclature()
-        yield self.validate_issue_special_nomenclature()
-        yield self.validate_no_supplement_element()
-        yield from self.validate_crossref_max_length()
+        article_meta = _article_meta(self.xml_tree)
+        if article_meta is None:
+            return
+        rules = self.params
+        for volume in article_meta.findall("volume"):
+            yield validate_volume_format(volume, rules)
+        for issue in article_meta.findall("issue"):
+            yield validate_issue_format(issue, rules)
+        yield from validate_issue_occurs_once(article_meta, rules)
+        yield from validate_article_meta_has_no_supplement(article_meta, rules)
+        yield validate_issue_is_registered(article_meta, rules)
+        yield from validate_crossref_max_length(article_meta, rules)
 
 
 class PaginationValidation:
-    """
-    Class responsible for validating article pagination information.
-    Checks for proper page numbering or electronic location ID.
-    """
+    """Valida a paginação de ``<article-meta>``."""
 
-    def __init__(self, xml_tree, params):
-        """
-        Initialize with XML tree containing pagination data.
-
-        Args:
-            xml_tree: XML tree with article metadata
-        """
+    def __init__(self, xml_tree, params=None):
         self.xml_tree = xml_tree
-        self.issue = ArticleMetaIssue(xml_tree)
-        self.params = params
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
-        """
-        Validates pagination format according to SPS rules.
-        Article must have either:
-        - Electronic location ID (e_location), or
-        - Both first page (fpage) and last page (lpage), or
-        - Neither if it's an ahead-of-print article
-
-        Args:
-            error_level: Severity level for validation errors
-
-        Returns:
-            dict: Validation response if validation fails
-        """
-        e_location = bool(self.issue.elocation_id)
-        fpage = bool(self.issue.fpage)
-        lpage = bool(self.issue.lpage)
-        volume = bool(self.issue.volume)
-        number = bool(self.issue.number)
-
-        is_valid = False
-        if e_location or (fpage and lpage):
-            is_valid = True
-        elif not e_location and not fpage and not lpage:
-            if volume or number:
-                is_valid = False
-            else:
-                # ahead of print article - no pagination needed
-                is_valid = True
-
-        return build_response(
-            title="Pagination",
-            parent={"parent": "article"},
-            item="elocation-id | fpage / lpage",
-            sub_item="elocation-id | fpage / lpage",
-            validation_type="match",
-            is_valid=is_valid,
-            expected="elocation id or first and last pages",
-            obtained=f"elocation-id: {self.issue.elocation_id}, fpage: {self.issue.fpage}, lpage: {self.issue.lpage}",
-            advice="Mark elocation id with <elocation-id> or first page with <fpage> and last page with <lpage>",
-            advice_text=i18n._("Mark elocation id with <elocation-id> or first page with <fpage> and last page with <lpage>"),
-            advice_params={},
-            data=self.issue.data,
-            error_level=self.params["pagination_error_level"],
-        )
+        article_meta = _article_meta(self.xml_tree)
+        if article_meta is None:
+            return None
+        return validate_article_meta_has_pagination(article_meta, self.params)

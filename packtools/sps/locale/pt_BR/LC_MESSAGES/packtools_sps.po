@@ -1974,3 +1974,246 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Linha {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} não tem o atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Acrescente o atributo {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} não tem {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Acrescente {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "O conteúdo \"{value}\" de {element} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Preencha {element} com um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que também é usado na(s) linha(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} deve ser usado uma única vez. Altere \"{value}\" para que seja diferente em cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} faz referência a \"{rid}\", mas não existe elemento com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique se \"{rid}\" está escrito exatamente como o id do elemento referenciado. Se esse elemento não existir, acrescente-o com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tem {count} {child}, mas só é permitido um"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenha apenas um {child} em {container} (linhas {lines}): junte os conteúdos ou remova os excedentes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} não é permitido em {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has characters other than letters and numbers"
+msgstr "O conteúdo \"{value}\" de {element} tem caracteres que não são letras nem números"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Keep only the volume number in {element}, without punctuation or spaces. Example: <volume>12</volume>"
+msgstr "Mantenha em {element} apenas o número do volume, sem pontuação nem espaços. Exemplo: <volume>12</volume>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid volume number"
+msgstr "O conteúdo \"{value}\" de {element} não é um número de volume válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the volume number. Zero is not a valid volume"
+msgstr "Substitua \"{value}\" pelo número do volume. Zero não é um volume válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has leading zeros"
+msgstr "O conteúdo \"{value}\" de {element} tem zeros à esquerda"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with \"{expected}\""
+msgstr "Substitua \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the SPS format"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato do SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not an issue number, supplement or special issue in the SPS format"
+msgstr "O conteúdo \"{value}\" de {element} não é um número, suplemento ou número especial no formato do SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Use only lowercase letters and numbers, without punctuation, in one of the forms: \"4\" (issue number), \"4 suppl 1\" (supplement of issue 4), \"suppl 1\" (supplement of the volume) or \"spe1\" (special issue)"
+msgstr "Use apenas letras minúsculas e números, sem pontuação, em uma das formas: \"4\" (número do fascículo), \"4 suppl 1\" (suplemento do número 4), \"suppl 1\" (suplemento do volume) ou \"spe1\" (número especial)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid issue number"
+msgstr "O conteúdo \"{value}\" de {element} não é um número de fascículo válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the issue number. If the document has no issue number, remove {element}"
+msgstr "Substitua \"{value}\" pelo número do fascículo. Se o documento não tem número, remova {element}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} does not have the number of the supplement or special issue"
+msgstr "{element} não tem o número do suplemento ou do número especial"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the number of the supplement or special issue in {element}, in the form \"{expected}\", where N is the number"
+msgstr "Acrescente o número do suplemento ou do número especial em {element}, na forma \"{expected}\", em que N é o número"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has the issue number {number} together with a special issue, which SPS does not provide for"
+msgstr "O conteúdo \"{value}\" de {element} tem o número {number} junto com número especial, o que o SPS não prevê"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove the issue number {number} and replace \"{value}\" with \"{expected}\""
+msgstr "Remova o número {number} e substitua \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The issue identified by <volume> and <issue> ({issue}) is not registered for this journal"
+msgstr "O fascículo identificado por <volume> e <issue> ({issue}) não está cadastrado para este periódico"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Check the content of <volume> and <issue>. The registered issues are: {registered}"
+msgstr "Confira o conteúdo de <volume> e <issue>. Os fascículos cadastrados são: {registered}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <lpage>"
+msgstr "{element} não tem o <lpage> correspondente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the last page after {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Acrescente a última página depois de {element}. Exemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <fpage>"
+msgstr "{element} não tem o <fpage> correspondente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the first page before {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Acrescente a primeira página antes de {element}. Exemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has neither <elocation-id> nor <fpage> and <lpage>"
+msgstr "{element} não tem <elocation-id> nem <fpage> e <lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Add the electronic location of the article (<elocation-id>e123</elocation-id>) or its first and last pages (<fpage>12</fpage><lpage>20</lpage>)"
+msgstr "Acrescente a localização eletrônica do artigo (<elocation-id>e123</elocation-id>) ou a primeira e a última páginas (<fpage>12</fpage><lpage>20</lpage>)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has {length} characters, but Crossref accepts at most {max_length}"
+msgstr "{element} tem {length} caracteres, mas o Crossref aceita no máximo {max_length}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Shorten the content of {element} to at most {max_length} characters"
+msgstr "Reduza o conteúdo de {element} para no máximo {max_length} caracteres"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>"
+msgstr "Remova {element} de {container} e identifique o suplemento em <issue>. Exemplo: <issue>4 suppl 1</issue>"

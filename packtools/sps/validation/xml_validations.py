@@ -214,8 +214,10 @@ def validate_inline_equations(xmltree, params):
 
 
 def validate_bibliographic_strip(xmltree, params):
-    rules = {}
-    rules.update(params)
+    rules = {
+        **params.get("front_articlemeta_issue_rules", {}),
+        "journal_data": params.get("journal_data"),
+    }
 
     validator = IssueValidation(xmltree, rules)
     yield from validator.validate()
