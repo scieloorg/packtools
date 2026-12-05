@@ -195,16 +195,9 @@ class I18nMessageRenderingTest(unittest.TestCase):
 
                 result = Context().run(validate)
 
-                self.assertEqual(
-                    'Line 3: <sec sec-type="methods"> does not have a title, '
-                    "which is required for accessibility",
-                    result["message"],
-                )
-                self.assertEqual(translated_message, render_message(result))
-                self.assertEqual(
-                    translated_advice,
-                    result["adv_text"].format(**result["adv_params"]),
-                )
+                # message e advice já vêm no idioma ativo
+                self.assertEqual(translated_message, result["message"])
+                self.assertEqual(translated_advice, result["advice"])
 
     def test_fallback_normalizes_nested_display_values_only(self):
         from packtools.sps.validation.utils import build_response
