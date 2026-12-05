@@ -507,18 +507,9 @@ class I18nTest(unittest.TestCase):
 
         result = Context().run(validate)
 
-        self.assertEqual(
-            "Linha {line}: {element} não tem {child}",
-            result["msg_text"],
-        )
-        self.assertEqual(
-            "Acrescente {example} dentro de {element}",
-            result["adv_text"],
-        )
-        self.assertEqual(
-            "Linha 1: <front> não tem <journal-meta>",
-            result["msg_text"].format(**result["msg_params"]),
-        )
+        # message e advice já vêm no idioma ativo
+        self.assertEqual("Linha 1: <front> não tem <journal-meta>", result["message"])
+        self.assertEqual("Acrescente <journal-meta> dentro de <front>", result["advice"])
 
     def test_catalogs_translate_earlier_sps_version_advice(self):
         from packtools.sps.validation.article_and_subarticles import (
@@ -671,19 +662,11 @@ class I18nTest(unittest.TestCase):
 
         result = Context().run(validate)
 
+        self.assertTrue(result["message"].startswith("Línea "))
+        self.assertIn('El contenido "invalid" de', result["message"])
         self.assertEqual(
-            'Línea {line}: El contenido "{value}" de {element} no sigue el formato {format}',
-            result["msg_text"],
-        )
-        self.assertEqual(
-            'Corrija "{value}": el ISSN tiene 4 dígitos, un guion y 4 '
+            'Corrija "invalid": el ISSN tiene 4 dígitos, un guion y 4 '
             "caracteres más (dígitos, o X como el último), por ejemplo 1234-567X",
-            result["adv_text"],
-        )
-        self.assertEqual("invalid", result["adv_params"]["value"])
-        self.assertEqual(
-            'Correct "invalid": the ISSN has 4 digits, a hyphen and 4 more '
-            "characters (digits, or X as the last one), for example 1234-567X",
             result["advice"],
         )
 
@@ -746,11 +729,10 @@ class I18nTest(unittest.TestCase):
                 )
                 self.assertEqual(translated["product"], product["adv_text"])
                 self.assertEqual({}, product["adv_params"])
-                self.assertTrue(
-                    issn["advice"].startswith('Correct "invalid": the ISSN')
+                # resultado de result(): advice já vem no idioma ativo
+                self.assertEqual(
+                    translated["issn"].format(value="invalid"), issn["advice"]
                 )
-                self.assertEqual(translated["issn"], issn["adv_text"])
-                self.assertEqual("invalid", issn["adv_params"]["value"])
 
     def test_message_params_preserve_controlled_values_in_all_locales(self):
         for locale in ("pt_BR", "es"):
