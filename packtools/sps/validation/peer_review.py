@@ -42,8 +42,8 @@ CUSTOM_META_XPATH = (
 )
 
 
-def validate_custom_meta(custom_meta, rules):
-    """Valida um ``<custom-meta>`` de parecer."""
+def validate_custom_meta_has_meta_name(custom_meta, rules):
+    """``<custom-meta>`` de parecer tem ``<meta-name>`` preenchido."""
     yield checks.required_element(
         custom_meta,
         "meta-name[normalize-space()]",
@@ -52,6 +52,10 @@ def validate_custom_meta(custom_meta, rules):
         title="Review recommendation name",
         item="custom-meta",
     )
+
+
+def validate_custom_meta_has_meta_value(custom_meta, rules):
+    """``<custom-meta>`` de parecer tem ``<meta-value>`` preenchido."""
     yield checks.required_element(
         custom_meta,
         "meta-value[normalize-space()]",
@@ -60,21 +64,26 @@ def validate_custom_meta(custom_meta, rules):
         title="Review recommendation value",
         item="custom-meta",
     )
+
+
+def validate_custom_meta_value_is_allowed(custom_meta, rules):
+    """``<meta-value>`` do parecer está na lista de recomendações permitidas."""
     meta_value = custom_meta.find("meta-value")
-    if meta_value is not None:
-        response = checks.allowed_value(
-            meta_value,
-            None,
-            rules["meta_value_list"],
-            rules["meta_value_list_error_level"],
-            required=False,
-            title="Review recommendation value list",
-            item="custom-meta",
-            sub_item="meta-value",
-            expected=", ".join(rules["meta_value_list"]),
-        )
-        if response:
-            yield response
+    if meta_value is None:
+        return
+    response = checks.allowed_value(
+        meta_value,
+        None,
+        rules["meta_value_list"],
+        rules["meta_value_list_error_level"],
+        required=False,
+        title="Review recommendation value list",
+        item="custom-meta",
+        sub_item="meta-value",
+        expected=", ".join(rules["meta_value_list"]),
+    )
+    if response:
+        yield response
 
 
 def is_reviewer_report(document):
@@ -93,7 +102,9 @@ class PeerReviewValidation:
         if not is_reviewer_report(self.node):
             return
         for custom_meta in own(self.node, CUSTOM_META_XPATH):
-            yield from validate_custom_meta(custom_meta, self.params)
+            yield from validate_custom_meta_has_meta_name(custom_meta, self.params)
+            yield from validate_custom_meta_has_meta_value(custom_meta, self.params)
+            yield from validate_custom_meta_value_is_allowed(custom_meta, self.params)
 
 
 class XMLPeerReviewValidation:
