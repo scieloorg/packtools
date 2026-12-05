@@ -1,135 +1,135 @@
-from packtools.sps.models import article_and_subarticles, article_titles, article_abstract, kwd_group
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
+"""
+Validação dos idiomas dos metadados: título, resumo e palavras-chave.
+
+Os idiomas considerados são os dos metadados do artigo e das traduções
+(``<sub-article article-type="translation">``): o ``@xml:lang`` de
+``<article>``, de cada tradução, de ``<trans-title-group>``,
+``<trans-abstract>``, ``<abstract>`` e ``<kwd-group>``. Atributos
+``@xml:lang`` de outros elementos (licença, referências...) não contam.
+
+Para cada idioma:
+
+- deve haver título;
+- resumo e palavras-chave andam juntos: resumo sem ``<kwd-group>`` ou
+  ``<kwd-group>`` sem resumo no mesmo idioma é erro.
+"""
+
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    NAMESPACES,
+    XML_LANG,
+    documents,
+    is_translation,
+    metadata,
+    root_of,
+)
+
+TITLE_XPATH = "title-group/article-title"
+TRANS_TITLE_XPATH = "title-group/trans-title-group[@xml:lang]"
+ABSTRACT_XPATH = "abstract[not(@abstract-type)]"
+TRANS_ABSTRACT_XPATH = "trans-abstract[not(@abstract-type)][@xml:lang]"
+KWD_GROUP_XPATH = "kwd-group"
 
 
-def _elements_exist(title, abstract, keyword):
+def _lang(node, default):
+    return node.get(XML_LANG) or default
+
+
+def metadata_by_lang(xmltree):
     """
-    Verifica a existência dos elementos de título, resumo e palavras-chave no XML.
-
-    Parâmetros
-    ----------
-    title : dict
-        Dicionário com dados do título do artigo no XML.
-    abstract : dict
-        Dicionário com dados do resumo do artigo no XML.
-    keyword : dict
-        Dicionário com dados dss palavras-chave do artigo no XML.
-
-    Retorna
-    -------
-    tuple
-        Um tuple contendo três valores:
-        - bool: Se todos os elementos necessários estão presentes.
-        - bool: Se o elemento ausente é obrigatório.
-        - str: O nome do elemento ausente, se houver.
+    Retorna ``{idioma: {"document": [...], "title": [...], "abstract": [...],
+    "kwd-group": [...]}}`` com os nós de cada idioma do artigo e das
+    traduções.
     """
-    # Verifica se existe título no XML
-    if not title:
-        return False, True, 'article title'
-    # Verifica se existe palavras-chave sem resumo
-    if not abstract and keyword:
-        return False, True, 'abstract'
-    # Verifica se existe resumo sem palavras-chave
-    if abstract and not keyword:
-        return False, True, 'kwd-group'
-    return True, False, None
+    root = root_of(xmltree)
+    found = {}
+
+    def add(lang, key, node):
+        if lang:
+            item = found.setdefault(
+                lang, {"document": [], "title": [], "abstract": [], "kwd-group": []}
+            )
+            item[key].append(node)
+
+    for doc in documents(xmltree):
+        if doc is not root and not is_translation(doc):
+            continue
+        meta = metadata(doc)
+        doc_lang = doc.get(XML_LANG)
+        add(doc_lang, "document", doc)
+        if meta is None:
+            continue
+        for node in meta.xpath(TITLE_XPATH):
+            add(doc_lang, "title", node)
+        for node in meta.xpath(TRANS_TITLE_XPATH, namespaces=NAMESPACES):
+            add(node.get(XML_LANG), "title", node)
+        for node in meta.xpath(ABSTRACT_XPATH):
+            add(_lang(node, doc_lang), "abstract", node)
+        for node in meta.xpath(TRANS_ABSTRACT_XPATH, namespaces=NAMESPACES):
+            add(node.get(XML_LANG), "abstract", node)
+        for node in meta.xpath(KWD_GROUP_XPATH):
+            add(_lang(node, doc_lang), "kwd-group", node)
+    return found
 
 
 class MetadataLanguagesValidation:
-    """
-    Classe para validação de idiomas de artigos no XML. Verifica se os elementos
-    de título, resumo e palavras-chave estão presentes no XML e se os respectivos
-    idiomas correspondem.
-
-    Atributos
-    ---------
-    article_and_subarticles : ArticleAndSubArticles
-        Instância que contém dados de artigos e subartigos do XML.
-    article_title : ArticleTitles
-        Instância que contém títulos do artigo por idioma.
-    article_abstract : ArticleAbstract
-        Instância que contém resumos do artigo por idioma.
-    article_kwd : ArticleKeywords
-        Instância que contém palavras-chave do artigo por idioma.
-    """
+    """Valida a correspondência de idiomas entre título, resumo e palavras-chave."""
 
     def __init__(self, xml_tree):
-        """
-        Inicializa a classe com a árvore XML fornecida.
-
-        Parâmetros
-        ----------
-        xml_tree : ElementTree
-            A árvore XML do artigo a ser validado.
-        """
-        self.article_and_subarticles = article_and_subarticles.ArticleAndSubArticles(xml_tree)
-        self.article_title = article_titles.ArticleTitles(xml_tree)
-        self.article_abstract = article_abstract.ArticleAbstract(xml_tree)
-        self.article_kwd = kwd_group.ArticleKeywords(xml_tree)
         self.xml_tree = xml_tree
 
     def validate(self, error_level="ERROR"):
-        """
-        Valida os idiomas dos elementos de título, resumo e palavras-chave no XML,
-        e gera uma resposta de validação para cada verificação.
+        for lang, nodes in metadata_by_lang(self.xml_tree).items():
+            titles = nodes["title"]
+            abstracts = nodes["abstract"]
+            kwd_groups = nodes["kwd-group"]
+            others = abstracts + kwd_groups
 
-        Parâmetros
-        ----------
-        error_level : str, opcional
-            O nível de erro a ser retornado na resposta (padrão é "ERROR").
-
-        Retorna
-        -------
-        generator
-            Gera dicionários que contêm os resultados de validação para cada
-            idioma de artigo/subartigo, com as informações sobre a validação e
-            eventuais erros encontrados.
-        """
-        # Títulos indexados por idioma
-        titles_by_lang = self.article_title.article_title_dict
-
-        # Resumos indexados por idioma
-        abstracts_by_lang = self.article_abstract.get_abstracts_by_lang()
-
-        # Palavras-chave indexadas por idioma
-        self.article_kwd.configure()
-        keywords_by_lang = self.article_kwd.items_by_lang
-
-        # Idiomas do xml
-        XML_NS = "{http://www.w3.org/XML/1998/namespace}lang"
-        languages = {self.xml_tree.attrib.get(XML_NS)} if self.xml_tree.attrib.get(XML_NS) else set()
-        languages.update(
-            elem.attrib.get(XML_NS) for elem in self.xml_tree.findall(f".//*[@{XML_NS}]") if elem.attrib.get(XML_NS)
-        )
-
-        # Verifica a existência dos elementos no XML
-        for lang in list(languages):
-            title = titles_by_lang.get(lang)
-            abstract = abstracts_by_lang.get(lang)
-            keyword = keywords_by_lang.get(lang)
-
-            exist, is_required, missing_element_name = _elements_exist(title, abstract, keyword)
-
-            if not exist and is_required:
-                # Resposta para a verificação de ausência de elementos
-                yield build_response(
-                    title=f'{missing_element_name} element lang attribute',
-                    parent={
-                        "parent": None,
-                        "parent_id": None,
-                        "parent_article_type": None,
-                        "parent_lang": lang,
-                    },
-                    item=missing_element_name,
-                    sub_item=None,
-                    validation_type='match',
+            if not titles:
+                yield result(
+                    (nodes["document"] or others)[0],
+                    title="title in the language of the metadata",
+                    item="article-title",
+                    sub_item=lang,
+                    validation_type="match",
                     is_valid=False,
-                    expected=f"{missing_element_name} in {lang}",
-                    obtained=None,
-                    advice=f'Mark {missing_element_name} for {lang} language',
-                    data=None,
                     error_level=error_level,
-                    advice_text=i18n._('Mark {element} for {language} language'),
-                    advice_params={"element": missing_element_name, "language": lang},
+                    problem=N_('{element} is in the language "{lang}", but there is no title in "{lang}"'),
+                    advice=N_('Add the title in "{lang}". In <article> and in <sub-article> use <article-title>; for other languages, use <trans-title-group xml:lang="{lang}"><trans-title>...</trans-title></trans-title-group> in <title-group>'),
+                    params={"lang": lang},
+                    expected=f"title in {lang}",
+                    obtained=None,
+                    related=others[1:] if not nodes["document"] else others,
+                )
+            if abstracts and not kwd_groups:
+                yield result(
+                    abstracts[0],
+                    title="keywords in the language of the abstract",
+                    item="kwd-group",
+                    sub_item=lang,
+                    validation_type="match",
+                    is_valid=False,
+                    error_level=error_level,
+                    problem=N_('{element} is the abstract in "{lang}", but there are no keywords in "{lang}"'),
+                    advice=N_('Add the keywords in "{lang}" after the abstract. Example: <kwd-group xml:lang="{lang}"><title>Keywords</title><kwd>...</kwd></kwd-group>'),
+                    params={"lang": lang},
+                    expected=f"kwd-group in {lang}",
+                    obtained=None,
+                    related=abstracts[1:],
+                )
+            if kwd_groups and not abstracts:
+                yield result(
+                    kwd_groups[0],
+                    title="abstract in the language of the keywords",
+                    item="abstract",
+                    sub_item=lang,
+                    validation_type="match",
+                    is_valid=False,
+                    error_level=error_level,
+                    problem=N_('{element} has keywords in "{lang}", but there is no abstract in "{lang}"'),
+                    advice=N_('Add the abstract in "{lang}" (<abstract> or <trans-abstract xml:lang="{lang}">) or, if the document has no abstract in "{lang}", remove these keywords'),
+                    params={"lang": lang},
+                    expected=f"abstract in {lang}",
+                    obtained=None,
+                    related=kwd_groups[1:],
                 )
