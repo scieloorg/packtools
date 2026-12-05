@@ -1,24 +1,26 @@
 """
 Resultado de uma validação.
 
-Todo resultado aponta o nó com problema (``xpath``, ``line``, ``xml``) e os
-nós relacionados (``related``), e traz duas mensagens para o usuário:
+Todo resultado tem as chaves:
 
-- ``message`` / ``msg_text`` + ``msg_params``: o problema, começando pela
-  linha do XML onde ele está;
-- ``advice`` / ``adv_text`` + ``adv_params``: como corrigir.
-
-``message`` e ``advice`` vêm em inglês e já formatados; ``msg_text`` e
-``adv_text`` são os modelos traduzidos para o idioma ativo
-(``packtools.sps.i18n.set_locale``), a serem formatados com ``msg_params`` e
-``adv_params``.
-
-As demais chaves são as mesmas que os resultados sempre tiveram.
+- ``title``, ``item``, ``sub_item``, ``validation_type``: identificam a
+  verificação;
+- ``response``: ``OK`` ou o nível do problema (``CRITICAL``, ``ERROR``,
+  ``WARNING``, ``INFO``);
+- ``parent``, ``parent_id``, ``parent_article_type``, ``parent_lang``: o
+  documento (``<article>``, ``<sub-article>``, ``<response>``) a que o nó
+  pertence;
+- ``xpath``, ``line``, ``xml``: o nó com problema (``xml`` é a marca de
+  abertura) e ``related``: os nós relacionados;
+- ``expected_value``, ``got_value``: o valor esperado e o encontrado;
+- ``message``: o problema, começando pela linha do XML, e ``advice``: como
+  corrigir (``None`` nos resultados ``OK``). Já vêm formatados no idioma
+  ativo (``packtools.sps.i18n.set_locale``; inglês se nenhum foi escolhido).
 """
 
 from packtools.sps import i18n
 from packtools.sps.validation.utils import _normalize_message_value
-from packtools.sps.validation.xml_node import context, location, start_tag
+from packtools.sps.validation.xml_node import context, location
 
 
 def N_(message):
@@ -40,13 +42,10 @@ def _format(template, params):
         return template
 
 
-def _translate(template, params, prefix=None):
-    """Retorna o texto em inglês e o modelo traduzido."""
-    text = f"{prefix} {template}" if prefix else template
-    translated = (
-        f"{i18n._(prefix)} {i18n._(template)}" if prefix else i18n._(template)
-    )
-    return _format(text, params), translated
+def _text(template, params, prefix=None):
+    """Texto no idioma ativo, formatado com ``params``."""
+    text = f"{i18n._(prefix)} {i18n._(template)}" if prefix else i18n._(template)
+    return _format(text, params)
 
 
 def result(
@@ -64,7 +63,6 @@ def result(
     expected=None,
     obtained=None,
     related=None,
-    data=None,
 ):
     """
     Monta o resultado da validação de ``node``.
@@ -90,20 +88,21 @@ def result(
     params = _normalize_message_value(params)
 
     if is_valid:
-        message_params = {
-            "line": where["line"],
-            "obtained": _normalize_message_value(str(obtained)),
-            "expected": _normalize_message_value(str(expected)),
-        }
-        message, msg_text = _translate(OK, message_params, LINE)
-        advice_text = adv_text = adv_params = None
+        message = _text(
+            OK,
+            {
+                "line": where["line"],
+                "obtained": _normalize_message_value(str(obtained)),
+                "expected": _normalize_message_value(str(expected)),
+            },
+            LINE,
+        )
+        advice_text = None
     else:
-        message_params = params
-        message, msg_text = _translate(problem, params, LINE)
-        advice_text, adv_text = _translate(advice, params)
-        adv_params = params
+        message = _text(problem, params, LINE)
+        advice_text = _text(advice, params)
 
-    response = {
+    return {
         "title": title,
         **context(node),
         "item": item,
@@ -113,13 +112,7 @@ def result(
         "expected_value": expected,
         "got_value": obtained,
         "message": message,
-        "msg_text": msg_text,
-        "msg_params": message_params,
         "advice": advice_text,
-        "adv_text": adv_text,
-        "adv_params": adv_params,
-        "data": data if data is not None else {"xml": start_tag(node)},
         **where,
         "related": [location(other) for other in related or [] if other is not None],
     }
-    return response
