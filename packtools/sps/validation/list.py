@@ -31,31 +31,34 @@ DEFAULT_RULES = {
 }
 
 
-def validate_list_type(lst, rules):
-    """``@list-type`` obrigatório, com um dos valores aceitos."""
+def validate_list_has_list_type(lst, rules):
+    """``<list>`` tem ``@list-type``."""
     allowed = rules["allowed_list_types"]
-    if not lst.get("list-type"):
-        return checks.required_attribute(
-            lst,
-            "list-type",
-            rules["list_type_presence_error_level"],
-            example=f'<list list-type="{allowed[0]}">',
-            title="@list-type presence",
-            item="list",
-            advice=N_("Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"),
-            params={"allowed": ", ".join(allowed)},
-        )
+    return checks.required_attribute(
+        lst,
+        "list-type",
+        rules["list_type_presence_error_level"],
+        example=f'<list list-type="{allowed[0]}">',
+        title="@list-type presence",
+        item="list",
+        advice=N_("Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"),
+        params={"allowed": ", ".join(allowed)},
+    )
+
+
+def validate_list_type_is_allowed(lst, rules):
+    """``@list-type`` tem um dos valores aceitos."""
     return checks.allowed_value(
         lst,
         "list-type",
-        allowed,
+        rules["allowed_list_types"],
         rules["list_type_value_error_level"],
         title="@list-type value",
         item="list",
     )
 
 
-def validate_min_items(lst, items, rules):
+def validate_list_has_min_items(lst, items, rules):
     """``<list>`` tem pelo menos ``min_list_items`` ``<list-item>``."""
     min_items = rules["min_list_items"]
     return result(
@@ -75,13 +78,13 @@ def validate_min_items(lst, items, rules):
     )
 
 
-def validate_items(lst, items, rules):
+def validate_list_item_has_no_label(lst, items, rules):
     """
-    ``<list-item>`` sem ``<label>`` e com conteúdo. Cada resultado aponta o
-    primeiro nó com problema; os demais vão em ``related``.
+    ``<list-item>`` sem ``<label>``. O resultado aponta o primeiro ``<label>``;
+    os demais vão em ``related``.
     """
     labels = [label for item in items for label in item.findall("label")]
-    yield result(
+    return result(
         labels[0] if labels else lst,
         title="no label in list-item",
         item="list",
@@ -99,8 +102,15 @@ def validate_items(lst, items, rules):
             "allowed": ", ".join(rules["allowed_list_types"]),
         },
     )
+
+
+def validate_list_item_has_content(lst, items, rules):
+    """
+    ``<list-item>`` com conteúdo. O resultado aponta o primeiro
+    ``<list-item>`` vazio; os demais vão em ``related``.
+    """
     empty = [item for item in items if not node_text(item)]
-    yield result(
+    return result(
         empty[0] if empty else lst,
         title="list-item has content",
         item="list",
@@ -117,11 +127,18 @@ def validate_items(lst, items, rules):
 
 
 def validate_list(lst, rules):
-    """Valida um ``<list>``."""
+    """
+    Valida um ``<list>``: ``@list-type`` presente e aceito, número mínimo de
+    ``<list-item>``, ``<list-item>`` sem ``<label>`` e com conteúdo.
+    """
     items = lst.findall("list-item")
-    yield validate_list_type(lst, rules)
-    yield validate_min_items(lst, items, rules)
-    yield from validate_items(lst, items, rules)
+    if lst.get("list-type"):
+        yield validate_list_type_is_allowed(lst, rules)
+    else:
+        yield validate_list_has_list_type(lst, rules)
+    yield validate_list_has_min_items(lst, items, rules)
+    yield validate_list_item_has_no_label(lst, items, rules)
+    yield validate_list_item_has_content(lst, items, rules)
 
 
 class ArticleListValidation:
