@@ -361,17 +361,10 @@ def get_xml_with_pre(xml_content):
         pref, xml = split_processing_instruction_doctype_declaration_and_xml(
             xml_content
         )
-        # mantém no xml lido as linhas ocupadas antes de <article> (declaração,
-        # DOCTYPE, linhas em branco), para que sourceline seja a linha do
-        # arquivo original
-        leading_blank = xml_content[: len(xml_content) - len(xml_content.lstrip())]
-        lines_before = "\n" * (leading_blank.count("\n") + pref.count("\n"))
         try:
-            return XMLWithPre(pref, etree.fromstring(lines_before + xml))
+            return XMLWithPre(pref, etree.fromstring(xml))
         except etree.XMLSyntaxError as e:
-            return XMLWithPre(
-                pref, etree.fromstring(lines_before + fix_pre_loading(xml))
-            )
+            return XMLWithPre(pref, etree.fromstring(fix_pre_loading(xml)))
     except Exception as e:
         if xml_content:
             raise GetXmlWithPreError(
