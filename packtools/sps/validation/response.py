@@ -37,53 +37,104 @@ def _in_parent_context(results, response):
 
 
 def validate_response(response, rules):
-    """Valida um ``<response>``."""
-    yield from _in_parent_context(_validate_response(response, rules), response)
-
-
-def _validate_response(response, rules):
+    """
+    Valida um ``<response>``: presença e valor de ``@response-type``,
+    presença de ``@xml:lang`` e ``@id``, presença de ``<front-stub>`` e
+    ``<body>``.
+    """
     rules = {**DEFAULT_RULES, **(rules or {})}
-    allowed = rules["allowed_response_types"]
-    yield checks.required_attribute(
+    yield from _in_parent_context(
+        [
+            validate_response_has_response_type(response, rules),
+            validate_response_type_is_allowed(response, rules),
+            validate_response_has_xml_lang(response, rules),
+            validate_response_has_id(response, rules),
+            validate_response_has_front_stub(response, rules),
+            validate_response_has_body(response, rules),
+        ],
+        response,
+    )
+
+
+def validate_response_has_response_type(response, rules):
+    """``<response>`` tem ``@response-type``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.required_attribute(
         response,
         "response-type",
         rules["response_type_presence_error_level"],
-        example=f'<response response-type="{allowed[0]}">',
+        example=f'<response response-type="{rules["allowed_response_types"][0]}">',
     )
-    value_result = checks.allowed_value(
+
+
+def validate_response_type_is_allowed(response, rules):
+    """``@response-type`` de ``<response>`` tem valor permitido (só quando presente)."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.allowed_value(
         response,
         "response-type",
-        allowed,
+        rules["allowed_response_types"],
         rules["response_type_value_error_level"],
         required=False,
     )
-    if value_result:
-        yield value_result
-    yield checks.required_attribute(
+
+
+def validate_response_has_xml_lang(response, rules):
+    """``<response>`` tem ``@xml:lang``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.required_attribute(
         response,
         "xml:lang",
         rules["xml_lang_presence_error_level"],
         example='<response xml:lang="en">',
         advice=N_("Add the attribute {attribute} to {element} with the language of the response. Example: {example}"),
     )
-    yield checks.required_attribute(
+
+
+def validate_response_has_id(response, rules):
+    """``<response>`` tem ``@id``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.required_attribute(
         response,
         "id",
         rules["id_presence_error_level"],
         example='<response id="r1">',
     )
-    yield checks.required_element(
+
+
+def validate_response_has_front_stub(response, rules):
+    """``<response>`` tem ``<front-stub>``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.required_element(
         response,
         "front-stub",
         rules["front_stub_presence_error_level"],
         advice=N_("Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"),
     )
-    yield checks.required_element(
+
+
+def validate_response_has_body(response, rules):
+    """``<response>`` tem ``<body>``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    return checks.required_element(
         response,
         "body",
         rules["body_presence_error_level"],
         advice=N_("Add <body> inside {element}, with the text of the response"),
     )
+
+
+def validate_response_id_is_unique(responses, rules):
+    """``@id`` é único entre os ``<response>``."""
+    rules = {**DEFAULT_RULES, **(rules or {})}
+    by_xpath = {node.getroottree().getpath(node): node for node in responses}
+    for item in checks.unique(
+        responses,
+        lambda node: (node.get("id") or "").strip(),
+        rules["id_uniqueness_error_level"],
+        label="@id",
+    ):
+        yield from _in_parent_context([item], by_xpath[item["xpath"]])
 
 
 class ResponseValidation:
@@ -106,11 +157,4 @@ class ResponseValidation:
         responses = self.responses()
         for response in responses:
             yield from validate_response(response, self.params)
-        by_xpath = {node.getroottree().getpath(node): node for node in responses}
-        for item in checks.unique(
-            responses,
-            lambda node: (node.get("id") or "").strip(),
-            self.params["id_uniqueness_error_level"],
-            label="@id",
-        ):
-            yield from _in_parent_context([item], by_xpath[item["xpath"]])
+        yield from validate_response_id_is_unique(responses, self.params)
