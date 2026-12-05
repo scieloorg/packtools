@@ -308,11 +308,7 @@ def validate_author_notes(xmltree, params):
 
 
 def validate_peer_reviews(xmltree, params):
-    rules = {}
-    rules.update(params["related_article_rules"])
-    rules.update(params["peer_review_rules"])
-
-    validator = XMLPeerReviewValidation(xmltree, rules)
+    validator = XMLPeerReviewValidation(xmltree, params["peer_review_rules"])
     yield from validator.validate()
 
 
