@@ -582,15 +582,11 @@ class I18nTest(unittest.TestCase):
                     ][0]
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
-                    {
-                        "line": 1,
-                        "element": "<subj-group>",
-                        "subject": "ORIGINAL ARTICLE",
-                        "subsection": "Forest Management",
-                    },
-                    result["adv_params"],
+                    adv_text.format(
+                        subject="ORIGINAL ARTICLE", subsection="Forest Management"
+                    ),
+                    result["advice"],
                 )
 
     def test_catalogs_translate_unchecked_license_code(self):
