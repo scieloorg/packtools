@@ -1974,3 +1974,133 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Linha {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} não tem o atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Acrescente o atributo {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} não tem {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Acrescente {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "O conteúdo \"{value}\" de {element} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Preencha {element} com um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que também é usado na(s) linha(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} deve ser usado uma única vez. Altere \"{value}\" para que seja diferente em cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} faz referência a \"{rid}\", mas não existe elemento com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique se \"{rid}\" está escrito exatamente como o id do elemento referenciado. Se esse elemento não existir, acrescente-o com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tem {count} {child}, mas só é permitido um"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenha apenas um {child} em {container} (linhas {lines}): junte os conteúdos ou remova os excedentes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} não é permitido em {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with the language of the response. Example: {example}"
+msgstr "Acrescente o atributo {attribute} a {element} com o idioma da resposta. Exemplo: {example}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"
+msgstr "Acrescente <front-stub> dentro de {element}, com os metadados da resposta (título, autores, afiliações)"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <body> inside {element}, with the text of the response"
+msgstr "Acrescente <body> dentro de {element}, com o texto da resposta"
