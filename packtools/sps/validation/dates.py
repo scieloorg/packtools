@@ -11,7 +11,7 @@ Validação de ``<pub-date>`` (SPS 1.10) e das partes de uma data.
   antes do ano do fascículo; ano do fascículo no máximo no ano seguinte.
 
 As datas de ``<history>`` são validadas em ``history.py``, que usa
-``validate_date_parts`` e ``date_value`` deste módulo.
+``validate_date_parts_format_and_value`` e ``date_value`` deste módulo.
 """
 
 import re
@@ -97,7 +97,7 @@ def publication_date(document):
     return None
 
 
-def validate_date_parts(node, rules):
+def validate_date_parts_format_and_value(node, rules):
     """
     Formato de ``<day>`` (DD), ``<month>`` (MM) e ``<year>`` (YYYY) de
     ``node`` e, se o formato está certo, se a data existe (sem mês 00, dia 00
@@ -175,12 +175,15 @@ def validate_date_parts(node, rules):
     )
 
 
-def validate_pub_date_presence(article, rules):
+def _meta(article):
     meta = metadata(article)
-    if meta is None:
-        meta = article
-    yield checks.required_element(
-        meta,
+    return article if meta is None else meta
+
+
+def validate_document_has_pub_date_pub(article, rules):
+    """O artigo deve ter ``<pub-date date-type="pub">``."""
+    return checks.required_element(
+        _meta(article),
         "pub-date[@date-type='pub' or @pub-type='epub']",
         rules["pub_date_presence_error_level"],
         title="pub-date pub presence",
@@ -190,8 +193,12 @@ def validate_pub_date_presence(article, rules):
         problem=N_('{element} does not have the publication date of the document (<pub-date date-type="pub">)'),
         advice=N_('Add <pub-date publication-format="electronic" date-type="pub"> with <day>, <month> and <year>'),
     )
-    yield checks.required_element(
-        meta,
+
+
+def validate_document_has_pub_date_collection(article, rules):
+    """O artigo deve ter ``<pub-date date-type="collection">``."""
+    return checks.required_element(
+        _meta(article),
         "pub-date[@date-type='collection' or @pub-type='epub-ppub' or @pub-type='collection']",
         rules["collection_date_presence_error_level"],
         title="pub-date collection presence",
@@ -203,7 +210,8 @@ def validate_pub_date_presence(article, rules):
     )
 
 
-def validate_uniqueness(nodes, date_type, rules):
+def validate_pub_date_type_is_unique(nodes, date_type, rules):
+    """No máximo um ``<pub-date>`` de cada tipo (``nodes``: os do tipo)."""
     for extra in nodes[1:]:
         yield result(
             extra,
@@ -225,7 +233,18 @@ def validate_uniqueness(nodes, date_type, rules):
         )
 
 
-def validate_pub_date(node, rules):
+def validate_pub_date_publication_format_is_allowed(node, rules):
+    """``@publication-format`` de ``<pub-date>`` deve ser ``electronic``."""
+    return checks.allowed_value(
+        node,
+        "publication-format",
+        ["electronic"],
+        rules["publication_format_error_level"],
+        title="pub-date publication-format",
+    )
+
+
+def validate_pub_date_pub_has_day_month_year(node, rules):
     """``<pub-date date-type="pub">``: dia, mês e ano."""
     for name in ("day", "month", "year"):
         yield checks.required_element(
@@ -238,9 +257,9 @@ def validate_pub_date(node, rules):
         )
 
 
-def validate_collection_date(node, rules, current):
-    """``<pub-date date-type="collection">``: ano, sem dia, ano até o seguinte."""
-    yield checks.required_element(
+def validate_pub_date_collection_has_year(node, rules):
+    """``<pub-date date-type="collection">`` deve ter ``<year>``."""
+    return checks.required_element(
         node,
         "year",
         rules["collection_date_year_error_level"],
@@ -248,12 +267,20 @@ def validate_collection_date(node, rules, current):
         item="pub-date",
         sub_item="collection",
     )
+
+
+def validate_pub_date_collection_has_no_day(node, rules):
+    """``<pub-date date-type="collection">`` não tem ``<day>``."""
     yield from checks.forbidden(
         node,
         "day",
         rules["collection_date_day_error_level"],
         title="pub-date collection day",
     )
+
+
+def validate_pub_date_collection_year_limit(node, rules, current):
+    """O ano do fascículo vai no máximo até o ano seguinte ao atual."""
     year = node_text(node.find("year"))
     if year and year.isdigit():
         limit = current.year + 1
@@ -273,17 +300,14 @@ def validate_collection_date(node, rules, current):
         )
 
 
-def validate_pub_date_limits(pub, collection, rules, current):
-    """
-    A data de publicação não pode ser futura (com tolerância) nem muito
-    anterior ao ano do fascículo.
-    """
+def validate_pub_date_pub_is_not_in_future(pub, rules, current):
+    """A data de publicação não pode ser futura (com tolerância)."""
     pub_date = date_value(pub)
     if not pub_date:
-        return
+        return None
     days = rules["pub_date_future_tolerance_days"]
     limit = current + timedelta(days=days)
-    yield result(
+    return result(
         pub,
         title="pub-date pub not in future",
         item="pub-date",
@@ -303,12 +327,16 @@ def validate_pub_date_limits(pub, collection, rules, current):
         },
     )
 
+
+def validate_pub_date_pub_is_not_too_far_before_collection(pub, collection, rules):
+    """A data de publicação não pode ser muito anterior ao ano do fascículo."""
+    pub_date = date_value(pub)
     year = node_text(collection.find("year")) if collection is not None else None
-    if not year or not year.isdigit():
-        return
+    if not pub_date or not year or not year.isdigit():
+        return None
     months = rules["pub_date_past_collection_tolerance_months"]
     earliest = date(int(year), 1, 1) - timedelta(days=30 * months)
-    yield result(
+    return result(
         pub,
         title="pub-date pub not too far before collection",
         item="pub-date",
@@ -330,7 +358,8 @@ def validate_document_pub_dates(document, rules, current):
     meta = metadata(document)
     is_article = document.tag == "article"
     if is_article:
-        yield from validate_pub_date_presence(document, rules)
+        yield validate_document_has_pub_date_pub(document, rules)
+        yield validate_document_has_pub_date_collection(document, rules)
     if meta is None:
         return
     nodes = meta.findall("pub-date")
@@ -338,24 +367,21 @@ def validate_document_pub_dates(document, rules, current):
     collection = [node for node in nodes if pub_date_type(node) == "collection"]
 
     for node in nodes:
-        yield checks.allowed_value(
-            node,
-            "publication-format",
-            ["electronic"],
-            rules["publication_format_error_level"],
-            title="pub-date publication-format",
-        )
-    yield from validate_uniqueness(pub, "pub", rules)
-    yield from validate_uniqueness(collection, "collection", rules)
+        yield validate_pub_date_publication_format_is_allowed(node, rules)
+    yield from validate_pub_date_type_is_unique(pub, "pub", rules)
+    yield from validate_pub_date_type_is_unique(collection, "collection", rules)
     if pub:
-        yield from validate_pub_date(pub[0], rules)
+        yield from validate_pub_date_pub_has_day_month_year(pub[0], rules)
     if collection:
-        yield from validate_collection_date(collection[0], rules, current)
+        yield validate_pub_date_collection_has_year(collection[0], rules)
+        yield from validate_pub_date_collection_has_no_day(collection[0], rules)
+        yield from validate_pub_date_collection_year_limit(collection[0], rules, current)
     for node in nodes:
-        yield from validate_date_parts(node, rules)
+        yield from validate_date_parts_format_and_value(node, rules)
     if is_article and pub:
-        yield from validate_pub_date_limits(
-            pub[0], collection[0] if collection else None, rules, current
+        yield validate_pub_date_pub_is_not_in_future(pub[0], rules, current)
+        yield validate_pub_date_pub_is_not_too_far_before_collection(
+            pub[0], collection[0] if collection else None, rules
         )
 
 
@@ -369,4 +395,6 @@ class FulltextDatesValidation:
     def validate(self):
         current = today(self.params)
         for document in documents(self.xmltree):
-            yield from validate_document_pub_dates(document, self.params, current)
+            for response in validate_document_pub_dates(document, self.params, current):
+                if response:
+                    yield response
