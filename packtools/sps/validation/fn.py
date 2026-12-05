@@ -1,242 +1,249 @@
-from packtools.sps.models.article_and_subarticles import Fulltext
-from packtools.sps.validation.models.fn import XMLFns
-from packtools.sps.validation.basefn import BaseFnValidation
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
+"""
+Validação de ``<fn-group>`` e de suas notas ``<fn>`` (SPS 1.10).
+
+As verificações de uma nota (rótulo, ``@fn-type``, declaração de conflito de
+interesses) ficam aqui e também são usadas por ``author_notes.py``, que
+valida ``<author-notes>`` e suas notas.
+"""
+
+import re
+
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    documents,
+    node_text,
+    root_of,
+    start_tag,
+)
+
+DEFAULT_RULES = {
+    "fn_label_error_level": "WARNING",
+    "fn_title_error_level": "CRITICAL",
+    "fn_bold_error_level": "CRITICAL",
+    "fn_type_error_level": "CRITICAL",
+    "conflict_error_level": "CRITICAL",
+    "fn_group_occurrence_error_level": "ERROR",
+    "edited_by_error_level": "CRITICAL",
+    "edited_by_required_article_types": [
+        "data-article",
+        "brief-report",
+        "case-report",
+        "rapid-communication",
+        "research-article",
+        "review-article",
+    ],
+    "fn_type_expected_values": [
+        "abbr",
+        "com",
+        "coi-statement",
+        "conflict",
+        "corresp",
+        "custom",
+        "data-availability",
+        "deceased",
+        "edited-by",
+        "equal",
+        "financial-disclosure",
+        "on-leave",
+        "other",
+        "participating-researchers",
+        "present-address",
+        "presented-at",
+        "presented-by",
+        "previously-at",
+        "study-group-members",
+        "supplementary-material",
+        "supported-by",
+    ],
+}
+
+# <fn-group> que não conta como o grupo de notas do documento
+NOT_IN_TABLE = "[not(ancestor::table-wrap-foot)]"
 
 
-class FnValidation(BaseFnValidation):
+def own_xpath(document, xpath):
+    """
+    Restringe ``xpath`` (relativo a ``document``) aos nós do próprio
+    documento, sem os de ``<sub-article>``/``<response>`` aninhados. Útil
+    para ``checks.at_most_one``, que recebe um xpath.
+    """
+    depth = len(document.xpath("ancestor-or-self::sub-article | ancestor-or-self::response"))
+    return f"{xpath}[count(ancestor::sub-article | ancestor::response) = {depth}]"
 
-    def validate_fn_type_presence_in_fn_group(self):
-        """
-        Validate that @fn-type attribute is mandatory for <fn> in <fn-group>.
-        
-        SPS 1.10 Rule 3: @fn-type is required for all <fn> elements in <fn-group>.
-        """
-        # Check if this fn is in fn-group context
-        fn_parent = self.fn_data.get("fn_parent")
-        if fn_parent != "fn-group":
-            return None
-            
-        fn_type = self.fn_data.get("fn_type")
-        is_valid = fn_type is not None
-        
-        if not is_valid:
-            advice = 'Add mandatory @fn-type attribute to <fn> in <fn-group>'
-            advice_text = i18n._('Add mandatory @fn-type attribute to <fn> in <fn-group>')
-            advice_params = {}
-            
-            return build_response(
-                title="@fn-type attribute presence in fn-group",
-                parent=self.fn_data,
-                item="fn",
-                sub_item="@fn-type",
-                validation_type="exist",
-                is_valid=False,
-                expected="@fn-type attribute",
-                obtained=None,
-                advice=advice,
-                data=self.fn_data,
-                error_level="CRITICAL",
-                advice_text=advice_text,
-                advice_params=advice_params,
-            )
 
-    def validate(self):
-        """
-        Execute all registered validations for the footnote.
+def dtd_version(node):
+    """
+    Retorna ``(major, minor)`` do ``@dtd-version`` de ``<article>`` (por
+    exemplo, ``"1.1d3"`` → ``(1, 1)``), ou ``None``.
+    """
+    value = node.getroottree().getroot().get("dtd-version") or ""
+    match = re.match(r"\s*(\d+)\.(\d+)", value)
+    return (int(match[1]), int(match[2])) if match else None
 
-        Returns:
-            list[dict]: A list of validation responses (excluding None responses).
-        """
-        validations = [
-            self.validate_fn_type_presence_in_fn_group,
-            self.validate_label,
-            self.validate_title,
-            self.validate_bold,
-            self.validate_type,
-            self.validate_conflict,
-        ]
-        return [response for validate in validations if (response := validate())]
+
+# ---------------------------------------------------------------------------
+# verificações de uma nota (<fn> e <corresp>)
+# ---------------------------------------------------------------------------
+
+
+def validate_label(note, rules, label_required=True):
+    """
+    O rótulo da nota (``<fn>`` ou ``<corresp>``) deve ser marcado com
+    ``<label>``, e não com ``<title>`` ou ``<bold>``. A regra de cada caso é
+    ``<tag>_title_error_level``, ``<tag>_bold_error_level`` e
+    ``<tag>_label_error_level``.
+
+    Em ``<corresp>`` (``label_required=False``), ``<label>`` é opcional e
+    ``<bold>`` ao lado de ``<label>`` é só destaque (por exemplo, do nome).
+    """
+    name = note.tag
+    has_label = note.find("label") is not None
+    wrong = [
+        node
+        for node in note.xpath("title | bold")
+        if node.tag == "title" or label_required or not has_label
+    ]
+    for node in wrong:
+        if name == "corresp" and node.tag == "bold":
+            advice = N_('If <bold> marks the label of <corresp>, such as "Corresponding author:", replace <corresp><bold> with <corresp><label>. SPS 1.10 does not allow <bold> to identify note labels')
+        else:
+            advice = N_("Replace {element} with <label>, keeping the text of the label: <label>{text}</label>")
+        yield result(
+            node,
+            title=f"unexpected {node.tag} element",
+            item=name,
+            sub_item=f"unexpected {node.tag}",
+            validation_type="unexpected",
+            is_valid=False,
+            error_level=rules[f"{name}_{node.tag}_error_level"],
+            expected=f"{name}/label",
+            obtained=f"{name}/{node.tag}",
+            problem=N_("{note} uses {element} to identify its label, but note labels are identified with <label>"),
+            advice=advice,
+            params={"note": start_tag(note), "text": node_text(node) or ""},
+            related=[note],
+        )
+    if label_required and not wrong:
+        yield checks.required_element(
+            note,
+            "label",
+            rules[f"{name}_label_error_level"],
+            example="<label>1</label>",
+            title="label",
+        )
+
+
+def validate_fn_type_value(fn, rules):
+    """O valor de ``@fn-type``, se houver, deve estar entre os permitidos."""
+    return checks.allowed_value(
+        fn,
+        "fn-type",
+        rules["fn_type_expected_values"],
+        rules["fn_type_error_level"],
+        required=False,
+        title="fn-type value",
+    )
+
+
+def validate_conflict(fn, rules):
+    """
+    A declaração de conflito de interesses usa ``fn-type="conflict"`` em
+    documentos com ``dtd-version`` menor que 1.3 e ``fn-type="coi-statement"``
+    a partir de 1.3. Sem ``@dtd-version`` reconhecível, não se aplica.
+    """
+    fn_type = fn.get("fn-type")
+    version = dtd_version(fn)
+    if fn_type not in ("conflict", "coi-statement") or version is None:
+        return None
+    expected = "conflict" if version < (1, 3) else "coi-statement"
+    return result(
+        fn,
+        title="conflict of interest declaration",
+        item="fn",
+        sub_item="@fn-type",
+        validation_type="value",
+        is_valid=fn_type == expected,
+        error_level=rules["conflict_error_level"],
+        expected=expected,
+        obtained=fn_type,
+        problem=N_('{element} uses fn-type="{value}", but in documents with dtd-version="{dtd_version}" the conflict of interest statement is identified with fn-type="{fn_type}"'),
+        advice=N_('Replace fn-type="{value}" with fn-type="{fn_type}". Use fn-type="conflict" when dtd-version is lower than 1.3 and fn-type="coi-statement" from 1.3 on'),
+        params={
+            "value": fn_type,
+            "fn_type": expected,
+            "dtd_version": root_of(fn.getroottree()).get("dtd-version"),
+        },
+    )
+
+
+def validate_fn(fn, rules):
+    """Valida um ``<fn>`` de ``<fn-group>``."""
+    in_table = fn.xpath("ancestor::table-wrap-foot")
+    if not in_table:
+        # notas de tabela não precisam de @fn-type
+        yield checks.required_attribute(
+            fn,
+            "fn-type",
+            rules["fn_type_error_level"],
+            example='<fn fn-type="other">',
+            title="@fn-type attribute presence in fn-group",
+            problem=N_("{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"),
+        )
+        yield validate_fn_type_value(fn, rules)
+    yield from validate_label(fn, rules)
+    yield validate_conflict(fn, rules)
 
 
 class XMLFnGroupValidation:
-    """
-    Validates groups of footnotes in an XML document.
+    """Valida os ``<fn-group>`` do artigo e dos ``<sub-article>``."""
 
-    Attributes:
-        xml_tree (ElementTree): The XML tree representing the document.
-        rules (dict): Validation rules.
-    """
-
-    def __init__(self, xml_tree, rules):
-        """
-        Initialize the FnGroupValidation object.
-
-        Args:
-            xml_tree (ElementTree): The XML tree to validate.
-            rules (dict): Validation rules.
-        """
+    def __init__(self, xml_tree, rules=None):
         self.xml_tree = xml_tree
-        self.rules = rules
-        self.dtd_version = xml_tree
-
-        self.xml_article = XMLFns(xml_tree)
-
-        self.article_fn_groups = list(self.xml_article.article_fn_groups_notes())
-        self.sub_article_fn_groups = list(self.xml_article.sub_article_fn_groups_notes())
-
-    @property
-    def dtd_version(self):
-        return self._dtd_version
-
-    @dtd_version.setter
-    def dtd_version(self, xml_tree):
-        """
-        Retrieve the DTD version from the XML document.
-
-        Returns:
-            float: The DTD version.
-
-        Raises:
-            ValidationFootnotes: If the DTD version is not valid.
-        """
-        try:
-            self._dtd_version = float(xml_tree.find(".").get("dtd-version"))
-        except (TypeError, ValueError) as e:
-            self._dtd_version = None
+        self.rules = {**DEFAULT_RULES, **(rules or {})}
 
     def validate(self):
-        """
-        Validate all footnote groups in the XML document.
-
-        Yields:
-            dict: Validation results for each footnote.
-        """
-        # Validate uniqueness of <fn-group> elements
-        yield from self.validate_fn_group_uniqueness()
-        
-        fn_types = []
-        for fn_group in self.article_fn_groups:
-            fn_types.append(fn_group["fn_type"])
-            yield from self.validate_fn(fn_group)
-
-        for fn_group in self.sub_article_fn_groups:
-            fn_types.append(fn_group["fn_type"])
-            yield from self.validate_fn(fn_group)
-
-    def validate_fn_group_uniqueness(self):
-        """
-        Validate that <fn-group> appears at most once in the document.
-        
-        SPS 1.10 Rule 6: <fn-group> should appear at most once per article/sub-article.
-        """
-        # Check article level - xml_tree root is already the article element
-        article_fn_group_count = len(self.xml_tree.xpath("./front//fn-group | ./body//fn-group | ./back//fn-group"))
-        
-        if article_fn_group_count > 1:
-            advice = f'<fn-group> element should appear at most once in the article. Found {article_fn_group_count} occurrences.'
-            advice_text = i18n._('<fn-group> element should appear at most once in the article. Found {count} occurrences.')
-            advice_params = {"count": str(article_fn_group_count)}
-            
-            yield build_response(
+        for doc in documents(self.xml_tree):
+            yield from checks.at_most_one(
+                doc,
+                own_xpath(doc, ".//fn-group" + NOT_IN_TABLE),
+                self.rules["fn_group_occurrence_error_level"],
                 title="fn-group uniqueness",
-                parent={},
-                item="fn-group",
-                sub_item=None,
-                validation_type="uniqueness",
-                is_valid=False,
-                expected="at most 1 <fn-group>",
-                obtained=f"{article_fn_group_count} <fn-group> elements",
-                advice=advice,
-                data={"count": article_fn_group_count},
-                error_level="ERROR",
-                advice_text=advice_text,
-                advice_params=advice_params,
             )
-        
-        # Check sub-article level
-        for sub_article in self.xml_tree.xpath(".//sub-article"):
-            sub_article_id = sub_article.get("id", "unknown")
-            sub_fn_group_count = len(sub_article.xpath(".//fn-group"))
-            
-            if sub_fn_group_count > 1:
-                advice = f'<fn-group> element should appear at most once in sub-article (id={sub_article_id}). Found {sub_fn_group_count} occurrences.'
-                advice_text = i18n._('<fn-group> element should appear at most once in sub-article (id={id}). Found {count} occurrences.')
-                advice_params = {
-                    "id": sub_article_id,
-                    "count": str(sub_fn_group_count)
-                }
-                
-                yield build_response(
-                    title="fn-group uniqueness in sub-article",
-                    parent={"parent_id": sub_article_id},
-                    item="fn-group",
-                    sub_item=None,
-                    validation_type="uniqueness",
-                    is_valid=False,
-                    expected="at most 1 <fn-group>",
-                    obtained=f"{sub_fn_group_count} <fn-group> elements",
-                    advice=advice,
-                    data={"count": sub_fn_group_count, "sub_article_id": sub_article_id},
-                    error_level="ERROR",
-                    advice_text=advice_text,
-                    advice_params=advice_params,
-                )
-
-    def validate_fn(self, fn):
-        """
-        Validate an individual footnote and update the response with context.
-
-        Args:
-            fn (dict): The footnote to validate.
-            context (dict): Context metadata for the footnote.
-
-        Yields:
-            dict: Validation results for the footnote.
-        """
-        validator = FnValidation(
-            fn_data=fn, rules=self.rules, dtd_version=self.dtd_version
-        )
-        yield from validator.validate()
+            for fn_group in doc.xpath(own_xpath(doc, ".//fn-group")):
+                for fn in fn_group.findall("fn"):
+                    for response in validate_fn(fn, self.rules):
+                        if response:
+                            yield response
 
     def validate_edited_by(self):
         """
-        Validate the presence of <fn fn-type="edited-by"> in <author-notes>
-        of <article> for the @article-type values that require it.
+        ``<fn fn-type="edited-by">`` em ``<author-notes>`` de
+        ``<article-meta>`` é obrigatório para os ``@article-type`` de
+        ``edited_by_required_article_types``.
         """
-        parent = Fulltext(self.xml_tree.find(".")).attribs_parent_prefixed
-        article_type = parent["parent_article_type"]
+        root = root_of(self.xml_tree)
+        article_type = root.get("article-type")
         if article_type not in self.rules["edited_by_required_article_types"]:
             return
-
-        items = self.xml_article.fn_edited_by
-        is_valid = bool(items)
-        advice = None
-        advice_text = None
-        advice_params = {}
-        if not is_valid:
-            advice = (
-                f'Mark in <author-notes> the responsible editor for the review process '
-                f'with <fn fn-type="edited-by">, required for {article_type}'
-            )
-            advice_text = i18n._(
-                'Mark in <author-notes> the responsible editor for the review process '
-                'with <fn fn-type="edited-by">, required for {article_type}'
-            )
-            advice_params = {"article_type": article_type}
-        yield build_response(
+        found = root.xpath("front/article-meta/author-notes/fn[@fn-type='edited-by']")
+        candidates = found or (
+            root.xpath("front/article-meta/author-notes")
+            or root.xpath("front/article-meta")
+            or [root]
+        )
+        node = candidates[0]
+        yield result(
+            node,
             title="edited-by",
-            parent=parent,
             item="fn",
             sub_item="@fn-type",
             validation_type="exist",
-            is_valid=is_valid,
-            expected='<fn fn-type="edited-by">',
-            obtained='<fn fn-type="edited-by">' if is_valid else None,
-            advice=advice,
-            advice_text=advice_text,
-            advice_params=advice_params,
-            data=items,
+            is_valid=bool(found),
             error_level=self.rules["edited_by_error_level"],
+            expected='<fn fn-type="edited-by">',
+            obtained=start_tag(found[0]) if found else None,
+            problem=N_('{element} does not have <fn fn-type="edited-by">, which identifies the editor responsible for the peer review and is required for documents of type {article_type}'),
+            advice=N_('Add the editor responsible for the peer review to <author-notes> in <article-meta>. Example: <author-notes><fn fn-type="edited-by"><label>Editor:</label><p>Name of the editor</p></fn></author-notes>'),
+            params={"article_type": article_type},
         )
