@@ -67,7 +67,8 @@ def toc_sections_of(rules):
     )
 
 
-def validate_subj_group_type(subj_group, rules):
+def validate_subj_group_type_is_allowed(subj_group, rules):
+    """``<subj-group>`` tem ``@subj-group-type="heading"``."""
     if not subj_group.get("subj-group-type"):
         return checks.required_attribute(
             subj_group,
@@ -83,7 +84,7 @@ def validate_subj_group_type(subj_group, rules):
     )
 
 
-def validate_subsections(subj_group, subject, rules):
+def validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules):
     """Subseção em ``<subj-group>`` aninhado (SPS 1.9)."""
     for nested in subj_group.xpath("subj-group"):
         subsection = " ".join(
@@ -113,7 +114,7 @@ def validate_subsections(subj_group, subject, rules):
         )
 
 
-def validate_registered_section(subject_node, section, lang, rules):
+def validate_subject_is_registered(subject_node, section, lang, rules):
     """A seção deve estar entre as seções do periódico no idioma do documento."""
     toc_sections = toc_sections_of(rules)
     if not toc_sections:
@@ -140,7 +141,7 @@ def validate_registered_section(subject_node, section, lang, rules):
     )
 
 
-def validate_title_differs_from_section(doc, subject_node, subject, rules):
+def validate_article_title_differs_from_subject(doc, subject_node, subject, rules):
     """O título do documento não deve repetir o nome da seção."""
     meta = metadata(doc)
     title_node = meta.find("title-group/article-title") if meta is not None else None
@@ -166,24 +167,31 @@ def validate_title_differs_from_section(doc, subject_node, subject, rules):
     )
 
 
-def validate_document(doc, rules):
-    """Valida a seção do sumário de ``<article>`` ou de uma tradução."""
+def _subj_groups(doc):
+    """``<article-meta>``/``<front-stub>`` (ou o próprio documento), ``<article-categories>`` e seus ``<subj-group>``."""
     meta = metadata(doc)
     container = meta if meta is not None else doc
     categories = container.find("article-categories")
     subj_groups = categories.findall("subj-group") if categories is not None else []
-    if not subj_groups:
-        yield checks.required_element(
-            container,
-            "article-categories/subj-group",
-            rules["value_error_level"],
-            example=HEADING_EXAMPLE,
-            title="table of contents section",
-            item="subj-group",
-            problem=N_("{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"),
-        )
-        return
+    return container, categories, subj_groups
 
+
+def validate_document_has_subj_group(doc, rules):
+    """O documento tem ``<article-categories>/<subj-group>`` (seção do sumário)."""
+    container = _subj_groups(doc)[0]
+    return checks.required_element(
+        container,
+        "article-categories/subj-group",
+        rules["value_error_level"],
+        example=HEADING_EXAMPLE,
+        title="table of contents section",
+        item="subj-group",
+        problem=N_("{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"),
+    )
+
+
+def validate_article_categories_has_one_subj_group(categories, rules):
+    """``<article-categories>`` tem no máximo um ``<subj-group>``."""
     yield from checks.at_most_one(
         categories,
         "subj-group",
@@ -192,22 +200,42 @@ def validate_document(doc, rules):
         advice=N_("Each document has only one table of contents section. Keep only one <subj-group> in {container} (lines {lines}) and remove the others"),
     )
 
-    subj_group = subj_groups[0]
-    yield validate_subj_group_type(subj_group, rules)
 
-    subject_node = subj_group.find("subject")
-    subject = _text(subject_node)
-    yield checks.required_element(
+def validate_subj_group_has_subject(subj_group, rules):
+    """``<subj-group>`` tem ``<subject>`` não vazio."""
+    return checks.required_element(
         subj_group,
         "subject[normalize-space()]",
         rules["value_error_level"],
         example="<subject>Original Article</subject>",
         title="table of contents section",
     )
+
+
+def validate_document_toc_section(doc, rules):
+    """
+    Valida a seção do sumário de ``<article>`` ou de uma tradução:
+    presença de ``<subj-group>``, um só ``<subj-group>``, ``@subj-group-type``,
+    presença de ``<subject>``, ausência de subseção em ``<subj-group>``
+    aninhado, seção registrada no periódico e título diferente da seção.
+    """
+    _, categories, subj_groups = _subj_groups(doc)
+    if not subj_groups:
+        yield validate_document_has_subj_group(doc, rules)
+        return
+
+    yield from validate_article_categories_has_one_subj_group(categories, rules)
+
+    subj_group = subj_groups[0]
+    yield validate_subj_group_type_is_allowed(subj_group, rules)
+
+    subject_node = subj_group.find("subject")
+    subject = _text(subject_node)
+    yield validate_subj_group_has_subject(subj_group, rules)
     if not subject:
         return
 
-    yield from validate_subsections(subj_group, subject, rules)
+    yield from validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules)
 
     subsection = " ".join(
         filter(None, (_text(node) for node in subj_group.xpath("subj-group//subject")))
@@ -215,8 +243,8 @@ def validate_document(doc, rules):
     section = f"{subject}: {subsection}" if subsection else subject
     lang = doc.get(XML_LANG)
     for item in (
-        validate_registered_section(subject_node, section, lang, rules),
-        validate_title_differs_from_section(doc, subject_node, subject, rules),
+        validate_subject_is_registered(subject_node, section, lang, rules),
+        validate_article_title_differs_from_subject(doc, subject_node, subject, rules),
     ):
         if item:
             yield item
@@ -232,4 +260,4 @@ class XMLTocSectionsValidation:
     def validate(self):
         root = root_of(self.xmltree)
         for doc in [root, *translations(root)]:
-            yield from validate_document(doc, self.params)
+            yield from validate_document_toc_section(doc, self.params)
