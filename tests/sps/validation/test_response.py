@@ -41,8 +41,8 @@ class ResponseValidTest(unittest.TestCase):
         self.assertEqual("article", results[0]["parent"])
         self.assertEqual("letter", results[0]["parent_article_type"])
         self.assertEqual(
-            {"xml": '<response response-type="reply" xml:lang="en" id="r1">'},
-            results[0]["data"],
+            '<response response-type="reply" xml:lang="en" id="r1">',
+            results[0]["xml"],
         )
 
     def test_no_response(self):
