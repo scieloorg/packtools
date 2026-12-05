@@ -196,16 +196,12 @@ def validate_tablewraps(xmltree, params):
 
 
 def validate_equations(xmltree, params):
-    rules = params["disp_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleDispFormulaValidation(xmltree, rules)
+    validator = ArticleDispFormulaValidation(xmltree, params["disp_formula_rules"])
     yield from validator.validate()
 
 
 def validate_inline_equations(xmltree, params):
-    rules = params["inline_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleInlineFormulaValidation(xmltree, rules)
+    validator = ArticleInlineFormulaValidation(xmltree, params["inline_formula_rules"])
     yield from validator.validate()
 
 
