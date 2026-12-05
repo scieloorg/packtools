@@ -94,6 +94,10 @@ class I18nTest(unittest.TestCase):
         incomplete = []
 
         for path in validation_dir.glob("*.py"):
+            if path.name == "result.py":
+                # result() entrega message/advice já traduzidos e formatados,
+                # sem os modelos (ver tests/sps/validation/test_checks.py)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Dict):
@@ -543,10 +547,14 @@ class I18nTest(unittest.TestCase):
                     )
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
-                    {"declared": "sps-1.9", "current": "sps-1.10"},
-                    result["adv_params"],
+                    adv_text.format(
+                        line=1,
+                        element='<article dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">',
+                        declared="sps-1.9",
+                        current="sps-1.10",
+                    ),
+                    result["advice"],
                 )
 
     def test_catalogs_translate_nested_subsection_advice(self):
