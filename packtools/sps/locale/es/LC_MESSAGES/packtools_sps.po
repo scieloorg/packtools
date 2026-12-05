@@ -1974,3 +1974,184 @@ msgstr "{identifier} inigualable: {value}. Se esperaba uno de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} inigualable: {value}. Esperado {expected}"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Línea {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} no tiene el atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Agregue el atributo {attribute} a {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} no tiene {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Agregue {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Sustituya \"{value}\" por uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "El contenido \"{value}\" de {element} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vacío"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Complete {element} con uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que también se usa en la(s) línea(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} debe usarse una sola vez. Cambie \"{value}\" para que sea diferente en cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} hace referencia a \"{rid}\", pero no existe ningún elemento con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique que \"{rid}\" esté escrito exactamente como el id del elemento referenciado. Si ese elemento no existe, agréguelo con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tiene {count} {child}, pero solo se permite uno"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenga solo un {child} en {container} (líneas {lines}): una los contenidos o elimine los sobrantes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} no está permitido en {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{note} uses {element} to identify its label, but note labels are identified with <label>"
+msgstr "{note} usa {element} para identificar su etiqueta, pero las etiquetas de las notas se identifican con <label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace {element} with <label>, keeping the text of the label: <label>{text}</label>"
+msgstr "Reemplace {element} con <label>, manteniendo el texto de la etiqueta: <label>{text}</label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"{value}\", but in documents with dtd-version=\"{dtd_version}\" the conflict of interest statement is identified with fn-type=\"{fn_type}\""
+msgstr "{element} usa fn-type=\"{value}\", pero en documentos con dtd-version=\"{dtd_version}\" la declaración de conflicto de intereses se identifica con fn-type=\"{fn_type}\""
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace fn-type=\"{value}\" with fn-type=\"{fn_type}\". Use fn-type=\"conflict\" when dtd-version is lower than 1.3 and fn-type=\"coi-statement\" from 1.3 on"
+msgstr "Reemplace fn-type=\"{value}\" con fn-type=\"{fn_type}\". Use fn-type=\"conflict\" cuando dtd-version sea menor que 1.3 y fn-type=\"coi-statement\" a partir de 1.3"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <fn-group> y no tiene el atributo {attribute}, que identifica el tipo de la nota"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} does not have <fn fn-type=\"edited-by\">, which identifies the editor responsible for the peer review and is required for documents of type {article_type}"
+msgstr "{element} no tiene <fn fn-type=\"edited-by\">, que identifica al editor responsable de la evaluación por pares y es obligatorio en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/fn.py
+msgid "Add the editor responsible for the peer review to <author-notes> in <article-meta>. Example: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Name of the editor</p></fn></author-notes>"
+msgstr "Agregue al editor responsable de la evaluación por pares en <author-notes> de <article-meta>. Ejemplo: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Nombre del editor</p></fn></author-notes>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} is inside <author-notes> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <author-notes> y no tiene el atributo {attribute}, que identifica el tipo de la nota"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} identifies the corresponding author with a note, but this information is identified with <corresp>"
+msgstr "{element} identifica al autor de correspondencia con una nota, pero esta información se identifica con <corresp>"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Replace <fn fn-type=\"corresp\"> with <corresp> inside <author-notes>. Example: <corresp id=\"c1\"><label>*</label>Correspondence: <email>name@example.org</email></corresp>"
+msgstr "Reemplace <fn fn-type=\"corresp\"> con <corresp> dentro de <author-notes>. Ejemplo: <corresp id=\"c1\"><label>*</label>Correspondencia: <email>nombre@example.org</email></corresp>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"current-aff\", which is no longer used"
+msgstr "{element} usa fn-type=\"current-aff\", que ya no se usa"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and inform the current affiliation of the author in <bio> inside <contrib>"
+msgstr "Elimine esta nota e informe la afiliación actual del autor en <bio> dentro de <contrib>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"con\", which is no longer used"
+msgstr "{element} usa fn-type=\"con\", que ya no se usa"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and identify the contribution of each author with <role> inside <contrib>. Example: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
+msgstr "Elimine esta nota e identifique la contribución de cada autor con <role> dentro de <contrib>. Ejemplo: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"

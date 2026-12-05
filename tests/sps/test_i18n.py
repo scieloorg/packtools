@@ -94,6 +94,10 @@ class I18nTest(unittest.TestCase):
         incomplete = []
 
         for path in validation_dir.glob("*.py"):
+            if path.name == "result.py":
+                # result() entrega message/advice já traduzidos e formatados,
+                # sem os modelos (ver tests/sps/validation/test_checks.py)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Dict):
@@ -606,29 +610,14 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual({"obtained": "by"}, result["msg_params"])
 
-    def test_catalogs_translate_corresp_label_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
-
-        expected = {
-            "pt_BR": 'Se <corresp> tem rótulo, como "Autor correspondente", marque-o com <corresp><label>. A SPS 1.10 marca os rótulos das notas com <label>; a SPS 1.9 não exige <label> em <corresp>. Se não há rótulo, nada precisa mudar',
-            "es": 'Si <corresp> tiene etiqueta, como "Autor de correspondencia", márquela con <corresp><label>. SPS 1.10 marca las etiquetas de las notas con <label>; SPS 1.9 no exige <label> en <corresp>. Si no hay etiqueta, no es necesario cambiar nada',
-        }
-        for locale, adv_text in expected.items():
-            with self.subTest(locale=locale):
-
-                def validate():
-                    i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_label": None},
-                        {"corresp_label_error_level": "WARNING"},
-                    ).validate_label()
-
-                result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
-
     def test_catalogs_translate_corresp_bold_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
+        from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
 
+        xmltree = etree.fromstring(
+            "<article><front><article-meta><author-notes>"
+            '<corresp id="c1"><bold>Correspondence:</bold> a@b.org</corresp>'
+            "</author-notes></article-meta></front></article>"
+        )
         expected = {
             "pt_BR": 'Se o <bold> marca o rótulo de <corresp>, como "Autor correspondente:", substitua <corresp><bold> por <corresp><label>. A SPS 1.10 não permite <bold> para identificar rótulos de notas',
             "es": 'Si el <bold> marca la etiqueta de <corresp>, como "Autor de correspondencia:", reemplace <corresp><bold> con <corresp><label>. SPS 1.10 no permite <bold> para identificar etiquetas de notas',
@@ -638,13 +627,10 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_bold": "Correspondence:"},
-                        {"corresp_bold_error_level": "CRITICAL"},
-                    ).validate_bold()
+                    return next(XMLAuthorNotesValidation(xmltree).validate())
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(adv_text, result["advice"])
 
     def test_spanish_catalog_translates_parameterized_validator_template(self):
         xmltree = etree.fromstring(
