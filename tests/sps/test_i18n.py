@@ -630,7 +630,7 @@ class I18nTest(unittest.TestCase):
                     return next(XMLAuthorNotesValidation(xmltree).validate())
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(adv_text, result["advice"])
 
     def test_spanish_catalog_translates_parameterized_validator_template(self):
         xmltree = etree.fromstring(
