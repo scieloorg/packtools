@@ -127,5 +127,64 @@ class LocationTest(unittest.TestCase):
         self.assertEqual("A b c", xml_node.node_text(node))
 
 
+FILE = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN"\n'
+    '  "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">\n'
+    '<article xmlns:xlink="http://www.w3.org/1999/xlink"\n'
+    '  article-type="research-article">\n'
+    "<body>\n"
+    '<fig fig-type="photo"/>\n'
+    "</body>\n"
+    "</article>"
+)
+
+
+class WithFileLinesTest(unittest.TestCase):
+    def setUp(self):
+        from packtools.sps.pid_provider.xml_sps_lib import get_xml_with_pre
+
+        self.get_xml_with_pre = get_xml_with_pre
+
+    def test_lines_of_the_original_file(self):
+        xml_with_pre = self.get_xml_with_pre(FILE)
+        xmltree = xml_node.with_file_lines(xml_with_pre)
+        self.assertIs(xml_with_pre.xmltree, xmltree)
+        self.assertEqual(7, xmltree.find(".//fig").sourceline)
+        self.assertEqual(6, xmltree.find("body").sourceline)
+
+    def test_is_applied_once(self):
+        xml_with_pre = self.get_xml_with_pre(FILE)
+        xml_node.with_file_lines(xml_with_pre)
+        xml_node.with_file_lines(xml_with_pre)
+        self.assertEqual(7, xml_with_pre.xmltree.find(".//fig").sourceline)
+
+    def test_without_declaration(self):
+        xml_with_pre = self.get_xml_with_pre("<article>\n<body>\n<fig/></body></article>")
+        self.assertEqual(3, xml_node.with_file_lines(xml_with_pre).find(".//fig").sourceline)
+
+    def test_jats_namespace_removed(self):
+        xml_with_pre = self.get_xml_with_pre(
+            '<?xml version="1.0"?>\n'
+            '<article xmlns="http://jats.nlm.nih.gov" article-type="research-article">\n'
+            "<body>\n<fig/>\n</body>\n</article>"
+        )
+        self.assertEqual(4, xml_node.with_file_lines(xml_with_pre).find(".//fig").sourceline)
+
+    def test_content_does_not_change(self):
+        xml_with_pre = self.get_xml_with_pre(FILE)
+        before = xml_with_pre.tostring()
+        xml_node.with_file_lines(xml_with_pre)
+        self.assertEqual(before, xml_with_pre.tostring())
+
+    def test_result_reports_the_line_of_the_file(self):
+        from packtools.sps.validation import checks
+
+        xmltree = xml_node.with_file_lines(self.get_xml_with_pre(FILE))
+        response = checks.required_attribute(xmltree.find(".//fig"), "id", "CRITICAL")
+        self.assertEqual(7, response["line"])
+        self.assertTrue(response["message"].startswith("Line 7: "))
+
+
 if __name__ == "__main__":
     unittest.main()

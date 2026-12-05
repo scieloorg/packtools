@@ -8,6 +8,7 @@ abertura (``xml``) desse nó, além do contexto do documento a que ele pertence
 (``<article>``, ``<sub-article>`` ou ``<response>``).
 """
 
+import weakref
 from xml.sax.saxutils import escape
 
 from lxml import etree
@@ -121,6 +122,47 @@ def context(node):
 # ---------------------------------------------------------------------------
 # localização e representação
 # ---------------------------------------------------------------------------
+
+# XMLWithPre cujas linhas já foram ajustadas por with_file_lines
+_WITH_FILE_LINES = weakref.WeakSet()
+
+# maior número de linha que o lxml aceita gravar em um nó
+_MAX_SOURCELINE = 65535
+
+
+def with_file_lines(xml_with_pre):
+    """
+    Retorna ``xml_with_pre.xmltree`` com a linha de cada nó (``sourceline``)
+    igual à linha do arquivo XML original.
+
+    ``XMLWithPre`` lê o XML a partir de ``<article>``, separando a declaração
+    ``<?xml ...?>`` e o ``<!DOCTYPE ...>`` (``xml_with_pre.xmlpre``). Por isso,
+    na árvore lida, as linhas são contadas a partir de ``<article>``, e não
+    do início do arquivo. Esta função soma às linhas de todos os nós as
+    linhas ocupadas por ``xmlpre``. Só altera os números de linha; o conteúdo
+    da árvore não muda. Pode ser chamada mais de uma vez com o mesmo
+    ``xml_with_pre``: o ajuste é feito uma vez só.
+
+    Use-a para obter a árvore a ser validada::
+
+        xmltree = with_file_lines(xml_with_pre)
+        results = xml_validator.get_validation_results(xmltree, params)
+
+    Limitações: linhas em branco antes da declaração não são guardadas por
+    ``XMLWithPre`` e não são contadas; nós após a linha 65535 ficam com a
+    linha contada a partir de ``<article>`` (limite do lxml).
+    """
+    xmltree = xml_with_pre.xmltree
+    if xml_with_pre in _WITH_FILE_LINES:
+        return xmltree
+    lines_before = (xml_with_pre.xmlpre or "").count("\n")
+    if lines_before:
+        for node in root_of(xmltree).iter():
+            line = node.sourceline
+            if line is not None and line + lines_before <= _MAX_SOURCELINE:
+                node.sourceline = line + lines_before
+    _WITH_FILE_LINES.add(xml_with_pre)
+    return xmltree
 
 
 def location(node):
