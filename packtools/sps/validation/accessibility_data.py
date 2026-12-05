@@ -20,6 +20,8 @@ Em cada ``<graphic>``, ``<inline-graphic>``, ``<media>`` e ``<inline-media>``
   áudio e vídeo (``described_media_types``); áudio e vídeo devem ter
   transcrição, ligada por ``<xref ref-type="sec">``.
 
+Nos nomes das funções, "description" é ``<alt-text>`` ou ``<long-desc>``.
+
 Além disso, ``<alt-text>``/``<long-desc>`` só podem estar nos elementos
 descritos, e cada ``<speech>`` de uma transcrição identifica quem fala
 (``<speaker>``).
@@ -99,10 +101,10 @@ def is_coded_alternative(node, rules):
 # ---------------------------------------------------------------------------
 
 
-def validate_presence(host, rules):
+def validate_graphic_has_alt_text(graphic, rules):
     """``<graphic>`` e ``<inline-graphic>`` têm ``<alt-text>`` (ou ``<long-desc>``)."""
     return checks.required_element(
-        host,
+        graphic,
         "alt-text|long-desc",
         rules["alt_text_exist_error_level"],
         title="<alt-text>",
@@ -114,31 +116,7 @@ def validate_presence(host, rules):
     )
 
 
-def validate_length(description, host, rules):
-    """``<alt-text>``: até ``max_length`` caracteres; ``<long-desc>``: mais que isso."""
-    length = _length(description)
-    max_length = rules["alt_text_max_length"]
-    params = {"length": length, "max_length": max_length}
-    if description.tag == "alt-text":
-        is_valid = 0 < length <= max_length
-        error_level = rules["alt_text_content_error_level"]
-        expected = f"up to {max_length} characters"
-        if length:
-            problem = N_("{element} has {length} characters, more than the {max_length} allowed")
-            advice = N_("Shorten the text of {element} to up to {max_length} characters. If a longer description is needed, keep the short one in <alt-text> and put the detailed one in <long-desc>")
-        else:
-            problem = N_("{element} is empty")
-            advice = N_("Write in {element} a short description of the image (up to {max_length} characters), or use <alt-text>null</alt-text> if the image is only decorative")
-    else:
-        is_valid = length > max_length
-        error_level = rules["long_desc_minimum_length_error_level"]
-        expected = f"more than {max_length} characters"
-        if length:
-            problem = N_("{element} has only {length} characters, but <long-desc> is for descriptions longer than {max_length} characters")
-            advice = N_("Put this short description in <alt-text>, or complete {element} with more details")
-        else:
-            problem = N_("{element} is empty")
-            advice = N_("Write in {element} a detailed description (more than {max_length} characters), or remove it")
+def _length_result(description, host, error_level, is_valid, expected, problem, advice, params):
     return result(
         description,
         title=f"<{description.tag}> length",
@@ -148,14 +126,58 @@ def validate_length(description, host, rules):
         is_valid=is_valid,
         error_level=error_level,
         expected=expected,
-        obtained=f"{length} characters",
+        obtained=f"{params['length']} characters",
         problem=problem,
         advice=advice,
         params=params,
     )
 
 
-def validate_duplication(description, host, rules):
+def validate_alt_text_length(alt_text, host, rules):
+    """``<alt-text>`` não vazio e com até ``alt_text_max_length`` caracteres."""
+    length = _length(alt_text)
+    max_length = rules["alt_text_max_length"]
+    if length:
+        problem = N_("{element} has {length} characters, more than the {max_length} allowed")
+        advice = N_("Shorten the text of {element} to up to {max_length} characters. If a longer description is needed, keep the short one in <alt-text> and put the detailed one in <long-desc>")
+    else:
+        problem = N_("{element} is empty")
+        advice = N_("Write in {element} a short description of the image (up to {max_length} characters), or use <alt-text>null</alt-text> if the image is only decorative")
+    return _length_result(
+        alt_text,
+        host,
+        rules["alt_text_content_error_level"],
+        0 < length <= max_length,
+        f"up to {max_length} characters",
+        problem,
+        advice,
+        {"length": length, "max_length": max_length},
+    )
+
+
+def validate_long_desc_length(long_desc, host, rules):
+    """``<long-desc>`` com mais que ``alt_text_max_length`` caracteres."""
+    length = _length(long_desc)
+    max_length = rules["alt_text_max_length"]
+    if length:
+        problem = N_("{element} has only {length} characters, but <long-desc> is for descriptions longer than {max_length} characters")
+        advice = N_("Put this short description in <alt-text>, or complete {element} with more details")
+    else:
+        problem = N_("{element} is empty")
+        advice = N_("Write in {element} a detailed description (more than {max_length} characters), or remove it")
+    return _length_result(
+        long_desc,
+        host,
+        rules["long_desc_minimum_length_error_level"],
+        length > max_length,
+        f"more than {max_length} characters",
+        problem,
+        advice,
+        {"length": length, "max_length": max_length},
+    )
+
+
+def validate_description_differs_from_label_and_caption(description, host, rules):
     """``<alt-text>``/``<long-desc>`` não repetem ``<label>`` nem o título da legenda."""
     text = node_text(description)
     if not text or (description.tag == "alt-text" and _is_null(description)):
@@ -187,7 +209,7 @@ def validate_duplication(description, host, rules):
             return
 
 
-def validate_media_restriction(description, host, rules):
+def validate_description_only_in_audio_or_video(description, host, rules):
     """Em ``<media>``/``<inline-media>``, descrição só em áudio e vídeo."""
     allowed = rules["described_media_types"]
     obtained = _mime(host)
@@ -208,7 +230,7 @@ def validate_media_restriction(description, host, rules):
     )
 
 
-def validate_null_with_long_desc(host, rules):
+def validate_null_alt_text_has_no_long_desc(host, rules):
     """``<alt-text>null</alt-text>`` (decorativa) não combina com ``<long-desc>``."""
     alt_text = host.find("alt-text")
     long_desc = host.find("long-desc")
@@ -231,14 +253,24 @@ def validate_null_with_long_desc(host, rules):
     )
 
 
-def validate_descriptions(host, rules):
-    """Valida ``<alt-text>`` e ``<long-desc>`` de um elemento descrito."""
+def validate_alt_text_and_long_desc(host, rules):
+    """Valida as descrições (``<alt-text>`` e ``<long-desc>``) de um elemento descrito.
+
+    Aspectos: ``<graphic>``/``<inline-graphic>`` têm ``<alt-text>``; em
+    ``<media>``, descrição só em áudio e vídeo; tamanho de ``<alt-text>`` e de
+    ``<long-desc>``; ``@content-type`` permitido; descrição diferente de
+    ``<label>`` e do título da legenda; no máximo um ``<long-desc>``;
+    ``<alt-text>null</alt-text>`` sem ``<long-desc>``.
+    """
     if host.tag in IMAGES:
-        yield validate_presence(host, rules)
+        yield validate_graphic_has_alt_text(host, rules)
     for description in host.iterchildren(*DESCRIPTIONS):
         if host.tag in MEDIA:
-            yield validate_media_restriction(description, host, rules)
-        yield validate_length(description, host, rules)
+            yield validate_description_only_in_audio_or_video(description, host, rules)
+        if description.tag == "alt-text":
+            yield validate_alt_text_length(description, host, rules)
+        else:
+            yield validate_long_desc_length(description, host, rules)
         response = checks.allowed_value(
             description,
             "content-type",
@@ -249,14 +281,14 @@ def validate_descriptions(host, rules):
         )
         if response:
             yield response
-        yield from validate_duplication(description, host, rules)
+        yield from validate_description_differs_from_label_and_caption(description, host, rules)
     yield from checks.at_most_one(host, "long-desc", rules["long_desc_occurrence_error_level"])
-    response = validate_null_with_long_desc(host, rules)
+    response = validate_null_alt_text_has_no_long_desc(host, rules)
     if response:
         yield response
 
 
-def validate_location(description, rules):
+def validate_description_is_inside_described_element(description, rules):
     """``<alt-text>``/``<long-desc>`` só nos elementos descritos."""
     parent = description.getparent()
     return result(
@@ -293,7 +325,7 @@ def transcripts_by_id(root):
     }
 
 
-def validate_transcript(media, transcripts, rules):
+def validate_media_has_transcript(media, transcripts, rules):
     """Áudio e vídeo têm transcrição, ligada por ``<xref ref-type="sec">``."""
     mimetype = media.get("mimetype")
     if mimetype not in rules["transcript_media_types"]:
@@ -339,18 +371,17 @@ def validate_transcript(media, transcripts, rules):
         )
 
 
-def validate_speeches(transcript, rules):
-    """Cada ``<speech>`` da transcrição identifica quem fala."""
-    for speech in transcript.iter("speech"):
-        yield checks.required_element(
-            speech,
-            "speaker",
-            rules["speaker_speech_error_level"],
-            example="<speaker>Name</speaker>",
-            title="<speaker> and <speech> validation",
-            item="sec",
-            advice=N_("Identify who speaks by adding {example} at the beginning of {element}"),
-        )
+def validate_speech_has_speaker(speech, rules):
+    """``<speech>`` da transcrição identifica quem fala (``<speaker>``)."""
+    return checks.required_element(
+        speech,
+        "speaker",
+        rules["speaker_speech_error_level"],
+        example="<speaker>Name</speaker>",
+        title="<speaker> and <speech> validation",
+        item="sec",
+        advice=N_("Identify who speaks by adding {example} at the beginning of {element}"),
+    )
 
 
 class XMLAccessibilityDataValidation:
@@ -367,12 +398,13 @@ class XMLAccessibilityDataValidation:
         for host in root.iter(*DESCRIBED):
             if is_coded_alternative(host, rules):
                 continue
-            yield from validate_descriptions(host, rules)
+            yield from validate_alt_text_and_long_desc(host, rules)
             if host.tag in MEDIA:
-                yield from validate_transcript(host, transcripts, rules)
+                yield from validate_media_has_transcript(host, transcripts, rules)
         for description in root.iter(*DESCRIPTIONS):
             if description.getparent().tag not in DESCRIBED:
-                yield validate_location(description, rules)
+                yield validate_description_is_inside_described_element(description, rules)
         for sec in root.iter("sec"):
             if sec.get("sec-type") == "transcript":
-                yield from validate_speeches(sec, rules)
+                for speech in sec.iter("speech"):
+                    yield validate_speech_has_speaker(speech, rules)
