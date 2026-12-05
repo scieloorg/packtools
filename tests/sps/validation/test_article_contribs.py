@@ -295,7 +295,7 @@ class OrcidTest(unittest.TestCase):
         )
         self.assertEqual([(ORCID, "John Smith")], calls)
         self.assertEqual(1, len(result))
-        self.assertEqual({"status": "not registered"}, result[0]["data"])
+        self.assertEqual("not registered", result[0]["got_value"])
 
     def test_unique_orcid_for_different_people(self):
         xml = article(

@@ -476,7 +476,6 @@ def validate_orcid_is_registered(contrib, rules):
             expected="registered",
             obtained=response["status"],
             related=[contrib],
-            data=response,
         )
 
 
