@@ -336,9 +336,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     "O atributo @xlink:title é obrigatório quando o texto "
                     "do link é genérico ou um URL"
                 ),
-                "inline": (
-                    "O elemento <inline-supplementary-material> não é permitido"
-                ),
+                "inline": "Linha 4: <inline-supplementary-material> não é permitido",
             },
             "es": {
                 "fig": 'Línea 1: <fig id="f1"> no tiene <graphic>',
@@ -350,9 +348,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     "El atributo @xlink:title es obligatorio cuando el texto "
                     "del enlace es genérico o una URL"
                 ),
-                "inline": (
-                    "El elemento <inline-supplementary-material> no está permitido"
-                ),
+                "inline": "Línea 4: <inline-supplementary-material> no está permitido",
             },
         }
         fig_xml = etree.fromstring('<article><body><fig id="f1"/></body></article>')
@@ -395,10 +391,12 @@ class I18nMessageRenderingTest(unittest.TestCase):
                         "title": next(
                             ext_link_validator.validate_xlink_title_when_generic()
                         ),
-                        "inline": XmlSupplementaryMaterialValidation(
-                            inline_xml,
-                            {"inline_error_level": "CRITICAL"},
-                        ).validate_prohibited_inline(),
+                        "inline": next(
+                            XmlSupplementaryMaterialValidation(
+                                inline_xml,
+                                {"inline_error_level": "CRITICAL"},
+                            ).validate_prohibited_inline()
+                        ),
                     }
 
                 results = Context().run(validate)

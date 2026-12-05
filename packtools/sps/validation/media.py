@@ -1,47 +1,102 @@
-from packtools.sps.validation.utils import build_response
-from packtools.sps.validation.visual_resource_base import VisualResourceBaseValidation
-from packtools.sps.validation.models.media import XmlMedias
-from packtools.sps import i18n
+"""
+Validação de ``<media>`` e ``<inline-media>`` (SPS 1.10).
+
+- ``@id`` obrigatório em ``<media>`` (em ``<supplementary-material>``, o
+  ``@id`` é do ``<supplementary-material>``);
+- ``@xlink:href`` obrigatório, com extensão aceita;
+- combinação ``@mimetype``/``@mime-subtype`` aceita.
+
+Vale para todo ``<media>``, inclusive os de ``<supplementary-material>``.
+"""
+
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.visual_resource_base import validate_xlink_href
+from packtools.sps.validation.xml_node import root_of
+
+DEFAULT_RULES = {
+    "media_attributes_error_level": "CRITICAL",
+    "xlink_href_error_level": "CRITICAL",
+    "mime_type_error_level": "CRITICAL",
+    "valid_extension": [
+        "mp3", "mp4", "zip", "pdf", "xlsx", "docx", "pptx",
+        "csv", "txt", "tsv", "html", "xml", "json", "rtf",
+    ],
+    "mime_types_and_subtypes": [
+        {"mimetype": "video", "mime-subtype": "mp4"},
+        {"mimetype": "audio", "mime-subtype": "mp3"},
+        {"mimetype": "application", "mime-subtype": "zip"},
+        {"mimetype": "application", "mime-subtype": "pdf"},
+        {"mimetype": "application", "mime-subtype": "xlsx"},
+        {"mimetype": "application", "mime-subtype": "docx"},
+        {"mimetype": "application", "mime-subtype": "pptx"},
+        {"mimetype": "text", "mime-subtype": "csv"},
+        {"mimetype": "text", "mime-subtype": "plain"},
+        {"mimetype": "text", "mime-subtype": "tab-separated-values"},
+        {"mimetype": "text", "mime-subtype": "html"},
+        {"mimetype": "application", "mime-subtype": "xml"},
+        {"mimetype": "application", "mime-subtype": "json"},
+        {"mimetype": "application", "mime-subtype": "rtf"},
+    ],
+}
 
 
-class MediaValidation(VisualResourceBaseValidation):
-    def validate(self):
-        """Executes all defined validations."""
-        yield self.validate_mime_type_and_subtype()
-        yield from super().validate()
+def _mime(mimetype, mime_subtype):
+    return f"{mimetype}/{mime_subtype}"
 
-    def validate_mime_type_and_subtype(self):
-        """Validates that @mime-subtype matches the correct extensions for specific formats."""
-        mime_types_and_subtypes = self.params["mime_types_and_subtypes"]
-        mime_type = self.data.get("mimetype")
-        mime_subtype = self.data.get("mime_subtype")
 
-        got = {"mimetype": mime_type, "mime-subtype": mime_subtype}
-        valid = got in mime_types_and_subtypes
+def validate_mime_type(media, rules):
+    """A combinação ``@mimetype``/``@mime-subtype`` deve ser uma das aceitas."""
+    allowed = [
+        _mime(item["mimetype"], item["mime-subtype"])
+        for item in rules["mime_types_and_subtypes"]
+    ]
+    mimetype = media.get("mimetype")
+    mime_subtype = media.get("mime-subtype")
+    obtained = _mime(mimetype, mime_subtype)
+    return result(
+        media,
+        title="mime type and subtype",
+        item=media.tag,
+        sub_item="@mimetype @mime-subtype",
+        validation_type="value in list",
+        is_valid=obtained in allowed,
+        error_level=rules["mime_type_error_level"],
+        expected=allowed,
+        obtained=obtained,
+        problem=N_('In {element}, the file type mimetype="{mimetype}" mime-subtype="{mime_subtype}" is not accepted'),
+        advice=N_("Fill in @mimetype and @mime-subtype with one of the accepted combinations (mimetype/mime-subtype): {allowed}. Example: {example}"),
+        params={
+            "mimetype": mimetype or "",
+            "mime_subtype": mime_subtype or "",
+            "allowed": ", ".join(allowed),
+            "example": '<media mimetype="video" mime-subtype="mp4" xlink:href="video.mp4"/>',
+        },
+    )
 
-        return build_response(
-            title="mime type and subtype",
-            parent=self.data,
-            item="mime type and subtype",
-            sub_item=None,
-            is_valid=valid,
-            validation_type="value in list",
-            expected=mime_types_and_subtypes,
-            obtained=got,
-            advice=f"Use expected values: {mime_types_and_subtypes}",
-            advice_text=i18n._("Use expected values: {expected_values}"),
-            advice_params={"expected_values": mime_types_and_subtypes},
-            error_level=self.params["mime_type_error_level"],
-            data=self.data,
+
+def validate_media(media, rules):
+    """Valida um ``<media>`` ou ``<inline-media>``."""
+    if media.tag == "media" and media.getparent().tag != "supplementary-material":
+        yield checks.required_attribute(
+            media,
+            "id",
+            rules["media_attributes_error_level"],
+            example='<media id="m1">',
         )
+    yield validate_xlink_href(
+        media, rules, example=f'<{media.tag} xlink:href="video.mp4"/>'
+    )
+    yield validate_mime_type(media, rules)
 
 
 class XMLMediaValidation:
-    def __init__(self, xmltree, params):
-        self.params = params
-        self.xml_media = XmlMedias(xmltree)
+    """Valida todos os ``<media>`` e ``<inline-media>`` do documento."""
+
+    def __init__(self, xmltree, params=None):
+        self.xmltree = xmltree
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
-        for data in self.xml_media.data:
-            validator = MediaValidation(data, self.params)
-            yield from validator.validate()
+        for media in root_of(self.xmltree).iter("media", "inline-media"):
+            yield from validate_media(media, self.params)
