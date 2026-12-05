@@ -114,7 +114,8 @@ def _has_standard_abstract(abstract, lang):
     )
 
 
-def validate_abstract_type(abstract, rules):
+def validate_abstract_type_is_allowed(abstract, rules):
+    """``@abstract-type`` tem valor permitido."""
     allowed = rules["abstract_type_list"] or []
     return checks.allowed_value(
         abstract,
@@ -127,32 +128,42 @@ def validate_abstract_type(abstract, rules):
     )
 
 
-def validate_kwd(abstract, rules):
+def validate_abstract_has_kwd_group(abstract, rules):
     """
-    Resumo simples ou estruturado exige ``<kwd-group>`` do mesmo idioma.
+    Resumo simples ou estruturado (sem ``@abstract-type``) exige
+    ``<kwd-group>`` do mesmo idioma.
+    """
+    if abstract.get("abstract-type") is not None:
+        return None
+    lang = abstract_lang(abstract)
+    kwd_groups = _kwd_groups(abstract, lang)
+    return result(
+        abstract,
+        title="kwd",
+        item="abstract",
+        sub_item="kwd",
+        validation_type="exist",
+        is_valid=bool(kwd_groups),
+        error_level=_level(rules, "kwd_error_level"),
+        problem=N_('{element} has no <kwd-group> with the keywords in the same language (xml:lang="{lang}")'),
+        advice=N_('Add the keywords next to {element}. Example: <kwd-group xml:lang="{lang}"><kwd>keyword</kwd></kwd-group>'),
+        params={"lang": lang},
+        expected=f'<kwd-group xml:lang="{lang}">',
+        obtained=start_tag(kwd_groups[0]) if kwd_groups else None,
+        related=kwd_groups,
+    )
+
+
+def validate_abstract_has_no_kwd_group(abstract, rules):
+    """
     Nos tipos ``graphical``, ``key-points`` e ``summary``, um
     ``<kwd-group>`` do mesmo idioma só é erro se não há resumo simples ou
     estruturado nesse idioma, ao qual ele pertenceria.
     """
+    if abstract.get("abstract-type") is None:
+        return None
     lang = abstract_lang(abstract)
     kwd_groups = _kwd_groups(abstract, lang)
-    params = {"lang": lang}
-    if abstract.get("abstract-type") is None:
-        return result(
-            abstract,
-            title="kwd",
-            item="abstract",
-            sub_item="kwd",
-            validation_type="exist",
-            is_valid=bool(kwd_groups),
-            error_level=_level(rules, "kwd_error_level"),
-            problem=N_('{element} has no <kwd-group> with the keywords in the same language (xml:lang="{lang}")'),
-            advice=N_('Add the keywords next to {element}. Example: <kwd-group xml:lang="{lang}"><kwd>keyword</kwd></kwd-group>'),
-            params=params,
-            expected=f'<kwd-group xml:lang="{lang}">',
-            obtained=start_tag(kwd_groups[0]) if kwd_groups else None,
-            related=kwd_groups,
-        )
     if not kwd_groups or _has_standard_abstract(abstract, lang):
         return None
     return result(
@@ -166,7 +177,7 @@ def validate_kwd(abstract, rules):
         problem=N_('{element} is associated by language only with {abstract}, but abstracts of type "{abstract_type}" do not have keywords'),
         advice=N_('Remove {element}, or add the simple or structured abstract in xml:lang="{lang}" to which these keywords belong'),
         params={
-            **params,
+            "lang": lang,
             "abstract": start_tag(abstract),
             "abstract_type": abstract.get("abstract-type"),
         },
@@ -176,10 +187,10 @@ def validate_kwd(abstract, rules):
     )
 
 
-def validate_key_points(abstract, rules):
-    """``key-points``: um destaque por ``<p>`` (mais de um) e nenhum ``<list>``."""
+def validate_key_points_abstract_has_multiple_p(abstract, rules):
+    """``key-points``: um destaque por ``<p>`` (mais de um)."""
     paragraphs = abstract.findall("p")
-    yield result(
+    return result(
         abstract,
         title="p",
         item="abstract",
@@ -194,6 +205,10 @@ def validate_key_points(abstract, rules):
         obtained=f"{len(paragraphs)} <p>",
         related=paragraphs,
     )
+
+
+def validate_key_points_abstract_has_no_list(abstract, rules):
+    """``key-points``: destaques em ``<p>``, nenhum ``<list>``."""
     yield from checks.forbidden(
         abstract,
         ".//list",
@@ -204,13 +219,9 @@ def validate_key_points(abstract, rules):
     )
 
 
-def validate_abstract(abstract, rules):
-    """Valida um ``<abstract>`` ou ``<trans-abstract>``."""
-    abstract_type = abstract.get("abstract-type")
-    response = validate_abstract_type(abstract, rules)
-    if response:
-        yield response
-    yield checks.required_element(
+def validate_abstract_has_title(abstract, rules):
+    """``<abstract>``/``<trans-abstract>`` tem ``<title>``."""
+    return checks.required_element(
         abstract,
         "title",
         _level(rules, "title_error_level"),
@@ -218,23 +229,45 @@ def validate_abstract(abstract, rules):
         title="title",
         item="abstract",
     )
-    response = validate_kwd(abstract, rules)
-    if response:
-        yield response
+
+
+def validate_graphical_abstract_has_graphic(abstract, rules):
+    """Resumo ``graphical`` tem ``<graphic>``."""
+    return checks.required_element(
+        abstract,
+        ".//graphic",
+        _level(rules, "graphic_error_level"),
+        example='<fig id="va1"><graphic xlink:href="image.jpg"/></fig>',
+        title="graphic",
+        item="abstract",
+    )
+
+
+def validate_abstract(abstract, rules):
+    """
+    Valida um ``<abstract>`` ou ``<trans-abstract>``: ``@abstract-type``,
+    ``<title>``, ``<kwd-group>`` do mesmo idioma (exigido ou não esperado,
+    conforme o tipo) e, conforme o tipo, os destaques (``key-points``) ou a
+    imagem (``graphical``).
+    """
+    abstract_type = abstract.get("abstract-type")
+    results = [
+        validate_abstract_type_is_allowed(abstract, rules),
+        validate_abstract_has_title(abstract, rules),
+        validate_abstract_has_kwd_group(abstract, rules),
+        validate_abstract_has_no_kwd_group(abstract, rules),
+    ]
     if abstract_type == "key-points":
-        yield from validate_key_points(abstract, rules)
+        results.append(validate_key_points_abstract_has_multiple_p(abstract, rules))
+        results.extend(validate_key_points_abstract_has_no_list(abstract, rules))
     elif abstract_type == "graphical":
-        yield checks.required_element(
-            abstract,
-            ".//graphic",
-            _level(rules, "graphic_error_level"),
-            example='<fig id="va1"><graphic xlink:href="image.jpg"/></fig>',
-            title="graphic",
-            item="abstract",
-        )
+        results.append(validate_graphical_abstract_has_graphic(abstract, rules))
+    for response in results:
+        if response:
+            yield response
 
 
-def validate_presence(article, abstracts, rules):
+def validate_document_has_abstract(article, abstracts, rules):
     """
     Presença de resumo simples ou estruturado no artigo, conforme o
     ``@article-type``: obrigatório, não esperado ou opcional. Outros tipos
@@ -323,4 +356,4 @@ class XMLAbstractsValidation:
                 rules = self.rules_by_type.get(abstract.get("abstract-type"), self.rules)
                 yield from validate_abstract(abstract, rules)
             if doc is root:
-                yield from validate_presence(doc, abstracts, self.rules)
+                yield from validate_document_has_abstract(doc, abstracts, self.rules)
