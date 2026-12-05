@@ -156,14 +156,26 @@ def is_autonomous_researcher(aff, rules):
     return False
 
 
-def validate_presence(aff, rules):
-    """``@id``, ``<label>`` e os componentes da afiliação."""
+def validate_aff_has_id(aff, rules):
+    """``<aff>`` tem ``@id``."""
     yield checks.required_attribute(
         aff, "id", rules["id_error_level"], example='<aff id="aff1">'
     )
+
+
+def validate_aff_has_label(aff, rules):
+    """``<aff>`` tem ``<label>``."""
     yield checks.required_element(
         aff, "label", rules["label_error_level"], example="<label>1</label>"
     )
+
+
+def validate_aff_has_required_components(aff, rules):
+    """
+    ``<aff>`` tem cada componente (original, ``orgname``, ``orgdiv1``,
+    ``orgdiv2``, ``<country>``, ``<state>``, ``<city>``); ``orgname`` não é
+    exigido de pesquisador autônomo.
+    """
     autonomous = is_autonomous_researcher(aff, rules)
     for name, (xpath, child, example) in COMPONENTS.items():
         if name == "orgname" and autonomous:
@@ -180,7 +192,7 @@ def validate_presence(aff, rules):
         )
 
 
-def validate_country_code(aff, rules):
+def validate_country_code_is_allowed(aff, rules):
     """``<country @country>``: código ISO 3166-1 alfa-2."""
     country = aff.find("country")
     if country is None:
@@ -211,7 +223,7 @@ def validate_country_code(aff, rules):
     )
 
 
-def validate_email_in_original(aff, rules):
+def validate_aff_email_is_in_original(aff, rules):
     """O ``<email>`` de ``<aff>`` deve estar também no texto original."""
     email = aff.find("email")
     original = component(aff, "original")
@@ -241,7 +253,7 @@ def _leftover(text):
     return text.strip(" ,;.-")
 
 
-def validate_components_in_original(aff, rules):
+def validate_aff_components_match_original(aff, rules):
     """
     Os componentes marcados (``orgname``, ``orgdiv1``, ``orgdiv2``,
     ``<country>``, ``<state>``, ``<city>``) devem ter o mesmo texto que o
@@ -327,14 +339,6 @@ def validate_components_in_original(aff, rules):
         )
 
 
-def validate_aff(aff, rules):
-    """Valida um ``<aff>``."""
-    yield from validate_presence(aff, rules)
-    yield from validate_country_code(aff, rules)
-    yield from validate_email_in_original(aff, rules)
-    yield from validate_components_in_original(aff, rules)
-
-
 def similarity(main_value, translation):
     """Maior semelhança entre as palavras (em qualquer ordem) e o texto."""
     main_words = (main_value or "").upper().split()
@@ -350,7 +354,7 @@ def _field_label(field):
     return COMPONENTS[field][1]
 
 
-def validate_translation_aff(main_aff, aff, rules):
+def validate_translated_aff_matches_main_aff(main_aff, aff, rules):
     """
     ``aff`` (de uma tradução) deve corresponder a ``main_aff`` (o ``<aff>``
     na mesma posição no documento traduzido). Campos vazios na tradução não
@@ -390,33 +394,32 @@ def validate_translation_aff(main_aff, aff, rules):
     )
 
 
-def validate_translation(translation, rules):
-    """Quantidade e correspondência dos ``<aff>`` de uma tradução."""
-    main_affs = own(translation.getparent(), AFFS)
-    affs = own(translation, AFFS)
-    if len(main_affs) != len(affs):
-        yield result(
-            translation,
-            title="translation count mismatch",
-            item="aff",
-            sub_item="quantity",
-            validation_type="match",
-            is_valid=False,
-            error_level=rules["translation_qty_error_level"],
-            expected=len(main_affs),
-            obtained=len(affs),
-            related=main_affs,
-            problem=N_("{element} has {obtained} <aff>, but the translated document has {expected}"),
-            advice=N_("Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"),
-            params={
-                "obtained": len(affs),
-                "expected": len(main_affs),
-                "lines": ", ".join(str(node.sourceline) for node in main_affs) or "-",
-            },
-        )
+def validate_translation_aff_count_matches_main(translation, main_affs, affs, rules):
+    """
+    A tradução tem a mesma quantidade de ``<aff>`` que o documento traduzido
+    (``main_affs``). Só gera resultado quando difere.
+    """
+    if len(main_affs) == len(affs):
         return
-    for main_aff, aff in zip(main_affs, affs):
-        yield from validate_translation_aff(main_aff, aff, rules)
+    yield result(
+        translation,
+        title="translation count mismatch",
+        item="aff",
+        sub_item="quantity",
+        validation_type="match",
+        is_valid=False,
+        error_level=rules["translation_qty_error_level"],
+        expected=len(main_affs),
+        obtained=len(affs),
+        related=main_affs,
+        problem=N_("{element} has {obtained} <aff>, but the translated document has {expected}"),
+        advice=N_("Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"),
+        params={
+            "obtained": len(affs),
+            "expected": len(main_affs),
+            "lines": ", ".join(str(node.sourceline) for node in main_affs) or "-",
+        },
+    )
 
 
 class FulltextAffiliationsValidation:
@@ -441,6 +444,17 @@ class FulltextAffiliationsValidation:
             translation = is_translation(doc)
             rules = self.translation_params if translation else self.params
             for aff in own(doc, AFFS):
-                yield from validate_aff(aff, rules)
-            if translation:
-                yield from validate_translation(doc, rules)
+                yield from validate_aff_has_id(aff, rules)
+                yield from validate_aff_has_label(aff, rules)
+                yield from validate_aff_has_required_components(aff, rules)
+                yield from validate_country_code_is_allowed(aff, rules)
+                yield from validate_aff_email_is_in_original(aff, rules)
+                yield from validate_aff_components_match_original(aff, rules)
+            if not translation:
+                continue
+            main_affs = own(doc.getparent(), AFFS)
+            affs = own(doc, AFFS)
+            yield from validate_translation_aff_count_matches_main(doc, main_affs, affs, rules)
+            if len(main_affs) == len(affs):
+                for main_aff, aff in zip(main_affs, affs):
+                    yield from validate_translated_aff_matches_main_aff(main_aff, aff, rules)
