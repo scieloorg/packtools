@@ -18,6 +18,10 @@
   `preprint.py`, `basefn.py`, `bibliographic_strip_rules.json` e as classes de
   validação por item; obsoletas `utils.build_response`, `format_response` e
   `format_advice`.
+* Cada aspecto validado é uma função com nome explícito
+  (`validate_<elemento>_<aspecto>`, ex.: `validate_fig_has_id`,
+  `validate_media_mime_type_is_allowed`), chamada pelo `validate()` da classe
+  do módulo.
 * Guia de migração: `docs/validation_migration.rst`.
 
 ## 2.7.2 (2021-06-28)

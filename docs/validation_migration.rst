@@ -150,32 +150,74 @@ Configuração (regras)
 API: classes e funções
 ----------------------
 
-As classes que validavam um item a partir do dicionário extraído pelos models
-foram substituídas por funções que recebem o nó. Nenhuma delas era usada fora
-do packtools (verificado no scms-upload).
+Nomes das funções de validação
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-- ``FigValidation`` → ``fig.validate_fig(fig, rules)``
-- ``GraphicValidation`` → ``graphic.validate_graphic(node, rules)``
-- ``MediaValidation`` → ``media.validate_media(node, rules)``
-- ``VisualResourceBaseValidation`` → ``visual_resource_base.validate_xlink_href``
-- ``SupplementaryMaterialValidation`` → ``supplementary_material.validate_supplementary_material``
-- ``TableWrapValidation`` → ``tablewrap.validate_table_wrap``
-- ``DispFormulaValidation``, ``InlineFormulaValidation`` → ``formula.validate_formula``
-- ``AlternativeValidation``, ``AlternativesValidation`` → ``alternatives.XMLAlternativesValidation``, ``alternatives.validate_alternatives``
-- ``AccessibilityDataValidation`` → funções de ``accessibility_data``
-- ``ListValidation`` → ``list.validate_list``
-- ``ProductValidation`` → ``product.validate_product``
-- ``SecValidation`` → ``sec.validate_sec``
+Cada módulo valida um elemento XML. O método ``validate()`` da classe do módulo
+(a que ``xml_validations.py`` usa) é o orquestrador: percorre os nós e chama,
+uma a uma, funções cujo nome diz o elemento, o aspecto e a regra verificados:
+
+- presença: ``validate_<elemento>_has_<x>`` (ex.: ``validate_fig_has_id``,
+  ``validate_table_has_tbody``, ``validate_document_has_author``);
+- valor permitido: ``validate_<elemento>_<atributo>_is_allowed`` (ex.:
+  ``validate_fig_type_is_allowed``, ``validate_media_mime_type_is_allowed``);
+- formato: ``validate_<elemento>_<atributo>_format`` (ex.:
+  ``validate_issn_format``, ``validate_orcid_format``);
+- unicidade/ocorrência: ``_is_unique``, ``_occurs_once``,
+  ``_occurs_at_most_once`` (ex.: ``validate_doi_is_unique``,
+  ``validate_fn_group_occurs_at_most_once``);
+- posição: ``_is_inside_<container>``, ``_not_in_<container>`` (ex.:
+  ``validate_app_is_inside_app_group``);
+- proibição: ``_has_no_<x>`` (ex.: ``validate_funding_group_has_no_label``);
+- correspondência: ``_matches_<outro>``, ``_consistent_with_<outro>`` (ex.:
+  ``validate_xref_rid_matches_element_id``);
+- dados externos: ``_is_registered`` (ex.: ``validate_doi_is_registered``,
+  ``validate_orcid_is_registered``).
+
+Todas recebem o nó e as regras (``validate_x(node, rules)``) e geram resultados;
+podem ser usadas isoladamente. Funções que não validam (extraem nós) não
+começam com ``validate_`` (ex.: ``fig_nodes``). Em alguns módulos uma função
+``validate_<elemento>(node, rules)`` agrupa as verificações de um nó (ex.:
+``list.validate_list``, ``references.validate_ref``,
+``article_contribs.validate_contrib``, ``fn.validate_fn``).
+
+Mantiveram o nome, por compatibilidade, os métodos públicos que já existiam
+(ex.: ``ReferencesValidation.validate_ref_list_presence``,
+``validate_edited_by``, ``XMLSecValidation.validate_secs``,
+``validate_data_availability``, ``validate_bibr_presence``,
+``validate_crossref_max_length``, ``validate_doi_format``,
+``validate_language``, ``validate_article_type``).
+
+Classes substituídas
+~~~~~~~~~~~~~~~~~~~~
+
+As classes que validavam um item a partir do dicionário extraído pelos models
+foram substituídas pelas funções acima, que recebem o nó. Nenhuma delas era
+usada fora do packtools (verificado no scms-upload). Para validar o documento,
+use a classe do módulo (coluna da direita) e o seu ``validate()``.
+
+- ``FigValidation`` → ``fig.ArticleFigValidation``; ``validate_fig_*``
+- ``GraphicValidation`` → ``graphic.XMLGraphicValidation``; ``validate_graphic_*``
+- ``MediaValidation`` → ``media.XMLMediaValidation``; ``validate_media_*``
+- ``VisualResourceBaseValidation`` → ``visual_resource_base.validate_xlink_href_file_extension``
+- ``SupplementaryMaterialValidation`` → ``supplementary_material.XmlSupplementaryMaterialValidation``; ``validate_supplementary_material_*``
+- ``TableWrapValidation`` → ``tablewrap.ArticleTableWrapValidation``; ``validate_table_wrap_*``, ``validate_table_*``
+- ``DispFormulaValidation``, ``InlineFormulaValidation`` → ``formula.ArticleDispFormulaValidation``, ``formula.ArticleInlineFormulaValidation``; ``validate_formula_*``, ``validate_mml_math_*``
+- ``AlternativeValidation``, ``AlternativesValidation`` → ``alternatives.XMLAlternativesValidation``; ``validate_alternatives_*``
+- ``AccessibilityDataValidation`` → funções de ``accessibility_data`` (``validate_graphic_has_alt_text``, ``validate_alt_text_length`` etc.)
+- ``ListValidation`` → ``list.validate_list``; ``validate_list_*``
+- ``ProductValidation`` → ``product.validate_product``; ``validate_product_*``
+- ``SecValidation`` → ``sec.validate_sec``; ``validate_sec_*``
 - ``FnValidation``, ``AuthorNotesFnValidation``, ``CorrespValidation`` → ``fn.validate_fn``, ``author_notes.validate_author_notes_fn``
-- ``ReferenceValidation`` → ``references.validate_ref``
-- ``AffiliationValidation`` → ``aff.validate_aff``
-- ``ContribValidation`` e demais classes de ``article_contribs`` → ``article_contribs.validate_contrib``, ``validate_document`` etc.
-- classes de ``journal_meta`` → ``journal_meta.XMLJournalMetaValidation``
-- ``AbstractValidation`` e demais → funções de ``article_abstract``
-- ``SubjectValidation`` → ``article_toc_sections.validate_document``
-- ``DateValidation`` → ``dates.validate_date_parts``
-- ``RelatedArticleValidation``, ``FulltextRelatedArticlesValidation`` → ``related_articles.validate_related_article``
-- ``CustomMetaPeerReviewValidation`` → ``peer_review.validate_custom_meta``
+- ``ReferenceValidation`` → ``references.validate_ref``; ``validate_element_citation_*``
+- ``AffiliationValidation`` → ``aff.FulltextAffiliationsValidation``; ``validate_aff_*``
+- ``ContribValidation`` e demais classes de ``article_contribs`` → ``article_contribs.XMLContribsValidation``, ``validate_contrib``; ``validate_contrib_*``
+- classes de ``journal_meta`` → ``journal_meta.XMLJournalMetaValidation``; ``validate_journal_meta_*``, ``validate_issn_*``
+- ``AbstractValidation`` e demais → funções de ``article_abstract`` (``validate_abstract``, ``validate_abstract_*``)
+- ``SubjectValidation`` → ``article_toc_sections.validate_document_toc_section``; ``validate_subj_group_*``
+- ``DateValidation`` → ``dates.validate_date_parts_format_and_value``; ``validate_pub_date_*``
+- ``RelatedArticleValidation``, ``FulltextRelatedArticlesValidation`` → ``related_articles.validate_related_article``; ``validate_related_article_*``
+- ``CustomMetaPeerReviewValidation`` → ``peer_review.validate_custom_meta_*``
 
 Métodos ``validate_*`` intermediários de várias classes ``XML*Validation``
 (ex.: ``ExtLinkValidation``, ``ArticleDoiValidation``,
