@@ -1,9 +1,5 @@
 from packtools.sps.validation.models.peer_review import PeerReview
 from packtools.sps.validation.article_contribs import ContribValidation
-
-from packtools.sps.validation.related_articles import (
-    FulltextRelatedArticlesValidation,
-)
 from packtools.sps.validation.utils import build_response
 from packtools.sps import i18n
 
@@ -211,13 +207,6 @@ class PeerReviewValidation:
                 sub_element_name="date",
                 attribute_name="date-type"
             )
-
-    def validate_related_articles(self):
-        """Validate related articles"""
-        validator = FulltextRelatedArticlesValidation(
-            self.node, params=self.params
-        )
-        yield from validator.validate()
 
     def validate_custom_meta(self):
         """Validate custom metadata for peer review recommendations"""

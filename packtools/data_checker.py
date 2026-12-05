@@ -8,6 +8,7 @@ from datetime import date, datetime
 
 from importlib.resources import files
 from packtools.sps.pid_provider.xml_sps_lib import XMLWithPre
+from packtools.sps.validation.xml_node import with_file_lines
 from packtools.sps.validation.xml_validator import get_validation_results
 from packtools.sps.validation.xml_validator_rules import read_json
 
@@ -88,7 +89,8 @@ class XMLFile:
 
     def get_xml_tree(self):
         for xml_with_pre in XMLWithPre.create(path=self.xml_file_path):
-            return xml_with_pre.xmltree
+            # linhas dos resultados = linhas do arquivo XML
+            return with_file_lines(xml_with_pre)
 
     # def fix_row(self, row):
     #     parent_id = row["parent_id"] or ''

@@ -1974,3 +1974,173 @@ msgstr "{identifier} inigualable: {value}. Se esperaba uno de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} inigualable: {value}. Esperado {expected}"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Línea {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} no tiene el atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Agregue el atributo {attribute} a {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} no tiene {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Agregue {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Sustituya \"{value}\" por uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "El contenido \"{value}\" de {element} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vacío"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Complete {element} con uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que también se usa en la(s) línea(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} debe usarse una sola vez. Cambie \"{value}\" para que sea diferente en cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} hace referencia a \"{rid}\", pero no existe ningún elemento con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique que \"{rid}\" esté escrito exactamente como el id del elemento referenciado. Si ese elemento no existe, agréguelo con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tiene {count} {child}, pero solo se permite uno"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenga solo un {child} en {container} (líneas {lines}): una los contenidos o elimine los sobrantes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} no está permitido en {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write in {attribute} only the DOI, starting with \"10.\" and without \"https://doi.org/\". Example: {example}"
+msgstr "Escriba en {attribute} solo el DOI, comenzando por \"10.\" y sin \"https://doi.org/\". Ejemplo: {example}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has ext-link-type=\"uri\", but for related-article-type=\"{related_type}\" the link should be a DOI"
+msgstr "{element} tiene ext-link-type=\"uri\", pero para related-article-type=\"{related_type}\" el enlace debe ser un DOI"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "If the related document has a DOI, write it in @xlink:href and use ext-link-type=\"doi\". Example: xlink:href=\"{example}\" ext-link-type=\"doi\". The value \"uri\" is recommended only for: {uri_types}"
+msgstr "Si el documento relacionado tiene DOI, escríbalo en @xlink:href y use ext-link-type=\"doi\". Ejemplo: xlink:href=\"{example}\" ext-link-type=\"doi\". El valor \"uri\" se recomienda solo para: {uri_types}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "The attributes of {element} are not in the recommended order: {expected_order}"
+msgstr "Los atributos de {element} no están en el orden recomendado: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write the attributes of {element} in this order: {expected_order}"
+msgstr "Escriba los atributos de {element} en este orden: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has related-article-type=\"{value}\", which is not expected in documents of type {article_type}"
+msgstr "{element} tiene related-article-type=\"{value}\", que no se espera en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Check whether related-article-type=\"{value}\" is correct. In documents of type {article_type}, use one of: {allowed}"
+msgstr "Verifique si related-article-type=\"{value}\" es correcto. En documentos de tipo {article_type}, use uno de estos: {allowed}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> with related-article-type=\"{related_type}\", which is required in documents of type {article_type}"
+msgstr "{element} no tiene <related-article> con related-article-type=\"{related_type}\", obligatorio en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} the reference to the related document. Example: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+msgstr "Agregue dentro de {element} la referencia al documento relacionado. Ejemplo: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> of the types {types}, but documents of type {article_type} require one of them"
+msgstr "{element} no tiene <related-article> de los tipos {types}, pero los documentos de tipo {article_type} exigen uno de ellos"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} a <related-article> with @related-article-type equal to one of: {types}"
+msgstr "Agregue dentro de {element} un <related-article> con @related-article-type igual a uno de estos: {types}"
