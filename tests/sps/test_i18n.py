@@ -740,15 +740,14 @@ class I18nTest(unittest.TestCase):
 
                 product, issn = Context().run(validate)
 
+                # resultados de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    "Add the attribute @product-type to <product>. "
-                    'Example: <product product-type="book">',
+                    translated["product"].format(
+                        attribute="@product-type",
+                        element="<product>",
+                        example='<product product-type="book">',
+                    ),
                     product["advice"],
-                )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual("@product-type", product["adv_params"]["attribute"])
-                self.assertEqual(
-                    '<product product-type="book">', product["adv_params"]["example"]
                 )
                 self.assertEqual(
                     "Correct ISSN format to XXXX-XXXX pattern."
