@@ -4,7 +4,7 @@ from contextvars import Context
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.aff import AffiliationValidation
+from packtools.sps.validation.aff import FulltextAffiliationsValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.fig import FigValidation
 from packtools.sps.validation.references import ReferenceValidation
@@ -257,21 +257,23 @@ class I18nMessageRenderingTest(unittest.TestCase):
             result["got_value"]["funding-source"][0],
         )
 
-    def test_affiliation_keeps_legacy_values_and_localizes_prose(self):
-        raw_orgname = "Universidade Federal Rural da \n\t Amazônia"
-        affiliation = {
-            "parent": "article",
-            "original": raw_orgname,
-            "orgname": raw_orgname,
-        }
+    def test_affiliation_normalizes_values_and_localizes_prose(self):
+        xmltree = etree.fromstring(
+            '<article><front><article-meta><aff id="aff1">'
+            '<institution content-type="original">Universidade Federal Rural da \n\t Amazônia, Belém</institution>'
+            '<institution content-type="orgname">UFRA</institution>'
+            "</aff></article-meta></front></article>"
+        )
         expected_messages = {
             "pt_BR": (
-                "Obtido Universidade Federal Rural da Amazônia, "
-                "esperado que orgname esteja marcado"
+                'Linha 2: <institution content-type="orgname"> tem "UFRA", '
+                "que não está na afiliação original: "
+                '"Universidade Federal Rural da Amazônia, Belém"'
             ),
             "es": (
-                "Se obtuvo Universidade Federal Rural da Amazônia, "
-                "se esperaba que orgname estuviera marcado"
+                'Línea 2: <institution content-type="orgname"> tiene "UFRA", '
+                "que no está en la afiliación original: "
+                '"Universidade Federal Rural da Amazônia, Belém"'
             ),
         }
 
@@ -279,42 +281,35 @@ class I18nMessageRenderingTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    return next(
-                        AffiliationValidation(
-                            affiliation,
-                            {"country_codes_list": ["BR"]},
-                        ).validate_aff_components()
-                    )
+                    return [
+                        item
+                        for item in FulltextAffiliationsValidation(
+                            xmltree, {"country_codes_list": ["BR"]}
+                        ).validate()
+                        if item["title"] == "aff component in original"
+                        and item["response"] != "OK"
+                    ][0]
 
                 result = Context().run(validate)
 
-                self.assertEqual("orgname marked", result["expected_value"])
-                self.assertEqual(raw_orgname, result["got_value"])
-                self.assertEqual(
-                    {
-                        "obtained": "Universidade Federal Rural da Amazônia",
-                        "component": "orgname",
-                    },
-                    result["msg_params"],
-                )
+                self.assertEqual("UFRA", result["got_value"])
                 self.assertEqual(expected_message, render_message(result))
 
     def test_missing_affiliation_component_does_not_render_none(self):
-        affiliation = {
-            "parent": "article",
-            "original": "Universidade Federal Rural da Amazônia",
-            "orgdiv1": None,
-        }
+        xmltree = etree.fromstring(
+            '<article><front><article-meta><aff id="aff1">'
+            '<institution content-type="original">Universidade Federal Rural da Amazônia</institution>'
+            "</aff></article-meta></front></article>"
+        )
 
         def validate():
             i18n.set_locale("pt_BR")
             return next(
-                result
-                for result in AffiliationValidation(
-                    affiliation,
-                    {"country_codes_list": ["BR"]},
-                ).validate_aff_components()
-                if result["expected_value"] == "orgdiv1 marked"
+                item
+                for item in FulltextAffiliationsValidation(
+                    xmltree, {"country_codes_list": ["BR"]}
+                ).validate()
+                if item["title"] == "orgdiv1"
             )
 
         result = Context().run(validate)
@@ -322,8 +317,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
         self.assertIsNone(result["got_value"])
         self.assertNotIn("None", render_message(result))
         self.assertEqual(
-            "Nenhum valor foi encontrado para orgdiv1; "
-            "esperado que orgdiv1 esteja marcado",
+            'Linha 1: <aff id="aff1"> não tem <institution content-type="orgdiv1">',
             render_message(result),
         )
 
