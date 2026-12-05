@@ -128,7 +128,7 @@ def issue_number_and_supplement(issue, supplement=None):
 # ---------------------------------------------------------------------------
 
 
-def validate_volume(volume, rules):
+def validate_volume_format(volume, rules):
     """
     ``<volume>``: letras e números, sem zero à esquerda e diferente de zero.
     """
@@ -246,7 +246,7 @@ def _check_issue(value):
     )
 
 
-def validate_issue(issue, rules):
+def validate_issue_format(issue, rules):
     """
     ``<issue>``: número ("4"), suplemento ("4 suppl 1", "suppl 1") ou número
     especial ("spe1"), em minúsculas, sem pontuação e sem zero à esquerda.
@@ -275,6 +275,30 @@ def validate_issue(issue, rules):
     )
 
 
+def validate_issue_occurs_once(article_meta, rules):
+    """``<article-meta>`` tem no máximo um ``<issue>``."""
+    yield from checks.at_most_one(
+        article_meta,
+        "issue",
+        rules["issue_element_uniqueness_error_level"],
+        title="issue element uniqueness",
+    )
+
+
+def validate_article_meta_has_no_supplement(article_meta, rules):
+    """
+    ``<supplement>`` não é usado em ``<article-meta>``: o suplemento é
+    identificado em ``<issue>``.
+    """
+    yield from checks.forbidden(
+        article_meta,
+        "supplement",
+        rules["no_supplement_element_error_level"],
+        title="supplement element not allowed",
+        advice=N_('Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>'),
+    )
+
+
 # ---------------------------------------------------------------------------
 # fascículo cadastrado
 # ---------------------------------------------------------------------------
@@ -293,7 +317,7 @@ def _normalized(issue):
     return tuple(issue.get(key) or None for key in ("volume", "number", "supplement"))
 
 
-def validate_registered_issue(article_meta, rules):
+def validate_issue_is_registered(article_meta, rules):
     """
     O fascículo (``<volume>``, ``<issue>``) deve estar entre os cadastrados
     para o periódico (``journal_data["issues"]``). Sem a lista, não há
@@ -333,7 +357,7 @@ def validate_registered_issue(article_meta, rules):
 # ---------------------------------------------------------------------------
 
 
-def validate_pagination(article_meta, rules):
+def validate_article_meta_has_pagination(article_meta, rules):
     """
     O artigo deve ter ``<elocation-id>`` ou ``<fpage>`` e ``<lpage>``. Sem
     ``<volume>`` e ``<issue>`` (ahead of print), a paginação não é exigida.
@@ -433,23 +457,12 @@ class IssueValidation:
             return
         rules = self.params
         for volume in article_meta.findall("volume"):
-            yield validate_volume(volume, rules)
+            yield validate_volume_format(volume, rules)
         for issue in article_meta.findall("issue"):
-            yield validate_issue(issue, rules)
-        yield from checks.at_most_one(
-            article_meta,
-            "issue",
-            rules["issue_element_uniqueness_error_level"],
-            title="issue element uniqueness",
-        )
-        yield from checks.forbidden(
-            article_meta,
-            "supplement",
-            rules["no_supplement_element_error_level"],
-            title="supplement element not allowed",
-            advice=N_('Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>'),
-        )
-        yield validate_registered_issue(article_meta, rules)
+            yield validate_issue_format(issue, rules)
+        yield from validate_issue_occurs_once(article_meta, rules)
+        yield from validate_article_meta_has_no_supplement(article_meta, rules)
+        yield validate_issue_is_registered(article_meta, rules)
         yield from validate_crossref_max_length(article_meta, rules)
 
 
@@ -464,4 +477,4 @@ class PaginationValidation:
         article_meta = _article_meta(self.xml_tree)
         if article_meta is None:
             return None
-        return validate_pagination(article_meta, self.params)
+        return validate_article_meta_has_pagination(article_meta, self.params)
