@@ -1,311 +1,206 @@
+"""
+Validação de ``<sec>`` (SPS 1.10).
+
+Valida as seções de ``<body>`` e ``<back>`` do artigo e de cada
+``<sub-article>``/``<response>``; as seções de resumos (``<abstract>`` em
+``<front>``) não entram. A presença da declaração de disponibilidade de dados
+é validada em ``article_data_availability.py``.
+"""
+
 import re
 
-from packtools.sps.models.sec import ArticleSecs, VALID_SEC_TYPES, NON_COMBINABLE_SEC_TYPES
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import documents, node_text, own
+
+DEFAULT_RULES = {
+    "title_error_level": "CRITICAL",
+    "sec_type_value_error_level": "ERROR",
+    "transcript_id_error_level": "ERROR",
+    "combined_format_error_level": "WARNING",
+    "non_combinable_error_level": "WARNING",
+    "content_error_level": "WARNING",
+    "valid_sec_types": [
+        "cases",
+        "conclusions",
+        "data-availability",
+        "discussion",
+        "intro",
+        "materials",
+        "methods",
+        "results",
+        "subjects",
+        "supplementary-material",
+        "transcript",
+    ],
+    "non_combinable_sec_types": [
+        "data-availability",
+        "supplementary-material",
+        "transcript",
+    ],
+}
+
+SEPARATORS = re.compile(r"[|,\s]+")
 
 
-class SecValidation:
-    """Validates a single <sec> element."""
+def sec_types(sec):
+    """Retorna os tipos de ``@sec-type``, qualquer que seja o separador."""
+    return [part for part in SEPARATORS.split(sec.get("sec-type") or "") if part]
 
-    def __init__(self, data, params):
-        self.data = data
-        self.params = params
 
-    def validate(self):
-        yield self.validate_title()
-        result = self.validate_sec_type_value()
-        if result:
-            yield result
-        result = self.validate_transcript_id()
-        if result:
-            yield result
-        result = self.validate_combined_format()
-        if result:
-            yield result
-        result = self.validate_non_combinable()
-        if result:
-            yield result
-        yield self.validate_content()
+def validate_sec_type_is_allowed(sec, rules):
+    """Cada tipo de ``@sec-type`` (se houver) deve estar em ``valid_sec_types``."""
+    sec_type = sec.get("sec-type")
+    if not sec_type:
+        return None
+    allowed = rules["valid_sec_types"]
+    invalid = [part for part in sec_types(sec) if part not in allowed]
+    return result(
+        sec,
+        title="sec type value",
+        item="sec",
+        sub_item="@sec-type",
+        validation_type="value in list",
+        is_valid=not invalid,
+        error_level=rules["sec_type_value_error_level"],
+        expected=list(allowed),
+        obtained=sec_type,
+        problem=N_('In {element}, the value "{value}" of {attribute} is not allowed'),
+        advice=N_('Replace "{value}" with one of the allowed values: {allowed}. To combine types, separate them with "|", for example sec-type="materials|methods"'),
+        params={
+            "attribute": "@sec-type",
+            "value": " ".join(invalid),
+            "allowed": ", ".join(allowed),
+        },
+    )
 
-    def validate_title(self):
-        """Rule 1: <title> is mandatory in <sec> for accessibility."""
-        has_title = self.data.get("has_title")
-        return build_response(
-            title="sec title",
-            parent=self.data,
-            item="sec",
-            sub_item="title",
-            validation_type="exist",
-            is_valid=has_title,
-            expected="<title> element in <sec>",
-            obtained=self.data.get("title"),
-            advice="Add <title> element to <sec> for accessibility",
-            advice_text=i18n._("Add <title> element to <sec> for accessibility"),
-            advice_params={},
-            data=self.data,
-            error_level=self.params.get("title_error_level", "CRITICAL"),
-        )
 
-    def validate_sec_type_value(self):
-        """Rule 2: When present, @sec-type must have a valid value.
-
-        Fix (Sugestão 1): usa VALID_SEC_TYPES como fallback em vez de lista vazia.
-        Fix (Sugestão 3): normaliza separadores (|, espaço, vírgula) antes de
-        validar os tokens, evitando ERROR indevido quando o separador é errado
-        mas os valores são válidos. A separação de responsabilidades fica:
-          - esta regra: os *valores* são válidos?
-          - validate_combined_format: o *separador* está correto?
-        """
-        sec_type = self.data.get("sec_type")
-        if not sec_type:
-            return None
-
-        # Fix (Sugestão 1): VALID_SEC_TYPES como fallback
-        valid_sec_types = self.params.get("valid_sec_types", VALID_SEC_TYPES)
-
-        # Fix (Sugestão 3): normaliza qualquer separador para avaliar só os tokens
-        parts = [p.strip() for p in re.split(r"[|,\s]+", sec_type) if p.strip()]
-        is_valid = all(part in valid_sec_types for part in parts)
-
-        return build_response(
-            title="sec type value",
-            parent=self.data,
-            item="sec",
-            sub_item="@sec-type",
-            validation_type="value in list",
-            is_valid=is_valid,
-            expected=str(valid_sec_types),
-            obtained=sec_type,
-            advice=f'Replace @sec-type="{sec_type}" with a valid value: {valid_sec_types}',
-            advice_text=i18n._('Replace @sec-type="{sec_type}" with a valid value: {valid_types}'),
-            advice_params={
-                "sec_type": sec_type,
-                "valid_types": valid_sec_types,
-            },
-            data=self.data,
-            error_level=self.params.get("sec_type_value_error_level", "ERROR"),
-        )
-
-    def validate_transcript_id(self):
-        """Rule 3: <sec sec-type="transcript"> must have @id."""
-        sec_type = self.data.get("sec_type")
-        if sec_type != "transcript":
-            return None
-
-        sec_id = self.data.get("sec_id")
-        is_valid = bool(sec_id)
-
-        return build_response(
-            title="transcript id",
-            parent=self.data,
-            item="sec",
-            sub_item="@id",
-            validation_type="exist",
-            is_valid=is_valid,
-            expected='@id attribute in <sec sec-type="transcript">',
-            obtained=sec_id,
-            advice='Add @id attribute to <sec sec-type="transcript">',
-            advice_text=i18n._('Add @id attribute to <sec sec-type="transcript">'),
-            advice_params={},
-            data=self.data,
-            error_level=self.params.get("transcript_id_error_level", "ERROR"),
-        )
-
-    def validate_combined_format(self):
-        """Rule 5: Combined sec-types must use pipe separator.
-
-        Responsabilidade exclusiva: verificar se o *separador* está correto.
-        A validade dos tokens é verificada em validate_sec_type_value().
-        """
-        sec_type = self.data.get("sec_type")
-        if not sec_type:
-            return None
-
-        has_space_separator = " " in sec_type and "|" not in sec_type
-        has_comma_separator = "," in sec_type and "|" not in sec_type
-
-        if not has_space_separator and not has_comma_separator:
-            return None
-
-        return build_response(
+def validate_sec_type_combined_format(sec, rules):
+    """Tipos combinados em ``@sec-type`` são separados por "|", sem espaços."""
+    sec_type = sec.get("sec-type")
+    parts = sec_types(sec)
+    if len(parts) > 1 and "|".join(parts) != sec_type:
+        return result(
+            sec,
             title="sec type combined format",
-            parent=self.data,
             item="sec",
             sub_item="@sec-type",
             validation_type="format",
             is_valid=False,
-            expected='Combined sec-types separated by pipe "|" (e.g., "materials|methods")',
+            error_level=rules["combined_format_error_level"],
+            expected="|".join(parts),
             obtained=sec_type,
-            advice=f'Use pipe "|" as separator in @sec-type="{sec_type}" (e.g., "materials|methods")',
-            advice_text=i18n._('Use pipe "|" as separator in @sec-type="{sec_type}" (e.g., "materials|methods")'),
-            advice_params={"sec_type": sec_type},
-            data=self.data,
-            error_level=self.params.get("combined_format_error_level", "WARNING"),
+            problem=N_('In {element}, the types of @sec-type are not separated by "|"'),
+            advice=N_('Separate the types with "|", without spaces: sec-type="{expected}"'),
+            params={"expected": "|".join(parts)},
         )
+    return None
 
-    def validate_non_combinable(self):
-        """Rule 6: transcript, supplementary-material, and data-availability cannot be combined.
 
-        Fix (Sugestão 1): usa NON_COMBINABLE_SEC_TYPES como fallback.
-        """
-        sec_type = self.data.get("sec_type")
-        if not sec_type or "|" not in sec_type:
-            return None
-
-        # Fix (Sugestão 1): NON_COMBINABLE_SEC_TYPES como fallback
-        non_combinable = self.params.get(
-            "non_combinable_sec_types",
-            NON_COMBINABLE_SEC_TYPES,
-        )
-        parts = sec_type.split("|")
-
-        found_non_combinable = [p for p in parts if p in non_combinable]
-        if not found_non_combinable:
-            return None
-
-        return build_response(
+def validate_sec_type_non_combinable_is_alone(sec, rules):
+    """Os tipos de ``non_combinable_sec_types`` não são combinados com outros."""
+    sec_type = sec.get("sec-type")
+    parts = sec_types(sec)
+    non_combinable = [part for part in parts if part in rules["non_combinable_sec_types"]]
+    if len(parts) > 1 and non_combinable:
+        return result(
+            sec,
             title="sec type non-combinable",
-            parent=self.data,
             item="sec",
             sub_item="@sec-type",
             validation_type="format",
             is_valid=False,
-            expected=f"Types {non_combinable} must not be combined with other types",
+            error_level=rules["non_combinable_error_level"],
+            expected=non_combinable[0],
             obtained=sec_type,
-            advice=f'Do not combine "{found_non_combinable[0]}" with other types in @sec-type="{sec_type}"',
-            advice_text=i18n._('Do not combine "{non_combinable}" with other types in @sec-type="{sec_type}"'),
-            advice_params={
-                "non_combinable": found_non_combinable[0],
-                "sec_type": sec_type,
-            },
-            data=self.data,
-            error_level=self.params.get("non_combinable_error_level", "WARNING"),
+            problem=N_('In {element}, the type "{value}" is combined with other types, but it must be used alone'),
+            advice=N_('Use sec-type="{value}" alone. If the section also has content of other types, split it into separate sections'),
+            params={"value": non_combinable[0]},
         )
+    return None
 
-    def validate_content(self):
-        """Rule 7: <sec> should contain at least one <p> after <title>."""
-        paragraph_count = self.data.get("paragraph_count", 0)
-        is_valid = paragraph_count > 0
 
-        return build_response(
-            title="sec content",
-            parent=self.data,
-            item="sec",
-            sub_item="p",
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="At least one <p> element in <sec>",
-            obtained=f"{paragraph_count} paragraphs",
-            advice="Add at least one <p> element to <sec>",
-            advice_text=i18n._("Add at least one <p> element to <sec>"),
-            advice_params={},
-            message_text=i18n._(
-                "Found {count} paragraphs in <sec>; expected at least one <p>"
-            ),
-            message_params={"count": paragraph_count},
-            data=self.data,
-            error_level=self.params.get("content_error_level", "WARNING"),
+def validate_sec_transcript_has_id(sec, rules):
+    """``<sec sec-type="transcript">`` deve ter ``@id``."""
+    if "transcript" in sec_types(sec):
+        return checks.required_attribute(
+            sec,
+            "id",
+            rules["transcript_id_error_level"],
+            example='<sec sec-type="transcript" id="sec1">',
+            title="transcript id",
+            problem=N_("{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"),
         )
+    return None
+
+
+def validate_sec_has_paragraph(sec, rules):
+    """
+    A seção deve ter ao menos um ``<p>``. Não se aplica a seção que só tem
+    subseções e a ``<sec sec-type="supplementary-material">`` com
+    ``<supplementary-material>``, que dispensa parágrafos.
+    """
+    if sec.find("sec") is not None:
+        return None
+    if "supplementary-material" in sec_types(sec) and sec.find("supplementary-material") is not None:
+        return None
+    count = len(sec.findall("p"))
+    return result(
+        sec,
+        title="sec content",
+        item="sec",
+        sub_item="p",
+        validation_type="exist",
+        is_valid=count > 0,
+        error_level=rules["content_error_level"],
+        expected="<p>",
+        obtained=f"{count} paragraphs",
+        problem=N_("{element} has no paragraph (<p>)"),
+        advice=N_("Mark the text of the section with <p> after <title>. Example: <p>Text of the section.</p>"),
+    )
+
+
+def validate_sec_has_title(sec, rules):
+    """``<sec>`` deve ter ``<title>`` com texto."""
+    return checks.required_element(
+        sec,
+        "title[normalize-space()]",
+        rules["title_error_level"],
+        example="<title>Methods</title>",
+        title="sec title",
+        obtained=node_text(sec.find("title")),
+        problem=N_("{element} does not have a title, which is required for accessibility"),
+        advice=N_("Add the title of the section inside {element}. Example: {example}"),
+    )
+
+
+def validate_sec(sec, rules):
+    """
+    Valida uma ``<sec>``: título, valores, formato e combinações de
+    ``@sec-type``, ``@id`` de transcrição e presença de parágrafo.
+    """
+    responses = (
+        validate_sec_has_title(sec, rules),
+        validate_sec_type_is_allowed(sec, rules),
+        validate_sec_type_combined_format(sec, rules),
+        validate_sec_type_non_combinable_is_alone(sec, rules),
+        validate_sec_transcript_has_id(sec, rules),
+        validate_sec_has_paragraph(sec, rules),
+    )
+    yield from (response for response in responses if response)
 
 
 class XMLSecValidation:
-    """Validates all <sec> elements in the XML document."""
+    """Valida as ``<sec>`` do artigo e dos ``<sub-article>``."""
 
-    def __init__(self, xmltree, params):
+    def __init__(self, xmltree, params=None):
         self.xmltree = xmltree
-        self.params = params
-        self.article_secs = ArticleSecs(xmltree)
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
         yield from self.validate_secs()
-        yield from self.validate_data_availability_presence()
 
     def validate_secs(self):
-        """Validate each <sec> element individually."""
-        for sec_data in self.article_secs.all_secs:
-            validator = SecValidation(sec_data, self.params)
-            yield from validator.validate()
-
-    def validate_data_availability_presence(self):
-        """Rule 4: Certain article types require a data-availability section.
-
-        Fix (Sugestão 4): expande a busca para além de body/sec, incluindo:
-          - <sec sec-type="data-availability"> em <back>
-          - <fn fn-type="data-availability"> em qualquer posição
-        Isso evita falso positivo ERROR em artigos válidos que declaram
-        disponibilidade de dados em <back> ou via <fn>.
-        """
-        required_types = self.params.get(
-            "data_availability_required_article_types",
-            [
-                "data-article",
-                "brief-report",
-                "case-report",
-                "rapid-communication",
-                "research-article",
-                "review-article",
-            ],
-        )
-
-        article_type = self.article_secs.main_article_type
-        if not article_type or article_type not in required_types:
-            return
-
-        # Fix (Sugestão 4): verifica body, back e fn
-        body_sec_types = self.article_secs.body_sec_types
-        back_sec_types = self.article_secs.back_sec_types
-        has_fn_data_availability = bool(
-            self.xmltree.xpath('.//fn[@fn-type="data-availability"]')
-        )
-
-        has_data_availability = (
-            "data-availability" in body_sec_types
-            or "data-availability" in back_sec_types
-            or has_fn_data_availability
-        )
-
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": article_type,
-            "parent_lang": self.xmltree.find(".").get(
-                "{http://www.w3.org/XML/1998/namespace}lang"
-            ),
-        }
-
-        yield build_response(
-            title="data availability section",
-            parent=parent,
-            item="sec",
-            sub_item='@sec-type="data-availability"',
-            validation_type="exist",
-            is_valid=has_data_availability,
-            expected='<sec sec-type="data-availability"> in <body> or <back>, '
-                     'or <fn fn-type="data-availability">',
-            obtained=(
-                "data-availability present"
-                if has_data_availability
-                else "missing"
-            ),
-            message_text=i18n._(
-                "Data availability statement is missing; expected "
-                '<sec sec-type="data-availability"> in <body> or <back>, '
-                'or <fn fn-type="data-availability">'
-            ),
-            message_params={},
-            advice=(
-                f'Add <sec sec-type="data-availability" specific-use="..."> to <body> or <back>, '
-                f'or <fn fn-type="data-availability"> '
-                f'(required for article-type="{article_type}")'
-            ),
-            advice_text=(
-                i18n._('Add <sec sec-type="data-availability" specific-use="..."> '
-                "to <body> or <back>, or "
-                '<fn fn-type="data-availability"> '
-                '(required for article-type="{article_type}")')
-            ),
-            advice_params={"article_type": article_type},
-            data=parent,
-            error_level=self.params.get("data_availability_error_level", "ERROR"),
-        )
+        for doc in documents(self.xmltree):
+            for sec in own(doc, "body//sec | back//sec"):
+                yield from validate_sec(sec, self.params)
