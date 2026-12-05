@@ -79,7 +79,7 @@ def license_url_example(rules, code):
 # ---------------------------------------------------------------------------
 
 
-def validate_license_url(license, rules):
+def validate_license_url_is_allowed(license, rules):
     """O endereço deve ser o de uma licença Creative Commons aceita."""
     href = get_attribute(license, "xlink:href")
     if not href:
@@ -106,7 +106,7 @@ def validate_license_url(license, rules):
     )
 
 
-def validate_lang_link_consistency(license, rules):
+def validate_license_lang_consistent_with_url(license, rules):
     """
     Se o endereço aponta o texto da licença em um idioma (``deed.pt``), deve
     ser o idioma de ``@xml:lang``. Sem sufixo de idioma, vale qualquer um.
@@ -141,12 +141,12 @@ def validate_lang_link_consistency(license, rules):
     )
 
 
-def validate_license_code(license, rules):
+def validate_license_code_matches_journal(license, rules):
     """
     O código da licença (``by``, ``by-nc``...) deve ser o do periódico.
     Só se aplica quando o código do periódico é informado e o endereço é
     Creative Commons (endereço inválido é informado por
-    ``validate_license_url``).
+    ``validate_license_url_is_allowed``).
     """
     expected = rules["journal_license_code"]
     href = get_attribute(license, "xlink:href")
@@ -174,43 +174,66 @@ def validate_license_code(license, rules):
     )
 
 
-def validate_license(license, rules):
-    """Valida um ``<license>``."""
+def validate_license_type_is_allowed(license, rules):
+    """``@license-type`` deve existir e ter o valor esperado (``open-access``)."""
     if license.get("license-type"):
-        yield checks.allowed_value(
+        return checks.allowed_value(
             license,
             "license-type",
             [rules["expected_license_type"]],
             rules["license_type_error_level"],
         )
-    else:
-        yield checks.required_attribute(
-            license,
-            "license-type",
-            rules["license_type_error_level"],
-            example=f'<license license-type="{rules["expected_license_type"]}">',
-        )
-    yield checks.required_attribute(
+    return checks.required_attribute(
+        license,
+        "license-type",
+        rules["license_type_error_level"],
+        example=f'<license license-type="{rules["expected_license_type"]}">',
+    )
+
+
+def validate_license_has_xlink_href(license, rules):
+    """``<license>`` deve ter ``@xlink:href``."""
+    return checks.required_attribute(
         license,
         "xlink:href",
         rules["xlink_href_presence_error_level"],
         example=LICENSE_EXAMPLE,
     )
-    yield checks.required_attribute(
+
+
+def validate_license_has_xml_lang(license, rules):
+    """``<license>`` deve ter ``@xml:lang``."""
+    return checks.required_attribute(
         license,
         "xml:lang",
         rules["xml_lang_presence_error_level"],
         example=LICENSE_EXAMPLE,
     )
-    yield checks.required_element(
+
+
+def validate_license_has_license_p(license, rules):
+    """``<license>`` deve ter ``<license-p>``."""
+    return checks.required_element(
         license,
         "license-p",
         rules["license_p_presence_error_level"],
         example="<license-p>This is an article published in open access under a Creative Commons license.</license-p>",
     )
-    yield validate_license_url(license, rules)
-    yield validate_lang_link_consistency(license, rules)
-    yield validate_license_code(license, rules)
+
+
+def validate_license(license, rules):
+    """
+    Valida um ``<license>``: ``@license-type``, presença de ``@xlink:href``,
+    ``@xml:lang`` e ``<license-p>``, endereço Creative Commons, coerência
+    entre idioma e endereço e código da licença comparado ao do periódico.
+    """
+    yield validate_license_type_is_allowed(license, rules)
+    yield validate_license_has_xlink_href(license, rules)
+    yield validate_license_has_xml_lang(license, rules)
+    yield validate_license_has_license_p(license, rules)
+    yield validate_license_url_is_allowed(license, rules)
+    yield validate_license_lang_consistent_with_url(license, rules)
+    yield validate_license_code_matches_journal(license, rules)
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +241,7 @@ def validate_license(license, rules):
 # ---------------------------------------------------------------------------
 
 
-def validate_copyright(permissions, rules):
+def validate_permissions_has_copyright_year(permissions, rules):
     """Se ``<copyright-statement>`` cita um ano, ``<copyright-year>`` deve existir."""
     statement = permissions.find("copyright-statement")
     if statement is None or permissions.find("copyright-year") is not None:
@@ -243,32 +266,49 @@ def validate_copyright(permissions, rules):
     )
 
 
-def validate_permissions(permissions, rules):
-    """Valida um ``<permissions>`` e os seus ``<license>``."""
-    yield checks.required_element(
+def validate_permissions_has_license(permissions, rules):
+    """``<permissions>`` deve ter ``<license>``."""
+    return checks.required_element(
         permissions,
         "license",
         rules["license_presence_error_level"],
         example=f"{LICENSE_EXAMPLE}<license-p>...</license-p></license>",
     )
-    yield validate_copyright(permissions, rules)
+
+
+def validate_permissions(permissions, rules):
+    """
+    Valida um ``<permissions>``: presença de ``<license>``,
+    ``<copyright-year>`` quando ``<copyright-statement>`` cita um ano, e
+    cada ``<license>``.
+    """
+    yield validate_permissions_has_license(permissions, rules)
+    yield validate_permissions_has_copyright_year(permissions, rules)
     for license in permissions.findall("license"):
         yield from validate_license(license, rules)
 
 
-def validate_permissions_occurrence(meta, rules):
+def validate_article_meta_has_permissions(meta, rules):
     """
-    ``<permissions>`` é obrigatório (no artigo) e único em ``meta``
+    ``<permissions>`` é obrigatório em ``<article-meta>`` (em
+    ``<front-stub>`` é opcional: não gera resultado).
+    """
+    if meta.tag != "article-meta":
+        return None
+    return checks.required_element(
+        meta,
+        "permissions",
+        rules["permissions_presence_error_level"],
+        example=f"<permissions>{LICENSE_EXAMPLE}...</license></permissions>",
+    )
+
+
+def validate_permissions_occurs_at_most_once(meta, rules):
+    """
+    ``<permissions>`` ocorre no máximo uma vez em ``meta``
     (``<article-meta>`` ou ``<front-stub>``).
     """
     found = meta.findall("permissions")
-    if meta.tag == "article-meta":
-        yield checks.required_element(
-            meta,
-            "permissions",
-            rules["permissions_presence_error_level"],
-            example=f"<permissions>{LICENSE_EXAMPLE}...</license></permissions>",
-        )
     if len(found) == 1:
         yield result(
             found[0],
@@ -296,7 +336,7 @@ def licenses(xmltree):
             yield from meta.findall("permissions/license")
 
 
-def validate_unchecked_license_code(xmltree, rules):
+def validate_license_code_is_checked_against_journal(xmltree, rules):
     """
     Sem o código de licença do periódico, avisa que o código não foi
     conferido: um aviso por código encontrado, apontando o primeiro
@@ -345,8 +385,9 @@ class PermissionsValidation:
             meta = metadata(doc)
             if meta is None:
                 continue
-            responses = list(validate_permissions_occurrence(meta, self.params))
+            responses = [validate_article_meta_has_permissions(meta, self.params)]
+            responses.extend(validate_permissions_occurs_at_most_once(meta, self.params))
             for permissions in meta.findall("permissions"):
                 responses.extend(validate_permissions(permissions, self.params))
             yield from (response for response in responses if response)
-        yield from validate_unchecked_license_code(self.xmltree, self.params)
+        yield from validate_license_code_is_checked_against_journal(self.xmltree, self.params)

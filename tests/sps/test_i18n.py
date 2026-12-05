@@ -10,7 +10,7 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.permissions import validate_unchecked_license_code, DEFAULT_RULES as PERMISSIONS_RULES
+from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -599,7 +599,7 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return next(validate_unchecked_license_code(xmltree, PERMISSIONS_RULES))
+                    return next(validate_license_code_is_checked_against_journal(xmltree, PERMISSIONS_RULES))
 
                 result = Context().run(validate)
                 self.assertEqual(msg_text, result["msg_text"])
