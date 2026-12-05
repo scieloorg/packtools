@@ -1974,3 +1974,147 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Linha {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} não tem o atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Acrescente o atributo {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} não tem {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Acrescente {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "O conteúdo \"{value}\" de {element} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Preencha {element} com um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que também é usado na(s) linha(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} deve ser usado uma única vez. Altere \"{value}\" para que seja diferente em cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} faz referência a \"{rid}\", mas não existe elemento com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique se \"{rid}\" está escrito exatamente como o id do elemento referenciado. Se esse elemento não existir, acrescente-o com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tem {count} {child}, mas só é permitido um"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenha apenas um {child} em {container} (linhas {lines}): junte os conteúdos ou remova os excedentes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} não é permitido em {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", which looks like a contract number, but there is no <award-id>{number}</award-id>"
+msgstr "{element} cita \"{number}\", que parece um número de contrato, mas não há <award-id>{number}</award-id>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"
+msgstr "Se for um número de contrato, acrescente <award-group><funding-source>nome da instituição financiadora</funding-source><award-id>{number}</award-id></award-group> dentro de <funding-group>. Se não for, nada precisa mudar"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {awards} <award-id> and {sources} <funding-source>"
+msgstr "{element} tem {awards} <award-id> e {sources} <funding-source>"
+
+#: packtools/sps/validation/funding_group.py
+msgid "When the contracts are from different institutions, put each <funding-source> with its <award-id> in a separate <award-group>"
+msgstr "Quando os contratos são de instituições diferentes, coloque cada <funding-source> com o seu <award-id> em um <award-group> separado"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "The text of {element} does not match any acknowledgment or funding note of the document"
+msgstr "O texto de {element} não corresponde a nenhum agradecimento ou nota de financiamento do documento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>"
+msgstr "Verifique se <funding-statement> tem o texto de financiamento do documento, por exemplo: <funding-statement>{reference}</funding-statement>"

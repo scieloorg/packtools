@@ -1,7 +1,16 @@
 {
     "funding_data_rules": {
-        "special_chars_award_id": ["/", ".", "-"],
+        "special_chars_award_id": [
+            "/",
+            ".",
+            "-"
+        ],
         "award_id_error_level": "CRITICAL",
-        "funding_statement_error_level": "CRITICAL"
+        "funding_statement_error_level": "CRITICAL",
+        "funding_group_uniqueness_error_level": "ERROR",
+        "funding_source_in_award_group_error_level": "CRITICAL",
+        "label_absence_error_level": "ERROR",
+        "title_absence_error_level": "ERROR",
+        "award_id_consistency_error_level": "WARNING"
     }
 }
