@@ -1974,3 +1974,185 @@ msgstr "{identifier} inigualable: {value}. Se esperaba uno de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} inigualable: {value}. Esperado {expected}"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Línea {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} no tiene el atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Agregue el atributo {attribute} a {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} no tiene {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Agregue {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Sustituya \"{value}\" por uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "El contenido \"{value}\" de {element} no está permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vacío"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Complete {element} con uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" siguiendo el formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que también se usa en la(s) línea(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} debe usarse una sola vez. Cambie \"{value}\" para que sea diferente en cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} hace referencia a \"{rid}\", pero no existe ningún elemento con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique que \"{rid}\" esté escrito exactamente como el id del elemento referenciado. Si ese elemento no existe, agréguelo con id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tiene {count} {child}, pero solo se permite uno"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenga solo un {child} en {container} (líneas {lines}): una los contenidos o elimine los sobrantes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} no está permitido en {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is directly inside <table>, outside <thead> and <tbody>"
+msgstr "{element} está directamente dentro de <table>, fuera de <thead> y <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Put the header rows (<tr> with <th>) inside <thead> and the other rows (<tr> with <td>) inside <tbody>"
+msgstr "Coloque las filas de encabezado (<tr> con <th>) dentro de <thead> y las demás filas (<tr> con <td>) dentro de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <thead>"
+msgstr "{element} está fuera de <thead>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <th> only in the header rows, inside <thead>. In the other rows, replace <th> with <td>"
+msgstr "Use <th> solo en las filas de encabezado, dentro de <thead>. En las demás filas, sustituya <th> por <td>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <tbody>"
+msgstr "{element} está fuera de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <td> only in the body rows, inside <tbody>. In the header rows, inside <thead>, replace <td> with <th>"
+msgstr "Use <td> solo en las filas del cuerpo, dentro de <tbody>. En las filas de encabezado, dentro de <thead>, sustituya <td> por <th>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put the body rows of the table (<tr> with <td>) inside <tbody>, in {element}"
+msgstr "Coloque las filas del cuerpo de la tabla (<tr> con <td>) dentro de <tbody>, en {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} and <table> are both in {container}, but they are versions of the same table and must be inside <alternatives>"
+msgstr "{element} y <table> están ambos en {container}, pero son versiones de la misma tabla y deben estar dentro de <alternatives>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put <table> and {element} inside <alternatives>, in {container}"
+msgstr "Coloque <table> y {element} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} does not have <label> nor <caption> with <title>"
+msgstr "{element} no tiene <label> ni <caption> con <title>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table number in <label> and/or the table title in <caption><title>, inside {element}. Example: <label>Table 1</label><caption><title>Title</title></caption>"
+msgstr "Agregue el número de la tabla en <label> y/o el título de la tabla en <caption><title>, dentro de {element}. Ejemplo: <label>Table 1</label><caption><title>Title</title></caption>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table coded as <table> (with <thead> and <tbody>) inside {element}"
+msgstr "Agregue la tabla codificada como <table> (con <thead> y <tbody>) dentro de {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} has no <table-wrap>, but documents of type {article_type} usually have tables"
+msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_type} suelen tener tablas"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"

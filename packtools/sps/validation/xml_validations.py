@@ -193,9 +193,7 @@ def validate_figs(xmltree, params):
 
 
 def validate_tablewraps(xmltree, params):
-    rules = params["table_wrap_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleTableWrapValidation(xmltree, rules)
+    validator = ArticleTableWrapValidation(xmltree, params["table_wrap_rules"])
     yield from validator.validate()
 
 
