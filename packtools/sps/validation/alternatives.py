@@ -64,9 +64,33 @@ def _tags(names):
     return ", ".join(f"<{item}>" for item in names)
 
 
-def validate_children(alternatives, parent, allowed, rules):
-    """Os filhos de ``<alternatives>`` devem ser os aceitos em ``parent``."""
-    children = [child for child in alternatives if isinstance(child.tag, str)]
+def _children(alternatives):
+    return [child for child in alternatives if isinstance(child.tag, str)]
+
+
+def _allowed_children(alternatives, rules):
+    """Filhos aceitos em ``<alternatives>`` conforme o pai; ``None`` se o pai não é validado."""
+    return rules["parent_to_children"].get(alternatives.getparent().tag)
+
+
+def _coded_versions(alternatives, rules):
+    """
+    Versões codificadas esperadas em ``<alternatives>`` de tabela ou fórmula.
+    ``None`` quando não se aplica: outro pai ou um só filho (neste caso, a
+    orientação é remover ``<alternatives>``).
+    """
+    if _allowed_children(alternatives, rules) is None or len(_children(alternatives)) < 2:
+        return None
+    return rules["coded_versions"].get(alternatives.getparent().tag)
+
+
+def validate_alternatives_children_are_allowed(alternatives, rules):
+    """Os filhos de ``<alternatives>`` devem ser os aceitos no elemento pai."""
+    allowed = _allowed_children(alternatives, rules)
+    if allowed is None:
+        return
+    parent = alternatives.getparent()
+    children = _children(alternatives)
     not_allowed = [child for child in children if name(child) not in allowed]
     for child in not_allowed:
         yield result(
@@ -98,6 +122,14 @@ def validate_children(alternatives, parent, allowed, rules):
             problem="",
             advice="",
         )
+
+
+def validate_alternatives_has_two_or_more_children(alternatives, rules):
+    """``<alternatives>`` com um só filho não é necessário."""
+    if _allowed_children(alternatives, rules) is None:
+        return
+    parent = alternatives.getparent()
+    children = _children(alternatives)
     if len(children) == 1:
         yield result(
             alternatives,
@@ -116,9 +148,16 @@ def validate_children(alternatives, parent, allowed, rules):
         )
 
 
-def validate_coded_and_image(alternatives, parent, coded, rules):
-    """Tabelas e fórmulas: versão codificada e imagem SVG sem descrição."""
-    names = [name(child) for child in alternatives if isinstance(child.tag, str)]
+def validate_alternatives_has_coded_version_and_graphic(alternatives, rules):
+    """
+    Em tabelas e fórmulas, ``<alternatives>`` deve ter a versão codificada
+    (``rules["coded_versions"]``) e a imagem (``<graphic>``).
+    """
+    coded = _coded_versions(alternatives, rules)
+    if not coded:
+        return
+    parent = alternatives.getparent()
+    names = [name(child) for child in _children(alternatives)]
     missing = [
         label
         for label, present in (
@@ -147,47 +186,49 @@ def validate_coded_and_image(alternatives, parent, coded, rules):
         },
     )
 
-    for graphic in alternatives.findall("graphic"):
-        href = get_attribute(graphic, "xlink:href")
-        if href:
-            yield result(
-                graphic,
-                title="SVG format in alternatives",
-                item=parent.tag,
-                sub_item="alternatives/graphic",
-                validation_type="format",
-                is_valid=os.path.splitext(href)[1].lower() == ".svg",
-                error_level=rules["svg_error_level"],
-                expected=".svg",
-                obtained=href,
-                related=[alternatives],
-                problem=N_('In <alternatives> of {container}, the image "{value}" of {element} is not in SVG format'),
-                advice=N_("Convert the image to SVG and update the file name in {element}"),
-                params={"container": f"<{parent.tag}>", "value": href},
-            )
-        for description in ("alt-text", "long-desc"):
-            yield from checks.forbidden(
-                graphic,
-                description,
-                rules["graphic_accessibility_error_level"],
-                title=f"No {description} in alternatives",
-                item=parent.tag,
-                problem=N_("{element} is not needed in the image of <alternatives>, because the coded version is already accessible"),
-                advice=N_("Remove {element} from {container}"),
-            )
 
-
-def validate_alternatives(alternatives, rules):
-    """Valida um ``<alternatives>``."""
-    parent = alternatives.getparent()
-    allowed = rules["parent_to_children"].get(parent.tag)
-    if allowed is None:
+def validate_alternatives_graphic_file_extension(graphic, rules):
+    """Em tabelas e fórmulas, o ``<graphic>`` de ``<alternatives>`` deve ser SVG."""
+    alternatives = graphic.getparent()
+    if not _coded_versions(alternatives, rules):
         return
-    yield from validate_children(alternatives, parent, allowed, rules)
-    coded = rules["coded_versions"].get(parent.tag)
-    # com um só filho, a orientação é remover <alternatives>
-    if coded and len([child for child in alternatives if isinstance(child.tag, str)]) > 1:
-        yield from validate_coded_and_image(alternatives, parent, coded, rules)
+    href = get_attribute(graphic, "xlink:href")
+    if href:
+        yield result(
+            graphic,
+            title="SVG format in alternatives",
+            item=alternatives.getparent().tag,
+            sub_item="alternatives/graphic",
+            validation_type="format",
+            is_valid=os.path.splitext(href)[1].lower() == ".svg",
+            error_level=rules["svg_error_level"],
+            expected=".svg",
+            obtained=href,
+            related=[alternatives],
+            problem=N_('In <alternatives> of {container}, the image "{value}" of {element} is not in SVG format'),
+            advice=N_("Convert the image to SVG and update the file name in {element}"),
+            params={"container": f"<{alternatives.getparent().tag}>", "value": href},
+        )
+
+
+def validate_alternatives_graphic_has_no_alt_text_or_long_desc(graphic, rules):
+    """
+    Em tabelas e fórmulas, o ``<graphic>`` de ``<alternatives>`` não precisa
+    de ``<alt-text>`` nem ``<long-desc>``: a versão codificada já é acessível.
+    """
+    alternatives = graphic.getparent()
+    if not _coded_versions(alternatives, rules):
+        return
+    for description in ("alt-text", "long-desc"):
+        yield from checks.forbidden(
+            graphic,
+            description,
+            rules["graphic_accessibility_error_level"],
+            title=f"No {description} in alternatives",
+            item=alternatives.getparent().tag,
+            problem=N_("{element} is not needed in the image of <alternatives>, because the coded version is already accessible"),
+            advice=N_("Remove {element} from {container}"),
+        )
 
 
 class XMLAlternativesValidation:
@@ -199,4 +240,9 @@ class XMLAlternativesValidation:
 
     def validate(self):
         for alternatives in root_of(self.xmltree).iter("alternatives"):
-            yield from validate_alternatives(alternatives, self.rules)
+            yield from validate_alternatives_children_are_allowed(alternatives, self.rules)
+            yield from validate_alternatives_has_two_or_more_children(alternatives, self.rules)
+            yield from validate_alternatives_has_coded_version_and_graphic(alternatives, self.rules)
+            for graphic in alternatives.findall("graphic"):
+                yield from validate_alternatives_graphic_file_extension(graphic, self.rules)
+                yield from validate_alternatives_graphic_has_no_alt_text_or_long_desc(graphic, self.rules)
