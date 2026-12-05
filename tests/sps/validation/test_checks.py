@@ -22,13 +22,8 @@ XML = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="resea
 RESULT_KEYS = {
     "title", "parent", "parent_id", "parent_article_type", "parent_lang",
     "item", "sub_item", "validation_type", "response", "expected_value",
-    "got_value", "message", "msg_text", "msg_params", "advice", "adv_text",
-    "adv_params", "data", "xpath", "line", "xml", "related",
+    "got_value", "message", "advice", "xpath", "line", "xml", "related",
 }
-
-
-def render(text, params):
-    return text.format(**params)
 
 
 class BaseTest(unittest.TestCase):
@@ -39,9 +34,6 @@ class BaseTest(unittest.TestCase):
     def assertMessages(self, response, message, advice):
         self.assertEqual(message, response["message"])
         self.assertEqual(advice, response["advice"])
-        # o modelo traduzido, formatado, reproduz as mensagens
-        self.assertEqual(message, render(response["msg_text"], response["msg_params"]))
-        self.assertEqual(advice, render(response["adv_text"], response["adv_params"]))
 
 
 class ResultTest(BaseTest):
@@ -63,8 +55,6 @@ class ResultTest(BaseTest):
         self.assertEqual("OK", response["response"])
         self.assertEqual("Line 5: Got f1, expected @id", response["message"])
         self.assertIsNone(response["advice"])
-        self.assertIsNone(response["adv_text"])
-        self.assertIsNone(response["adv_params"])
 
     def test_custom_messages(self):
         response = result(
@@ -92,15 +82,20 @@ class ResultTest(BaseTest):
             )
 
         response = Context().run(run)
+        # message e advice vêm no idioma ativo
         self.assertEqual(
             'Linha 3: <fig fig-type="photo"> não tem o atributo @id',
-            render(response["msg_text"], response["msg_params"]),
+            response["message"],
         )
         self.assertEqual(
             'Acrescente o atributo @id em <fig fig-type="photo">. Exemplo: <fig id="f1">',
-            render(response["adv_text"], response["adv_params"]),
+            response["advice"],
         )
-        # message e advice ficam sempre em inglês
+
+    def test_messages_in_english_without_locale(self):
+        response = Context().run(
+            checks.required_attribute, self.figs[0], "id", "CRITICAL"
+        )
         self.assertTrue(response["message"].startswith("Line 3:"))
 
 
