@@ -40,7 +40,7 @@ def doi_nodes(meta):
     return meta.findall(DOI_XPATH)
 
 
-def validate_doi_presence(document, meta, rules):
+def validate_document_has_doi(document, meta, rules):
     """O artigo e todo ``<sub-article>`` têm DOI (não vazio)."""
     if document.tag == "response":
         return None
@@ -73,7 +73,7 @@ def validate_doi_format(node, rules):
     )
 
 
-def validate_doi_uniqueness(nodes, rules):
+def validate_doi_is_unique(nodes, rules):
     """Cada documento tem o seu DOI."""
     for response in checks.unique(
         nodes, node_text, rules["unique_error_level"], label="DOI", title="unique DOI"
@@ -111,7 +111,7 @@ def document_data(document, meta, node, main_authors):
     }
 
 
-def validate_doi_registered(node, data, get_data, rules):
+def validate_doi_is_registered(node, data, get_data, rules):
     """O DOI está registrado para este documento (título e autores)."""
     response = get_data(data) or {}
     registered = response.get("registered")
@@ -196,7 +196,7 @@ class ArticleDoiValidation:
                 continue
             if main_authors is None:
                 main_authors = _authors(meta)
-            response = validate_doi_presence(document, meta, self.params)
+            response = validate_document_has_doi(document, meta, self.params)
             if response:
                 yield response
             for node in doi_nodes(meta):
@@ -208,5 +208,5 @@ class ArticleDoiValidation:
                     yield response
                 if get_data:
                     data = document_data(document, meta, node, main_authors)
-                    yield validate_doi_registered(node, data, get_data, self.params)
-        yield from validate_doi_uniqueness(all_nodes, self.params)
+                    yield validate_doi_is_registered(node, data, get_data, self.params)
+        yield from validate_doi_is_unique(all_nodes, self.params)
