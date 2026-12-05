@@ -15,6 +15,9 @@ from packtools.sps.validation.supplementary_material import (
 
 
 def render_message(result):
+    # resultados de result() já trazem message traduzida; os antigos, o modelo
+    if "msg_text" not in result:
+        return result["message"]
     return result["msg_text"].format(**result["msg_params"])
 
 
