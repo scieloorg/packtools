@@ -25,7 +25,7 @@ DEFAULT_RULES = {
 }
 
 
-def validate_wrapper(app, rules):
+def validate_app_is_inside_app_group(app, rules):
     """``<app>`` deve estar dentro de ``<app-group>``."""
     parent = app.getparent()
     return result(
@@ -45,10 +45,9 @@ def validate_wrapper(app, rules):
     )
 
 
-def validate_app(app, rules):
-    """Valida um ``<app>``."""
-    yield validate_wrapper(app, rules)
-    yield checks.required_attribute(
+def validate_app_has_id(app, rules):
+    """``<app>`` tem ``@id``."""
+    return checks.required_attribute(
         app,
         "id",
         rules["app_id_error_level"],
@@ -56,7 +55,11 @@ def validate_app(app, rules):
         title="<app> @id attribute",
         item="app",
     )
-    yield checks.required_element(
+
+
+def validate_app_has_label(app, rules):
+    """``<app>`` tem ``<label>``."""
+    return checks.required_element(
         app,
         "label",
         rules["app_label_error_level"],
@@ -66,17 +69,42 @@ def validate_app(app, rules):
     )
 
 
-def validate_document(doc, rules):
-    """Valida ``<app-group>`` e ``<app>`` de um documento."""
-    for back in own(doc, "back"):
-        yield from checks.at_most_one(
-            back,
-            "app-group",
-            rules["app_group_occurrence_error_level"],
-            title="Single <app-group> allowed",
-        )
-    for app in own(doc, "back//app"):
-        yield from validate_app(app, rules)
+def validate_app(app, rules):
+    """Valida um ``<app>``: dentro de ``<app-group>``, com ``@id`` e ``<label>``."""
+    yield validate_app_is_inside_app_group(app, rules)
+    yield validate_app_has_id(app, rules)
+    yield validate_app_has_label(app, rules)
+
+
+def validate_app_group_occurs_at_most_once(back, rules):
+    """``<back>`` tem no máximo um ``<app-group>``."""
+    return checks.at_most_one(
+        back,
+        "app-group",
+        rules["app_group_occurrence_error_level"],
+        title="Single <app-group> allowed",
+    )
+
+
+def validate_document_has_app(root, rules):
+    """
+    O documento tem ``<app>``; só para os tipos em ``article_types_requires``.
+    """
+    if (
+        article_type(root) not in rules["article_types_requires"]
+        or root.xpath(".//app")
+    ):
+        return
+    yield checks.required_element(
+        root,
+        ".//app",
+        rules["app_existence_error_level"],
+        title="<app> element",
+        item="app-group",
+        problem=N_("{element} has no <app>, but documents of type {article_type} usually have appendices"),
+        advice=N_("If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"),
+        params={"article_type": article_type(root)},
+    )
 
 
 class AppValidation:
@@ -87,21 +115,10 @@ class AppValidation:
         self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
+        rules = self.params
         for doc in documents(self.xmltree):
-            yield from validate_document(doc, self.params)
-
-        root = root_of(self.xmltree)
-        if (
-            article_type(root) in self.params["article_types_requires"]
-            and not root.xpath(".//app")
-        ):
-            yield checks.required_element(
-                root,
-                ".//app",
-                self.params["app_existence_error_level"],
-                title="<app> element",
-                item="app-group",
-                problem=N_("{element} has no <app>, but documents of type {article_type} usually have appendices"),
-                advice=N_("If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"),
-                params={"article_type": article_type(root)},
-            )
+            for back in own(doc, "back"):
+                yield from validate_app_group_occurs_at_most_once(back, rules)
+            for app in own(doc, "back//app"):
+                yield from validate_app(app, rules)
+        yield from validate_document_has_app(root_of(self.xmltree), rules)
