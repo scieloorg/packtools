@@ -1,634 +1,246 @@
-from packtools.sps.models.funding_group import FundingGroup
-from packtools.sps.validation.utils import build_response
-from packtools.sps.validation.similarity_utils import most_similar, similarity
-from packtools.sps import i18n
+"""
+Validação de ``<funding-group>`` (SPS 1.10).
 
-def _callable_extern_validate_default(award_id):
-    raise NotImplementedError
+Valida, em ``<article-meta>`` e no ``<front-stub>`` de cada
+``<sub-article>``/``<response>``:
+
+- no máximo um ``<funding-group>``;
+- ``<funding-statement>`` em cada ``<funding-group>`` e, se o documento tem
+  notas de financiamento ou agradecimentos, se o texto corresponde a eles;
+- ``<label>`` e ``<title>`` não são permitidos em ``<funding-group>``;
+- ``<funding-source>`` em cada ``<award-group>`` e quantidades coerentes de
+  ``<award-id>`` e ``<funding-source>``;
+- números que parecem de contrato nos agradecimentos, nas notas
+  ``financial-disclosure``/``supported-by`` e em ``<funding-statement>``
+  devem estar em algum ``<award-id>``.
+"""
+
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.similarity_utils import most_similar, similarity
+from packtools.sps.validation.xml_node import (
+    document_of,
+    documents,
+    metadata,
+    node_text,
+    own,
+    root_of,
+    translations,
+)
+
+DEFAULT_RULES = {
+    "special_chars_award_id": ["/", ".", "-"],
+    "award_id_error_level": "CRITICAL",
+    "funding_statement_error_level": "CRITICAL",
+    "funding_group_uniqueness_error_level": "ERROR",
+    "funding_source_in_award_group_error_level": "CRITICAL",
+    "label_absence_error_level": "ERROR",
+    "title_absence_error_level": "ERROR",
+    "award_id_consistency_error_level": "WARNING",
+}
+
+# parágrafos em que o financiamento costuma ser declarado
+FUNDING_TEXT_KINDS = (
+    ".//back//ack//p",
+    './/fn[@fn-type="financial-disclosure"]/p',
+    './/fn[@fn-type="supported-by"]/p',
+)
+FUNDING_TEXTS = " | ".join(FUNDING_TEXT_KINDS)
+
+
+# ---------------------------------------------------------------------------
+# números de contrato
+# ---------------------------------------------------------------------------
+
+
+def looks_like_award_ids(text, special_chars):
+    """
+    Retorna as palavras de ``text`` que parecem números de contrato: com
+    algum dígito, ao menos 5 caracteres e que não são DOI. Mantém letras,
+    dígitos e ``special_chars`` (exceto no início e no fim).
+    """
+    items = []
+    for word in (text or "").split():
+        if len(word) < 5 or not any(c.isdigit() for c in word) or "doi.org" in word:
+            continue
+        chars = [c for c in word if c.isalnum() or c in special_chars]
+        number = "".join(chars).strip("".join(special_chars))
+        if number:
+            items.append(number)
+    return items
+
+
+def validate_award_ids_mentioned(xmltree, rules):
+    """
+    Números que parecem de contrato nos textos de financiamento devem estar
+    em algum ``<award-id>``. Um resultado por número, apontando o primeiro
+    parágrafo que o cita (os demais em ``related``).
+    """
+    root = root_of(xmltree)
+    award_ids = {node_text(node) for node in root.xpath(".//funding-group/award-group/award-id")}
+    paragraphs = root.xpath(f"{FUNDING_TEXTS} | .//funding-group/funding-statement")
+    missing = {}
+    for node in paragraphs:
+        for number in looks_like_award_ids(node_text(node), rules["special_chars_award_id"]):
+            if number not in award_ids:
+                nodes = missing.setdefault(number, [])
+                if node not in nodes:
+                    nodes.append(node)
+    for number, nodes in missing.items():
+        yield result(
+            nodes[0],
+            title="award-id",
+            item="award-group",
+            sub_item="award-id",
+            validation_type="exist",
+            is_valid=False,
+            error_level=rules["award_id_error_level"],
+            expected=f"<award-id>{number}</award-id>",
+            obtained=None,
+            problem=N_('{element} mentions "{number}", which looks like a contract number, but there is no <award-id>{number}</award-id>'),
+            advice=N_("If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"),
+            params={"number": number},
+            related=nodes[1:],
+        )
+
+
+# ---------------------------------------------------------------------------
+# <award-group>
+# ---------------------------------------------------------------------------
+
+
+def validate_award_group(award_group, rules):
+    yield checks.required_element(
+        award_group,
+        "funding-source",
+        rules["funding_source_in_award_group_error_level"],
+        example="<funding-source>name of the funding institution</funding-source>",
+    )
+    sources = len(award_group.findall("funding-source"))
+    awards = len(award_group.findall("award-id"))
+    if not awards or not sources:
+        # sem <funding-source>: já informado acima
+        return
+    yield result(
+        award_group,
+        title="award-id and funding-source consistency",
+        item="award-group",
+        sub_item="award-id",
+        validation_type="consistency",
+        is_valid=awards == 1 or awards == sources,
+        error_level=rules["award_id_consistency_error_level"],
+        expected="one <award-id> or one <award-id> for each <funding-source>",
+        obtained=f"{sources} <funding-source>, {awards} <award-id>",
+        problem=N_("{element} has {awards} <award-id> and {sources} <funding-source>"),
+        advice=N_("When the contracts are from different institutions, put each <funding-source> with its <award-id> in a separate <award-group>"),
+        params={"awards": awards, "sources": sources},
+    )
+
+
+# ---------------------------------------------------------------------------
+# <funding-group>
+# ---------------------------------------------------------------------------
+
+
+def funding_texts(document):
+    """
+    Textos de financiamento do documento e das suas traduções, sem espaços
+    extras: cada parágrafo dos agradecimentos e das notas de financiamento
+    e, para cada um desses tipos, todos os parágrafos juntos.
+    """
+    texts = []
+    for doc in [document] + translations(document):
+        for xpath in FUNDING_TEXT_KINDS:
+            paragraphs = [node_text(node) for node in own(doc, xpath)]
+            paragraphs = [text for text in paragraphs if text]
+            texts.extend(paragraphs)
+            if len(paragraphs) > 1:
+                texts.append(" ".join(paragraphs))
+    return texts
+
+
+def validate_funding_statement_text(funding_group, rules):
+    """
+    O texto de ``<funding-statement>`` deve corresponder ao das notas de
+    financiamento ou dos agradecimentos. Só se aplica quando há
+    ``<award-group>`` (uma declaração de que não houve financiamento não é
+    comparada) e ambos os textos existem.
+    """
+    statement = funding_group.find("funding-statement")
+    text = node_text(statement)
+    if not text or funding_group.find("award-group") is None:
+        return None
+    texts = funding_texts(document_of(funding_group))
+    if not texts:
+        return None
+    _, matches = most_similar(similarity(texts, text, 0.8))
+    return result(
+        statement,
+        title="funding-statement",
+        item="funding-statement",
+        validation_type="match",
+        is_valid=bool(matches),
+        error_level=rules["funding_statement_error_level"],
+        expected=matches[0] if matches else texts[0],
+        obtained=text,
+        problem=N_("The text of {element} does not match any acknowledgment or funding note of the document"),
+        advice=N_('Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>'),
+        params={"reference": texts[0]},
+    )
+
+
+def validate_funding_group(funding_group, rules):
+    """Valida um ``<funding-group>``."""
+    yield checks.required_element(
+        funding_group,
+        "funding-statement",
+        rules["funding_statement_error_level"],
+        example="<funding-statement>This study was funded by ...</funding-statement>",
+    )
+    yield validate_funding_statement_text(funding_group, rules)
+    yield from checks.forbidden(funding_group, ".//label", rules["label_absence_error_level"])
+    yield from checks.forbidden(funding_group, ".//title", rules["title_absence_error_level"])
+    for award_group in funding_group.findall("award-group"):
+        yield from validate_award_group(award_group, rules)
+
+
+def validate_funding_group_occurrence(meta, rules):
+    """No máximo um ``<funding-group>`` em ``meta``."""
+    found = meta.findall("funding-group")
+    if len(found) == 1:
+        yield result(
+            found[0],
+            title="<funding-group> occurrence",
+            item=meta.tag,
+            sub_item="funding-group",
+            validation_type="occurrence",
+            is_valid=True,
+            error_level=rules["funding_group_uniqueness_error_level"],
+            expected="at most one <funding-group>",
+            obtained=1,
+            problem="",
+            advice="",
+        )
+    yield from checks.at_most_one(meta, "funding-group", rules["funding_group_uniqueness_error_level"])
 
 
 class FundingGroupValidation:
     """
-    Validation class for funding information in XML documents.
-
-    Parameters
-    ----------
-    xml_tree : lxml.etree.Element
-        XML tree to validate
-    params : dict
-        Dictionary containing parameters for validation:
-        - special_chars_award_id: List of special characters allowed in award IDs
-        - error_level: Error level for validation messages ("ERROR" or "WARNING")
+    Valida ``<funding-group>`` do artigo e de cada
+    ``<sub-article>``/``<response>``, e os números de contrato citados nos
+    agradecimentos e notas de financiamento.
     """
 
     def __init__(self, xml_tree, params=None):
         self.xml_tree = xml_tree
-        self.params = {
-            "special_chars_award_id": ["/", ".", "-"],
-            "award_id_error_level": "CRITICAL",
-            "funding_statement_error_level": "CRITICAL"
-        }
-        self.params.update(params or {})
-        self.funding = FundingGroup(xml_tree, self.params)
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
-    def validate_required_award_ids(self):
-        """
-        Validates the existence of funding sources and award IDs.
-
-        Yields
-        ------
-        dict
-            Validation results for each funding source and award ID.
-        """
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        award_ids = None
-        found_award_ids = set()
-        for item in self.funding.award_groups:
-            funding_sources = item["funding-source"]
-            award_ids = item["award-id"]
-            found_award_ids.update(award_ids)
-            
-            if funding_sources and award_ids:
-                valid = True
-                advice = None
-                advice_text = None
-                advice_params = {}
-                message_text = i18n._(
-                    "<award-group> contains both <award-id> and "
-                    "<funding-source>"
-                )
-            elif award_ids:
-                valid = False
-                advice = f'Mark the sponsor institution with <funding-source> for <award-id> ({award_ids}). Consult SPS documentation for more detail'
-                advice_text = i18n._("Mark the sponsor institution with <funding-source> for <award-id> ({award_ids}). Consult SPS documentation for more detail")
-                advice_params = {"award_ids": award_ids}
-                message_text = i18n._(
-                    "<award-group> must contain both <award-id> and "
-                    "<funding-source>"
-                )
-            elif funding_sources:
-                valid = True
-                advice = None
-                advice_text = None
-                advice_params = {}
-                message_text = i18n._(
-                    "<award-group> contains <funding-source> without "
-                    "<award-id> (no contract number declared)"
-                )
-            else:
-                valid = False
-                advice = 'Mark the contract number with <award-id> and the funding institution with <funding-source> insider <award-group>. Consult SPS documentation for more detail'
-                advice_text = i18n._("Mark the contract number with <award-id> and the funding institution with <funding-source> insider <award-group>. Consult SPS documentation for more detail")
-                advice_params = {}
-                message_text = i18n._(
-                    "<award-group> must contain both <award-id> and "
-                    "<funding-source>"
-                )
-
-            yield build_response(
-                title="award-id and funding-source",
-                parent=parent,
-                item="award-group",
-                sub_item="award-id",
-                validation_type="exist",
-                is_valid=valid,
-                expected="award-id and funding-source in award-group",
-                obtained=item,
-                advice=advice,
-                advice_text=advice_text,
-                advice_params=advice_params,
-                message_text=message_text,
-                message_params={},
-                data=item,
-                error_level=self.params["award_id_error_level"],
-            )
-        numbers = set()
-        for item in self.funding.look_like_award_ids:
-            numbers.update(item["look-like-award-id"])
-        if numbers == found_award_ids:
-            return
-        for item in self.funding.look_like_award_ids:
-            context = item["context"]
-            text = item["text"]
-            look_like_award_ids = set(item["look-like-award-id"])
-            missing_items = look_like_award_ids - found_award_ids
-            if not missing_items:
+    def validate(self):
+        for doc in documents(self.xml_tree):
+            meta = metadata(doc)
+            if meta is None:
                 continue
-            for missing in missing_items:
-                yield build_response(
-                    title="Required funding-group/award-group with award-id and funding-source",
-                    parent=parent,
-                    item="award-group",
-                    sub_item="award-id",
-                    validation_type="exist",
-                    is_valid=False,
-                    expected="award-id and funding-source in award-group",
-                    obtained=None,
-                    advice=f"Found {missing} in {text} ({context}), if {missing} is a contract number, add <award-id>{missing}</award-id> and the corresponding funding institution with <funding-source> inside <award-group>. Consult the SPS documentation for more detail",
-                    advice_text=i18n._("Found {missing} in {text} ({context}), if {missing} is a contract number, add <award-id>{missing}</award-id> and the corresponding funding institution with <funding-source> inside <award-group>. Consult the SPS documentation for more detail"),
-                    advice_params={
-                        "missing": missing,
-                        "text": text,
-                        "context": context,
-                    },
-                    data=item,
-                    error_level=self.params["award_id_error_level"],
-                )
-
-    def validate_funding_statement(self):
-        """
-        Validates that each <funding-group> has a <funding-statement> consistent
-        with the reference texts found in the document (fn elements, ack, etc.).
-
-        Each <funding-group> is evaluated individually so that a second group
-        without <funding-statement> is not silently skipped (bug C6). Reference
-        texts are whitespace-normalised before use in advice strings to avoid
-        raw concatenated whitespace from multiple <fn> elements (bug C7).
-
-        Yields
-        ------
-        dict
-            Validation result per <funding-group> node.
-        """
-        if not self.funding.award_groups:
-            return
-
-        funding_groups = self.xml_tree.xpath(".//article-meta/funding-group")
-        if not funding_groups:
-            return
-
-        funding_data = self.funding.data
-
-        # Collect document-level reference texts (fn elements, ack, etc.)
-        # and normalise whitespace to prevent C7 (raw concatenated whitespace
-        # from multiple <fn> nodes appearing in advice strings).
-        all_texts = []
-        for lang, statements in self.funding.statements_by_lang.items():
-            items = {k: v for k, v in statements["texts"].items() if v}
-            for v in items.values():
-                normalized = " ".join(v.split())
-                if normalized:
-                    all_texts.append(normalized)
-
-        # Iterate each <funding-group> individually (C6 fix: each node is
-        # evaluated; the second group is no longer silently skipped).
-        for fg_node in funding_groups:
-            # Infer parent context from the node itself so that sub-article
-            # scopes are correctly reported (mirrors validate_funding_group_uniqueness).
-            article_meta = fg_node.getparent()
-            parent_elem = article_meta.getparent() if article_meta is not None else None
-            if parent_elem is not None:
-                parent_tag = parent_elem.tag
-                if "}" in parent_tag:
-                    parent_tag = parent_tag.split("}", 1)[1]
-                parent_id = parent_elem.get("id")
-            else:
-                parent_tag = "article"
-                parent_id = None
-            parent = {
-                "parent": parent_tag,
-                "parent_id": parent_id,
-                "parent_article_type": funding_data.get("article_type"),
-                "parent_lang": funding_data.get("article_lang"),
-            }
-
-            fs_nodes = fg_node.xpath("funding-statement")
-            funding_statement = None
-            if fs_nodes:
-                # Concatenate text from ALL <funding-statement> nodes in this group
-                # (not just the first) to avoid false-negatives when multiple nodes
-                # are present — mirrors the approach in validate_funding_statement_presence().
-                raw = "".join("".join(node.itertext()) for node in fs_nodes)
-                funding_statement = " ".join(raw.split()) or None
-
-            texts = all_texts
-            valid = False
-            advice = None
-            advice_text = None
-            advice_params = {}
-
-            if funding_statement and texts:
-                # Both a <funding-statement> and reference texts exist: compare them.
-                best_score, best_matches = most_similar(
-                    similarity(texts, funding_statement, 0.8)
-                )
-                if best_matches:
-                    valid = True
-                else:
-                    advice = (
-                        f"Replace <funding-statement>{funding_statement}</funding-statement>"
-                        f" by <funding-statement>{texts[0]}</funding-statement>"
-                    )
-                    advice_text = i18n._("Replace <funding-statement>{funding_statement}</funding-statement> by <funding-statement>{reference_text}</funding-statement>")
-                    advice_params = {
-                        "funding_statement": funding_statement,
-                        "reference_text": texts[0],
-                    }
-            elif funding_statement and not texts:
-                # <funding-statement> is present but no reference texts (fn/ack) were
-                # found to compare against.  We cannot invalidate the statement, so
-                # treat as valid and emit an informational advice only.
-                valid = True
-                advice = (
-                    "No reference texts (fn/ack elements) were found to compare with"
-                    " <funding-statement>. Verify manually that the statement is correct."
-                )
-                advice_text = i18n._("No reference texts (fn/ack elements) were found to compare with <funding-statement>. Verify manually that the statement is correct.")
-            elif texts:
-                # Reference texts exist but <funding-statement> is absent.
-                advice = (
-                    f"Add <funding-statement>{texts[0]}</funding-statement>"
-                    " in <funding-group>. Consult SPS documentation for more detail"
-                )
-                advice_text = i18n._("Add <funding-statement>{reference_text}</funding-statement> in <funding-group>. Consult SPS documentation for more detail")
-                advice_params = {"reference_text": texts[0]}
-            else:
-                # Neither <funding-statement> nor reference texts are present.
-                advice = (
-                    "Add funding statement with <funding-statement> inside"
-                    " <funding-group>. Consult SPS documentation for more detail"
-                )
-                advice_text = i18n._("Add funding statement with <funding-statement> inside <funding-group>. Consult SPS documentation for more detail")
-
-            yield build_response(
-                title="funding-statement",
-                parent=parent,
-                item="funding-statement",
-                sub_item=None,
-                validation_type="match",
-                is_valid=valid,
-                expected="funding-statement",
-                obtained=funding_statement or "None",
-                advice=advice,
-                advice_text=advice_text,
-                advice_params=advice_params,
-                data={"funding_statement": funding_statement, "texts": texts},
-                error_level=self.params["funding_statement_error_level"],
-            )
-
-    def validate_funding_group_uniqueness(self, error_level="ERROR"):
-        """
-        Rule 1: Validates that <funding-group> appears at most once in <article-meta>.
-        
-        According to SPS 1.10, only one <funding-group> is allowed per <article-meta>.
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "ERROR".
-        
-        Yields
-        ------
-        dict
-            Validation result for funding-group uniqueness.
-        """
-        article_metas = self.xml_tree.xpath(".//article-meta")
-        funding_data = self.funding.data
-
-        for article_meta in article_metas:
-            funding_groups = article_meta.xpath("./funding-group")
-            count = len(funding_groups)
-
-            parent_elem = article_meta.getparent()
-            if parent_elem is not None:
-                parent_tag = parent_elem.tag
-                if "}" in parent_tag:
-                    parent_tag = parent_tag.split("}", 1)[1]
-                parent_id = parent_elem.get("id")
-            else:
-                parent_tag = "article"
-                parent_id = None
-
-            parent = {
-                "parent": parent_tag,
-                "parent_id": parent_id,
-                "parent_article_type": funding_data.get("article_type"),
-                "parent_lang": funding_data.get("article_lang"),
-            }
-
-            is_valid = count <= 1
-            advice = None
-            if not is_valid:
-                advice = (
-                    f"Found {count} <funding-group> elements in <article-meta>. "
-                    "Only one is allowed. Merge them into a single <funding-group>."
-                )
-
-            yield build_response(
-                title="funding-group uniqueness",
-                parent=parent,
-                item="funding-group",
-                sub_item=None,
-                validation_type="unique",
-                is_valid=is_valid,
-                expected="At most one <funding-group> in <article-meta>",
-                obtained=f"{count} <funding-group> element(s) found",
-                advice=advice,
-                advice_text=i18n._("Found {count} <funding-group> elements in <article-meta>. Only one is allowed. Merge them into a single <funding-group>."),
-                advice_params={"count": count},
-                data={"count": count},
-                error_level=error_level,
-            )
-
-    def validate_funding_statement_presence(self, error_level="CRITICAL"):
-        """
-        Rule 2: Validates that <funding-statement> is present in EACH <funding-group>.
-        
-        According to SPS 1.10, <funding-statement> is mandatory in all cases.
-        Each <funding-group> must have its own <funding-statement>.
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "CRITICAL".
-        
-        Yields
-        ------
-        dict
-            Validation result for funding-statement presence in each funding-group.
-        """
-        funding_groups = self.xml_tree.xpath(".//article-meta/funding-group")
-        
-        if not funding_groups:
-            # No funding-group means no validation needed
-            return
-        
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        
-        # Validate each funding-group individually
-        for idx, funding_group_node in enumerate(funding_groups):
-            funding_statements = funding_group_node.xpath("funding-statement")
-            is_valid = len(funding_statements) > 0
-            
-            if is_valid:
-                # Get the text from funding-statement(s)
-                text_parts = []
-                for fs in funding_statements:
-                    raw_text = "".join(fs.itertext())
-                    cleaned = " ".join(raw_text.split())
-                    if cleaned:
-                        text_parts.append(cleaned)
-                funding_statement_text = " ".join(text_parts)
-                obtained = funding_statement_text if funding_statement_text else "Present but empty"
-                advice = None
-            else:
-                obtained = "None"
-                advice = f"Add <funding-statement> element inside <funding-group> (index {idx + 1}). It is mandatory according to SPS 1.10."
-            
-            yield build_response(
-                title="funding-statement presence",
-                parent=parent,
-                item="funding-statement",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="<funding-statement> present in <funding-group>",
-                obtained=obtained,
-                advice=advice,
-                advice_text=i18n._("Add <funding-statement> element inside <funding-group> (index {index}). It is mandatory according to SPS 1.10."),
-                advice_params={"index": idx + 1},
-                message_text=(
-                    i18n._("<funding-statement> is present in <funding-group>")
-                    if is_valid
-                    else i18n._(
-                        "<funding-statement> is required in <funding-group>"
-                    )
-                ),
-                message_params={},
-                data={"funding_group_index": idx + 1, "has_funding_statement": is_valid},
-                error_level=error_level,
-            )
-
-    def validate_funding_source_in_award_group(self, error_level="CRITICAL"):
-        """
-        Rule 3: Validates that <funding-source> is present when <award-group> exists.
-        
-        According to SPS 1.10, when there are institutions declared via <award-group>,
-        <funding-source> is mandatory.
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "CRITICAL".
-        
-        Yields
-        ------
-        dict
-            Validation results for each award-group.
-        """
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        
-        for item in self.funding.award_groups:
-            funding_sources = item["funding-source"]
-            
-            is_valid = len(funding_sources) > 0
-            advice = None
-            if not is_valid:
-                advice = "Add at least one <funding-source> element inside this <award-group>. It is mandatory when <award-group> exists."
-            
-            yield build_response(
-                title="funding-source in award-group",
-                parent=parent,
-                item="award-group",
-                sub_item="funding-source",
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="At least one <funding-source> in <award-group>",
-                obtained=f"{len(funding_sources)} <funding-source> element(s) found",
-                advice=advice,
-                advice_text=i18n._("Add at least one <funding-source> element inside this <award-group>. It is mandatory when <award-group> exists."),
-                advice_params={},
-                data=item,
-                error_level=error_level,
-            )
-
-    def validate_label_absence(self, error_level="ERROR"):
-        """
-        Rule 5: Validates that <label> is not present in <funding-group> or its descendants.
-        
-        According to SPS 1.10, <label> is not allowed inside <funding-group>.
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "ERROR".
-        
-        Yields
-        ------
-        dict
-            Validation result for label absence.
-        """
-        labels = self.xml_tree.xpath(".//funding-group//label")
-        count = len(labels)
-        
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        
-        is_valid = count == 0
-        advice = None
-        if not is_valid:
-            advice = f"Remove {count} <label> element(s) from <funding-group>. <label> is not allowed according to SPS 1.10."
-        
-        yield build_response(
-            title="label absence in funding-group",
-            parent=parent,
-            item="funding-group",
-            sub_item="label",
-            validation_type="forbidden",
-            is_valid=is_valid,
-            expected="No <label> elements in <funding-group>",
-            obtained=f"{count} <label> element(s) found",
-            advice=advice,
-            advice_text=i18n._("Remove {count} <label> element(s) from <funding-group>. <label> is not allowed according to SPS 1.10."),
-            advice_params={"count": count},
-            data={
-                "count": count,
-                "labels": [
-                    text
-                    for label in labels
-                    for text in [" ".join(label.itertext()).strip()]
-                    if text
-                ],
-            },
-            error_level=error_level,
-        )
-
-    def validate_title_absence(self, error_level="ERROR"):
-        """
-        Rule 6: Validates that <title> is not present in <funding-group> or its descendants.
-        
-        According to SPS 1.10, <title> is not allowed inside <funding-group>.
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "ERROR".
-        
-        Yields
-        ------
-        dict
-            Validation result for title absence.
-        """
-        titles = self.xml_tree.xpath(".//funding-group//title")
-        count = len(titles)
-        
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        
-        is_valid = count == 0
-        advice = None
-        if not is_valid:
-            advice = f"Remove {count} <title> element(s) from <funding-group>. <title> is not allowed according to SPS 1.10."
-        
-        yield build_response(
-            title="title absence in funding-group",
-            parent=parent,
-            item="funding-group",
-            sub_item="title",
-            validation_type="forbidden",
-            is_valid=is_valid,
-            expected="No <title> elements in <funding-group>",
-            obtained=f"{count} <title> element(s) found",
-            advice=advice,
-            advice_text=i18n._("Remove {count} <title> element(s) from <funding-group>. <title> is not allowed according to SPS 1.10."),
-            advice_params={"count": count},
-            data={
-                "count": count,
-                "titles": [
-                    text
-                    for title in titles
-                    for text in [" ".join(title.itertext()).strip()]
-                    if text
-                ],
-            },
-            error_level=error_level,
-        )
-
-    def validate_award_id_funding_source_consistency(self, error_level="WARNING"):
-        """
-        Rule 7: Validates consistency of <funding-source> and <award-id> quantities.
-        
-        According to SPS 1.10, in each <award-group>, the quantity of <award-id> should be:
-        - 0: Support without contract
-        - 1: One contract for one or more funding sources
-        - N: Multiple contracts (should match number of funding sources in most cases)
-        
-        Params
-        ------
-        error_level : str, optional
-            The severity level of the validation error, by default "WARNING".
-        
-        Yields
-        ------
-        dict
-            Validation results for each award-group.
-        """
-        funding_data = self.funding.data
-        parent = {
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
-        }
-        
-        for item in self.funding.award_groups:
-            funding_sources = item["funding-source"]
-            award_ids = item["award-id"]
-            
-            num_sources = len(funding_sources)
-            num_awards = len(award_ids)
-            
-            # Valid cases: 0 awards (support), 1 award (single contract), or N awards matching N sources
-            is_valid = num_awards == 0 or num_awards == 1 or num_awards == num_sources
-            
-            advice = None
-            if not is_valid:
-                if num_awards > 1 and num_awards != num_sources:
-                    advice = f"Inconsistent quantities: {num_sources} <funding-source>(s) but {num_awards} <award-id>(s). When multiple <award-id> elements exist, they should typically match the number of <funding-source> elements, or use separate <award-group> elements."
-            
-            yield build_response(
-                title="award-id and funding-source consistency",
-                parent=parent,
-                item="award-group",
-                sub_item="award-id",
-                validation_type="consistency",
-                is_valid=is_valid,
-                expected="Consistent quantities: 0 awards (support), 1 award (contract), or N awards matching N sources",
-                obtained=f"{num_sources} funding-source(s), {num_awards} award-id(s)",
-                advice=advice,
-                advice_text=i18n._("Inconsistent quantities: {num_sources} <funding-source>(s) but {num_awards} <award-id>(s). When multiple <award-id> elements exist, they should typically match the number of <funding-source> elements, or use separate <award-group> elements."),
-                advice_params={
-                    "num_sources": num_sources,
-                    "num_awards": num_awards,
-                },
-                data=item,
-                error_level=error_level,
-            )
+            yield from validate_funding_group_occurrence(meta, self.params)
+            for funding_group in meta.findall("funding-group"):
+                yield from filter(None, validate_funding_group(funding_group, self.params))
+        yield from validate_award_ids_mentioned(self.xml_tree, self.params)

@@ -2089,3 +2089,32 @@ msgstr "{element} no está permitido en {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", which looks like a contract number, but there is no <award-id>{number}</award-id>"
+msgstr "{element} menciona \"{number}\", que parece un número de contrato, pero no hay <award-id>{number}</award-id>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"
+msgstr "Si es un número de contrato, agregue <award-group><funding-source>nombre de la institución financiadora</funding-source><award-id>{number}</award-id></award-group> dentro de <funding-group>. Si no lo es, no es necesario cambiar nada"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {awards} <award-id> and {sources} <funding-source>"
+msgstr "{element} tiene {awards} <award-id> y {sources} <funding-source>"
+
+#: packtools/sps/validation/funding_group.py
+msgid "When the contracts are from different institutions, put each <funding-source> with its <award-id> in a separate <award-group>"
+msgstr "Cuando los contratos son de instituciones diferentes, ponga cada <funding-source> con su <award-id> en un <award-group> separado"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "The text of {element} does not match any acknowledgment or funding note of the document"
+msgstr "El texto de {element} no corresponde a ningún agradecimiento o nota de financiación del documento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>"
+msgstr "Verifique si <funding-statement> tiene el texto de financiación del documento, por ejemplo: <funding-statement>{reference}</funding-statement>"
