@@ -143,7 +143,6 @@ def validate_doi_is_registered(node, data, get_data, rules):
                 else N_('Check that "{doi}" is the DOI of this document. If it is, the DOI registration must be updated with the title and authors of the document')
             ),
             params=params,
-            data=response,
         )
     return result(
         node,
@@ -162,7 +161,6 @@ def validate_doi_is_registered(node, data, get_data, rules):
             else N_("Check at https://doi.org/{doi} that the DOI exists and belongs to this document")
         ),
         params=params,
-        data=response,
     )
 
 
