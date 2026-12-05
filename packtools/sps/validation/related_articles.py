@@ -102,16 +102,21 @@ def _validate_attribute(node, attribute, allowed, presence_level, value_level, e
     return checks.allowed_value(node, attribute, allowed, value_level)
 
 
-def validate_xlink_href(node, rules):
-    """``@xlink:href`` presente e, conforme ``@ext-link-type``, DOI ou URI."""
-    href = get_attribute(node, "xlink:href")
-    if not href:
-        yield checks.required_attribute(
-            node,
-            "xlink:href",
-            rules["xlink_href_presence_error_level"],
-            example=f'<related-article xlink:href="{DOI_EXAMPLE}" ext-link-type="doi">',
-        )
+def validate_related_article_has_xlink_href(node, rules):
+    """``<related-article>`` tem ``@xlink:href``."""
+    if get_attribute(node, "xlink:href"):
+        return
+    yield checks.required_attribute(
+        node,
+        "xlink:href",
+        rules["xlink_href_presence_error_level"],
+        example=f'<related-article xlink:href="{DOI_EXAMPLE}" ext-link-type="doi">',
+    )
+
+
+def validate_related_article_xlink_href_format(node, rules):
+    """``@xlink:href``, conforme ``@ext-link-type``, é DOI ou URI."""
+    if not get_attribute(node, "xlink:href"):
         return
     ext_link_type = node.get("ext-link-type")
     if ext_link_type == "doi":
@@ -135,7 +140,7 @@ def validate_xlink_href(node, rules):
         )
 
 
-def validate_doi_preference(node, rules):
+def validate_related_article_uses_doi(node, rules):
     """
     "uri" só é recomendado para os tipos em ``uri_related_article_types``;
     para os demais, use DOI.
@@ -169,7 +174,7 @@ def validate_doi_preference(node, rules):
     )
 
 
-def validate_attrib_order(node, rules):
+def validate_related_article_attributes_order(node, rules):
     """Os atributos devem estar na ordem de ``attrib_order``."""
     expected_order = [qualified_name(node, name) for name in rules["attrib_order"]]
     if not expected_order:
@@ -193,7 +198,7 @@ def validate_attrib_order(node, rules):
     )
 
 
-def validate_type_for_article_type(node, doc_type, rules):
+def validate_related_article_type_matches_article_type(node, doc_type, rules):
     """
     ``@related-article-type`` deve ser um dos esperados para o tipo do
     documento. Só se aplica se há regra para esse tipo.
@@ -232,9 +237,9 @@ def validate_type_for_article_type(node, doc_type, rules):
     )
 
 
-def validate_related_article(node, doc_type, rules):
-    """Valida um ``<related-article>``."""
-    yield _validate_attribute(
+def validate_related_article_type_is_allowed(node, rules):
+    """``@related-article-type`` presente e em ``related_article_type_list``."""
+    return _validate_attribute(
         node,
         "related-article-type",
         rules["related_article_type_list"],
@@ -242,11 +247,18 @@ def validate_related_article(node, doc_type, rules):
         rules["related_article_type_value_error_level"],
         example='<related-article related-article-type="corrected-article">',
     )
-    yield validate_type_for_article_type(node, doc_type, rules)
-    yield checks.required_attribute(
+
+
+def validate_related_article_has_id(node, rules):
+    """``<related-article>`` tem ``@id``."""
+    return checks.required_attribute(
         node, "id", rules["id_error_level"], example='<related-article id="ra1">'
     )
-    yield _validate_attribute(
+
+
+def validate_related_article_ext_link_type_is_allowed(node, rules):
+    """``@ext-link-type`` presente e em ``ext_link_type_list``."""
+    return _validate_attribute(
         node,
         "ext-link-type",
         rules["ext_link_type_list"],
@@ -254,9 +266,26 @@ def validate_related_article(node, doc_type, rules):
         rules["ext_link_type_value_error_level"],
         example='<related-article ext-link-type="doi">',
     )
-    yield validate_doi_preference(node, rules)
-    yield from validate_xlink_href(node, rules)
-    yield validate_attrib_order(node, rules)
+
+
+def validate_related_article(node, doc_type, rules):
+    """
+    Valida um ``<related-article>``: ``@related-article-type`` (presença,
+    valor permitido e adequação ao tipo do documento), ``@id``,
+    ``@ext-link-type`` (presença e valor permitido), preferência por DOI,
+    ``@xlink:href`` (presença e formato) e a ordem dos atributos.
+    """
+    responses = [
+        validate_related_article_type_is_allowed(node, rules),
+        validate_related_article_type_matches_article_type(node, doc_type, rules),
+        validate_related_article_has_id(node, rules),
+        validate_related_article_ext_link_type_is_allowed(node, rules),
+        validate_related_article_uses_doi(node, rules),
+        *validate_related_article_has_xlink_href(node, rules),
+        *validate_related_article_xlink_href_format(node, rules),
+        validate_related_article_attributes_order(node, rules),
+    ]
+    yield from (response for response in responses if response)
 
 
 # ---------------------------------------------------------------------------
@@ -275,17 +304,24 @@ def _requires_related_articles(doc):
     )
 
 
-def validate_required_types(doc, related_articles, doc_type, rules):
-    """Os tipos obrigatórios para o tipo do documento devem estar presentes."""
-    type_rules = _type_rules(rules, doc_type)
+def _container_and_by_type(doc, related_articles):
     container = metadata(doc)
     if container is None:
         container = doc
     by_type = {}
     for node in related_articles:
         by_type.setdefault(node.get("related-article-type"), node)
-    error_level = rules["required_related_articles_error_level"]
+    return container, by_type
 
+
+def validate_document_has_required_related_articles(doc, related_articles, doc_type, rules):
+    """
+    O documento tem um ``<related-article>`` de cada tipo de
+    ``required_related_article_types`` do seu tipo de documento.
+    """
+    type_rules = _type_rules(rules, doc_type)
+    container, by_type = _container_and_by_type(doc, related_articles)
+    error_level = rules["required_related_articles_error_level"]
     for related_type in type_rules.get("required_related_article_types") or []:
         found = by_type.get(related_type)
         yield result(
@@ -307,8 +343,16 @@ def validate_required_types(doc, related_articles, doc_type, rules):
             },
         )
 
-    one_of = type_rules.get("required_one_of_related_article_types") or []
+
+def validate_document_has_one_of_related_articles(doc, related_articles, doc_type, rules):
+    """
+    O documento tem um ``<related-article>`` de pelo menos um dos tipos de
+    ``required_one_of_related_article_types`` do seu tipo de documento.
+    """
+    one_of = _type_rules(rules, doc_type).get("required_one_of_related_article_types") or []
     if one_of:
+        container, by_type = _container_and_by_type(doc, related_articles)
+        error_level = rules["required_related_articles_error_level"]
         found = [by_type[t] for t in one_of if t in by_type]
         yield result(
             found[0] if found else container,
@@ -331,18 +375,6 @@ def related_articles_of(doc):
     return own(doc, "front/article-meta//related-article|front-stub//related-article")
 
 
-def validate_document(doc, rules):
-    """Valida os ``<related-article>`` de um documento."""
-    doc_type = article_type(doc)
-    related_articles = related_articles_of(doc)
-    if _requires_related_articles(doc):
-        yield from validate_required_types(doc, related_articles, doc_type, rules)
-    for node in related_articles:
-        for response in validate_related_article(node, doc_type, rules):
-            if response:
-                yield response
-
-
 class XMLRelatedArticlesValidation:
     """Valida os ``<related-article>`` do artigo, dos ``<sub-article>`` e dos ``<response>``."""
 
@@ -352,4 +384,14 @@ class XMLRelatedArticlesValidation:
 
     def validate(self):
         for doc in documents(root_of(self.xmltree)):
-            yield from validate_document(doc, self.params)
+            doc_type = article_type(doc)
+            related_articles = related_articles_of(doc)
+            if _requires_related_articles(doc):
+                yield from validate_document_has_required_related_articles(
+                    doc, related_articles, doc_type, self.params
+                )
+                yield from validate_document_has_one_of_related_articles(
+                    doc, related_articles, doc_type, self.params
+                )
+            for node in related_articles:
+                yield from validate_related_article(node, doc_type, self.params)
