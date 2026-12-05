@@ -2089,3 +2089,18 @@ msgstr "{element} não é permitido em {container}"
 #, python-brace-format
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with the language of the response. Example: {example}"
+msgstr "Acrescente o atributo {attribute} a {element} com o idioma da resposta. Exemplo: {example}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"
+msgstr "Acrescente <front-stub> dentro de {element}, com os metadados da resposta (título, autores, afiliações)"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <body> inside {element}, with the text of the response"
+msgstr "Acrescente <body> dentro de {element}, com o texto da resposta"
