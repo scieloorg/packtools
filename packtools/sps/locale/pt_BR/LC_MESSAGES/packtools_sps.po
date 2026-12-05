@@ -1974,3 +1974,158 @@ msgstr "{identifier} incomparável: {value}. Esperado um de {expected}"
 #, python-brace-format
 msgid "Unmatched {identifier}: {value}. Expected {expected}"
 msgstr "{identifier} incomparável: {value}. {expected} esperado"
+
+#: packtools/sps/validation/result.py
+#, python-brace-format
+msgid "Line {line}:"
+msgstr "Linha {line}:"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}"
+msgstr "{element} não tem o atributo {attribute}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element}"
+msgstr "Acrescente o atributo {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} does not have {child}"
+msgstr "{element} não tem {child}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Add {example} inside {element}"
+msgstr "Acrescente {example} dentro de {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}"
+msgstr "Substitua \"{value}\" por um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not allowed"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not allowed"
+msgstr "O conteúdo \"{value}\" de {element} não é permitido"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is empty"
+msgstr "{element} está vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in {element} with one of the allowed values: {allowed}"
+msgstr "Preencha {element} com um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} does not follow the format {format}"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format {format}"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}. Example: {example}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Correct \"{value}\" following the format {format}"
+msgstr "Corrija \"{value}\" seguindo o formato {format}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} uses the {label} \"{value}\", which is also used in line(s) {lines}"
+msgstr "{element} usa {label} \"{value}\", que também é usado na(s) linha(s) {lines}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Each {label} must be used only once. Change \"{value}\" so that it is different in each element"
+msgstr "Cada {label} deve ser usado uma única vez. Altere \"{value}\" para que seja diferente em cada elemento"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no element with id=\"{rid}\""
+msgstr "{element} faz referência a \"{rid}\", mas não existe elemento com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is spelled exactly like the id of the referenced element. If that element is missing, add it with id=\"{rid}\""
+msgstr "Verifique se \"{rid}\" está escrito exatamente como o id do elemento referenciado. Se esse elemento não existir, acrescente-o com id=\"{rid}\""
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{container} has {count} {child}, but only one is allowed"
+msgstr "{container} tem {count} {child}, mas só é permitido um"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}): join the contents or remove the extra ones"
+msgstr "Mantenha apenas um {child} em {container} (linhas {lines}): junte os conteúdos ou remova os excedentes"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} is not allowed in {container}"
+msgstr "{element} não é permitido em {container}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Remove {element} from {container}"
+msgstr "Remova {element} de {container}"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Replace \"{section}\" with one of the table of contents sections of the journal: {allowed}. If \"{section}\" is correct, ask for it to be added to the sections of the journal"
+msgstr "Substitua \"{section}\" por uma das seções do sumário do periódico: {allowed}. Se \"{section}\" estiver correta, solicite que seja incluída nas seções do periódico"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The journal has no table of contents section in the language \"{lang}\". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal"
+msgstr "O periódico não tem seções do sumário no idioma \"{lang}\". Verifique o atributo xml:lang do documento ou solicite que as seções neste idioma sejam incluídas no periódico"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "\"{section}\" is not a table of contents section of the journal in the language \"{lang}\""
+msgstr "\"{section}\" não é uma seção do sumário do periódico no idioma \"{lang}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The title \"{article_title}\" is almost the same as the table of contents section \"{section}\""
+msgstr "O título \"{article_title}\" é quase igual à seção do sumário \"{section}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Write a title that describes the content of the document, different from the name of the section \"{section}\". Meaningful titles are better ranked in search results"
+msgstr "Escreva um título que descreva o conteúdo do documento, diferente do nome da seção \"{section}\". Títulos significativos são mais bem classificados nos resultados de busca"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Each document has only one table of contents section. Keep only one <subj-group> in {container} (lines {lines}) and remove the others"
+msgstr "Cada documento tem uma só seção do sumário. Mantenha apenas um <subj-group> em {container} (linhas {lines}) e remova os demais"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} marks the subsection \"{subsection}\" inside another <subj-group>, which is no longer used"
+msgstr "{element} marca a subseção \"{subsection}\" dentro de outro <subj-group>, o que não se usa mais"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"
+msgstr "{element} não tem a seção do sumário (<subj-group subj-group-type=\"heading\">)"
