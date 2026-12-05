@@ -250,7 +250,7 @@ def _params(rules):
 # ---------------------------------------------------------------------------
 
 
-def validate_contrib_type(contrib, rules):
+def validate_contrib_type_is_allowed(contrib, rules):
     """``@contrib-type`` é obrigatório e deve estar em ``contrib_type_list``."""
     return checks.allowed_value(
         contrib,
@@ -260,7 +260,7 @@ def validate_contrib_type(contrib, rules):
     )
 
 
-def validate_identification(contrib, rules):
+def validate_contrib_has_name_or_collab(contrib, rules):
     """
     O ``<contrib>`` deve ter ``<name>`` ou ``<collab>`` (no parecer,
     ``<name>`` ou ``<anonymous/>``). Membro de ``collab-list`` deve ter
@@ -310,42 +310,42 @@ def validate_identification(contrib, rules):
     )
 
 
-def validate_roles(contrib, rules):
+def validate_contrib_has_role(contrib, rules):
     """
-    O ``<contrib>`` deve ter ``<role>``; em cada ``<role>``, valida
-    ``@specific-use`` (obrigatório no parecer) e a URI CRediT de
-    ``@content-type``.
+    O ``<contrib>`` deve ter ``<role>``. Só gera resultado quando falta.
     """
-    roles = contrib.findall("role")
-    if not roles:
-        yield checks.required_element(
-            contrib,
-            "role",
-            rules["contrib_role_error_level"],
-            title="contributor role",
-            problem=N_("{contrib} does not have <role>, which describes the contribution of the contributor"),
-            advice=N_("Add <role> inside {element}. Example: {example}"),
-            params={"contrib": contrib_label(contrib), "example": ROLE_EXAMPLE},
-        )
+    if contrib.find("role") is not None:
         return
+    yield checks.required_element(
+        contrib,
+        "role",
+        rules["contrib_role_error_level"],
+        title="contributor role",
+        problem=N_("{contrib} does not have <role>, which describes the contribution of the contributor"),
+        advice=N_("Add <role> inside {element}. Example: {example}"),
+        params={"contrib": contrib_label(contrib), "example": ROLE_EXAMPLE},
+    )
+
+
+def validate_role_specific_use_is_allowed(role, contrib, rules):
+    """
+    ``@specific-use`` de ``<role>`` deve estar em
+    ``contrib_role_specific_use_list``; é obrigatório no parecer.
+    """
     is_reviewer_report = article_type(document_of(contrib)) == "reviewer-report"
-    for role in roles:
-        response = checks.allowed_value(
-            role,
-            "specific-use",
-            rules["contrib_role_specific_use_list"],
-            rules["contrib_role_specific_use_error_level"],
-            required=is_reviewer_report,
-            title="contributor role type",
-        )
-        if response:
-            yield response
-        response = validate_credit_uri(role, contrib, rules)
-        if response:
-            yield response
+    response = checks.allowed_value(
+        role,
+        "specific-use",
+        rules["contrib_role_specific_use_list"],
+        rules["contrib_role_specific_use_error_level"],
+        required=is_reviewer_report,
+        title="contributor role type",
+    )
+    if response:
+        yield response
 
 
-def validate_credit_uri(role, contrib, rules):
+def validate_role_credit_uri_is_allowed(role, contrib, rules):
     """
     ``@content-type`` de ``<role>``, se presente, deve ser uma URI da
     taxonomia CRediT. http:// e https://, com ou sem a barra final, são
@@ -355,7 +355,7 @@ def validate_credit_uri(role, contrib, rules):
     uri = role.get("content-type")
     credit_uris = [item["uri"] for item in rules["credit_taxonomy_terms_and_urls"] or []]
     if not uri or not credit_uris:
-        return None
+        return
     expected_uri = _find_credit_uri(uri, credit_uris)
     is_valid = bool(expected_uri) and _credit_uri_key(uri) == _credit_uri_key(expected_uri)
     if expected_uri:
@@ -364,7 +364,7 @@ def validate_credit_uri(role, contrib, rules):
     else:
         problem = N_('{element} has the value "{uri}" in @content-type, which is not a CRediT taxonomy URI')
         advice = N_("In @content-type, use the URI of the CRediT term that corresponds to the role. Example: {example}. The list of terms is at https://credit.niso.org/")
-    return result(
+    yield result(
         role,
         title="CRediT taxonomy URI",
         item="role",
@@ -381,13 +381,16 @@ def validate_credit_uri(role, contrib, rules):
     )
 
 
-def validate_orcid(contrib, rules):
+def _is_person(contrib):
+    return contrib.find("anonymous") is None and contrib.find("name") is not None
+
+
+def validate_orcid_format(contrib, rules):
     """
     Pessoa (``<name>``) deve ter ORCID válido, exceto nos tipos de documento
-    em ``orcid_exempt_article_types``. Valida também o registro, se houver a
-    função ``is_orcid_registered``.
+    em ``orcid_exempt_article_types``.
     """
-    if contrib.find("anonymous") is not None or contrib.find("name") is None:
+    if not _is_person(contrib):
         return
     member = is_collab_member(contrib)
     error_level = rules["collab_member_orcid_error_level" if member else "orcid_format_error_level"]
@@ -445,8 +448,19 @@ def validate_orcid(contrib, rules):
         related=[contrib],
     )
 
+
+def validate_orcid_is_registered(contrib, rules):
+    """
+    O ORCID (com formato válido) da pessoa está registrado, segundo a função
+    ``is_orcid_registered`` das regras; sem ela, não é verificado.
+    """
     is_orcid_registered = rules["is_orcid_registered"]
-    if is_orcid_registered and problem is None:
+    if not is_orcid_registered or not _is_person(contrib):
+        return
+    label = contrib_label(contrib)
+    orcid_node = get_orcid_node(contrib)
+    orcid = node_text(orcid_node)
+    if orcid and orcid_format_problem(orcid) is None:
         response = is_orcid_registered(orcid, full_name(contrib))
         yield result(
             orcid_node,
@@ -466,21 +480,23 @@ def validate_orcid(contrib, rules):
         )
 
 
-def validate_affiliation(contrib, rules, affs):
-    """
-    O ``<contrib>`` (exceto ``<anonymous/>``) deve ter afiliação:
-    ``<xref ref-type="aff">`` cujo ``@rid`` é o ``@id`` de uma ``<aff>`` do
-    documento, ou ``<aff>`` dentro de ``<contrib>``.
-    """
-    if contrib.find("anonymous") is not None:
-        return
+def _aff_rules(contrib, rules):
     member = is_collab_member(contrib)
     error_level = rules["collab_member_aff_error_level" if member else "affiliations_error_level"]
     title = "collab member affiliation" if member else "affiliation"
-    label = contrib_label(contrib)
+    return error_level, title
 
+
+def validate_contrib_has_aff(contrib, rules):
+    """
+    O ``<contrib>`` (exceto ``<anonymous/>``) deve ter afiliação:
+    ``<aff>`` dentro de ``<contrib>`` ou ``<xref ref-type="aff">`` (o destino
+    do ``<xref>`` é validado por ``validate_contrib_xref_rid_matches_aff``).
+    """
+    if contrib.find("anonymous") is not None:
+        return
+    error_level, title = _aff_rules(contrib, rules)
     own_affs = contrib.findall("aff")
-    xrefs = contrib.xpath('xref[@ref-type="aff"]')
     if own_affs:
         yield result(
             own_affs[0],
@@ -496,8 +512,7 @@ def validate_affiliation(contrib, rules, affs):
             obtained=own_affs[0].get("id") or start_tag(own_affs[0]),
             related=[contrib],
         )
-        return
-    if not xrefs:
+    elif not contrib.xpath('xref[@ref-type="aff"]'):
         yield result(
             contrib,
             title=title,
@@ -508,12 +523,23 @@ def validate_affiliation(contrib, rules, affs):
             error_level=error_level,
             problem=N_("{contrib} does not have affiliation"),
             advice=N_('Add <xref ref-type="aff" rid="aff1"/> inside {element}, where "aff1" is the id of the <aff> of this contributor'),
-            params={"contrib": label},
+            params={"contrib": contrib_label(contrib)},
             expected="affiliation",
             obtained=None,
         )
+
+
+def validate_contrib_xref_rid_matches_aff(contrib, rules, affs):
+    """
+    O ``@rid`` de cada ``<xref ref-type="aff">`` do ``<contrib>`` é o ``@id``
+    de uma ``<aff>`` do documento (``affs``). Não se aplica quando o
+    ``<contrib>`` tem ``<aff>`` própria.
+    """
+    if contrib.find("anonymous") is not None or contrib.find("aff") is not None:
         return
-    for xref in xrefs:
+    error_level, title = _aff_rules(contrib, rules)
+    label = contrib_label(contrib)
+    for xref in contrib.xpath('xref[@ref-type="aff"]'):
         rid = xref.get("rid")
         aff = affs.get(rid) if rid else None
         yield result(
@@ -534,15 +560,25 @@ def validate_affiliation(contrib, rules, affs):
 
 
 def validate_contrib(contrib, rules=None, affs=None):
-    """Valida um ``<contrib>``."""
+    """
+    Valida um ``<contrib>``: ``@contrib-type``, identificação (``<name>``,
+    ``<collab>`` ou ``<anonymous/>``), ``<role>`` (presença,
+    ``@specific-use`` e URI CRediT), ORCID (formato e registro) e afiliação
+    (presença e destino do ``<xref>``).
+    """
     rules = _params(rules)
     if affs is None:
         affs = affs_by_id(document_of(contrib))
-    yield validate_contrib_type(contrib, rules)
-    yield validate_identification(contrib, rules)
-    yield from validate_roles(contrib, rules)
-    yield from validate_orcid(contrib, rules)
-    yield from validate_affiliation(contrib, rules, affs)
+    yield validate_contrib_type_is_allowed(contrib, rules)
+    yield validate_contrib_has_name_or_collab(contrib, rules)
+    yield from validate_contrib_has_role(contrib, rules)
+    for role in contrib.findall("role"):
+        yield from validate_role_specific_use_is_allowed(role, contrib, rules)
+        yield from validate_role_credit_uri_is_allowed(role, contrib, rules)
+    yield from validate_orcid_format(contrib, rules)
+    yield from validate_orcid_is_registered(contrib, rules)
+    yield from validate_contrib_has_aff(contrib, rules)
+    yield from validate_contrib_xref_rid_matches_aff(contrib, rules, affs)
 
 
 # ---------------------------------------------------------------------------
@@ -550,7 +586,7 @@ def validate_contrib(contrib, rules=None, affs=None):
 # ---------------------------------------------------------------------------
 
 
-def validate_contrib_group_type(group, rules, document_has_collab):
+def validate_contrib_group_content_type_is_allowed(group, rules, document_has_collab):
     """
     ``<contrib-group content-type="collab-list">`` lista os membros de um
     ``<collab>``: é esperado no grupo de pessoas de um documento que tem
@@ -598,7 +634,7 @@ def validate_contrib_group_type(group, rules, document_has_collab):
     )
 
 
-def validate_author_presence(document, rules):
+def validate_document_has_author(document, rules):
     """
     O documento com ``<contrib>`` deve ter um ``<contrib contrib-type="author">``,
     exceto o parecer (reviewer-report) e a tradução.
@@ -623,7 +659,7 @@ def validate_author_presence(document, rules):
     )
 
 
-def validate_credit_consistency(document, rules):
+def validate_document_credit_taxonomy_is_consistent(document, rules):
     """
     A taxonomia CRediT (``<role content-type="URI CRediT">``) deve ser usada
     por todos os contribuidores do documento ou por nenhum ("tudo ou nada").
@@ -680,20 +716,6 @@ def validate_credit_consistency(document, rules):
         )
 
 
-def validate_document(document, rules):
-    """Valida os ``<contrib>`` e ``<contrib-group>`` de um documento."""
-    affs = affs_by_id(document)
-    for contrib in contribs(document):
-        yield from validate_contrib(contrib, rules, affs)
-    has_collab = any(contrib.find("collab") is not None for contrib in contribs(document))
-    for group in contrib_groups(document):
-        yield validate_contrib_group_type(group, rules, has_collab)
-    response = validate_author_presence(document, rules)
-    if response:
-        yield response
-    yield from validate_credit_consistency(document, rules)
-
-
 # ---------------------------------------------------------------------------
 # XML
 # ---------------------------------------------------------------------------
@@ -743,7 +765,7 @@ def validate_orcid_is_unique(xmltree, rules):
             )
 
 
-def validate_sub_article_contrib_ids(xmltree, rules):
+def validate_sub_article_contrib_ids_are_unique(xmltree, rules):
     """
     ``@id`` e ``@rid`` de ``<contrib>`` de ``<sub-article>``/``<response>``
     não podem repetir os de ``<contrib>`` do artigo principal.
@@ -795,6 +817,16 @@ class XMLContribsValidation:
 
     def validate(self):
         for doc in documents(self.xmltree):
-            yield from validate_document(doc, self.params)
-        yield from validate_sub_article_contrib_ids(self.xmltree, self.params)
+            affs = affs_by_id(doc)
+            doc_contribs = contribs(doc)
+            for contrib in doc_contribs:
+                yield from validate_contrib(contrib, self.params, affs)
+            has_collab = any(contrib.find("collab") is not None for contrib in doc_contribs)
+            for group in contrib_groups(doc):
+                yield validate_contrib_group_content_type_is_allowed(group, self.params, has_collab)
+            response = validate_document_has_author(doc, self.params)
+            if response:
+                yield response
+            yield from validate_document_credit_taxonomy_is_consistent(doc, self.params)
+        yield from validate_sub_article_contrib_ids_are_unique(self.xmltree, self.params)
         yield from validate_orcid_is_unique(self.xmltree, self.params)
