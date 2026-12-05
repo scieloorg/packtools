@@ -737,21 +737,18 @@ class I18nTest(unittest.TestCase):
 
                 product, issn = Context().run(validate)
 
+                # resultados de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    "Add the attribute @product-type to <product>. "
-                    'Example: <product product-type="book">',
+                    translated["product"].format(
+                        attribute="@product-type",
+                        element="<product>",
+                        example='<product product-type="book">',
+                    ),
                     product["advice"],
                 )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual("@product-type", product["adv_params"]["attribute"])
                 self.assertEqual(
-                    '<product product-type="book">', product["adv_params"]["example"]
+                    translated["issn"].format(value="invalid"), issn["advice"]
                 )
-                self.assertTrue(
-                    issn["advice"].startswith('Correct "invalid": the ISSN')
-                )
-                self.assertEqual(translated["issn"], issn["adv_text"])
-                self.assertEqual("invalid", issn["adv_params"]["value"])
 
     def test_message_params_preserve_controlled_values_in_all_locales(self):
         for locale in ("pt_BR", "es"):
