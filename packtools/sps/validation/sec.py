@@ -48,15 +48,14 @@ def sec_types(sec):
     return [part for part in SEPARATORS.split(sec.get("sec-type") or "") if part]
 
 
-def validate_sec_type(sec, rules):
-    """Valores, separador e combinações de ``@sec-type``."""
+def validate_sec_type_is_allowed(sec, rules):
+    """Cada tipo de ``@sec-type`` (se houver) deve estar em ``valid_sec_types``."""
     sec_type = sec.get("sec-type")
     if not sec_type:
-        return
-    parts = sec_types(sec)
+        return None
     allowed = rules["valid_sec_types"]
-    invalid = [part for part in parts if part not in allowed]
-    yield result(
+    invalid = [part for part in sec_types(sec) if part not in allowed]
+    return result(
         sec,
         title="sec type value",
         item="sec",
@@ -75,8 +74,13 @@ def validate_sec_type(sec, rules):
         },
     )
 
+
+def validate_sec_type_combined_format(sec, rules):
+    """Tipos combinados em ``@sec-type`` são separados por "|", sem espaços."""
+    sec_type = sec.get("sec-type")
+    parts = sec_types(sec)
     if len(parts) > 1 and "|".join(parts) != sec_type:
-        yield result(
+        return result(
             sec,
             title="sec type combined format",
             item="sec",
@@ -90,10 +94,16 @@ def validate_sec_type(sec, rules):
             advice=N_('Separate the types with "|", without spaces: sec-type="{expected}"'),
             params={"expected": "|".join(parts)},
         )
+    return None
 
+
+def validate_sec_type_non_combinable_is_alone(sec, rules):
+    """Os tipos de ``non_combinable_sec_types`` não são combinados com outros."""
+    sec_type = sec.get("sec-type")
+    parts = sec_types(sec)
     non_combinable = [part for part in parts if part in rules["non_combinable_sec_types"]]
     if len(parts) > 1 and non_combinable:
-        yield result(
+        return result(
             sec,
             title="sec type non-combinable",
             item="sec",
@@ -107,9 +117,13 @@ def validate_sec_type(sec, rules):
             advice=N_('Use sec-type="{value}" alone. If the section also has content of other types, split it into separate sections'),
             params={"value": non_combinable[0]},
         )
+    return None
 
-    if "transcript" in parts:
-        yield checks.required_attribute(
+
+def validate_sec_transcript_has_id(sec, rules):
+    """``<sec sec-type="transcript">`` deve ter ``@id``."""
+    if "transcript" in sec_types(sec):
+        return checks.required_attribute(
             sec,
             "id",
             rules["transcript_id_error_level"],
@@ -117,9 +131,10 @@ def validate_sec_type(sec, rules):
             title="transcript id",
             problem=N_("{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"),
         )
+    return None
 
 
-def validate_content(sec, rules):
+def validate_sec_has_paragraph(sec, rules):
     """
     A seção deve ter ao menos um ``<p>``. Não se aplica a seção que só tem
     subseções e a ``<sec sec-type="supplementary-material">`` com
@@ -145,23 +160,34 @@ def validate_content(sec, rules):
     )
 
 
-def validate_sec(sec, rules):
-    """Valida uma ``<sec>``."""
-    title = sec.find("title")
-    yield checks.required_element(
+def validate_sec_has_title(sec, rules):
+    """``<sec>`` deve ter ``<title>`` com texto."""
+    return checks.required_element(
         sec,
         "title[normalize-space()]",
         rules["title_error_level"],
         example="<title>Methods</title>",
         title="sec title",
-        obtained=node_text(title),
+        obtained=node_text(sec.find("title")),
         problem=N_("{element} does not have a title, which is required for accessibility"),
         advice=N_("Add the title of the section inside {element}. Example: {example}"),
     )
-    yield from validate_sec_type(sec, rules)
-    response = validate_content(sec, rules)
-    if response:
-        yield response
+
+
+def validate_sec(sec, rules):
+    """
+    Valida uma ``<sec>``: título, valores, formato e combinações de
+    ``@sec-type``, ``@id`` de transcrição e presença de parágrafo.
+    """
+    responses = (
+        validate_sec_has_title(sec, rules),
+        validate_sec_type_is_allowed(sec, rules),
+        validate_sec_type_combined_format(sec, rules),
+        validate_sec_type_non_combinable_is_alone(sec, rules),
+        validate_sec_transcript_has_id(sec, rules),
+        validate_sec_has_paragraph(sec, rules),
+    )
+    yield from (response for response in responses if response)
 
 
 class XMLSecValidation:
