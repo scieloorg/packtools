@@ -78,3 +78,39 @@ class AddAuthorListTest(unittest.TestCase):
 
     def test_without_authors(self):
         self.assertEqual("<Article/>", author_list(""))
+
+    def test_collab(self):
+        self.assertEqual(
+            "<Article><AuthorList><Author><CollectiveName>ICV 2020 Group</CollectiveName>"
+            "</Author></AuthorList></Article>",
+            author_list(
+                '<contrib-group><contrib contrib-type="author"><collab>ICV 2020 Group</collab>'
+                "</contrib></contrib-group>"
+            ),
+        )
+
+    def test_single_name_goes_to_last_name(self):
+        self.assertEqual(
+            '<Article><AuthorList><Author><FirstName EmptyYN="Y"/><LastName>VIVIANA ALDER</LastName>'
+            "</Author></AuthorList></Article>",
+            author_list(
+                '<contrib-group><contrib contrib-type="author"><name><surname/>'
+                "<given-names>VIVIANA ALDER</given-names></name></contrib></contrib-group>"
+            ),
+        )
+
+    def test_only_surname(self):
+        self.assertEqual(
+            '<Article><AuthorList><Author><FirstName EmptyYN="Y"/><LastName>Silva</LastName>'
+            "</Author></AuthorList></Article>",
+            author_list(
+                '<contrib-group><contrib contrib-type="author"><name><surname>Silva</surname>'
+                "</name></contrib></contrib-group>"
+            ),
+        )
+
+    def test_anonymous_is_skipped(self):
+        self.assertEqual(
+            "<Article/>",
+            author_list('<contrib-group><contrib contrib-type="author"><anonymous/></contrib></contrib-group>'),
+        )
