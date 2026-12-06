@@ -37,10 +37,9 @@ class ArticleAbstract:
         main_lang = self._xmltree.find(".").get(XML_LANG)
         for node in self._xmltree.xpath(f".//article-meta//abstract{STANDARD}")[:1]:
             yield node, node.get(XML_LANG) or main_lang
-        # Comportamento herdado (o core depende da saída): cada sub-article
-        # recebe o PRIMEIRO abstract de front-stub do documento inteiro, não o seu.
-        for node in self._xmltree.xpath(f".//front-stub//abstract{STANDARD}")[:1]:
-            for sub_article in self._xmltree.xpath(".//sub-article"):
+        # cada sub-article com o seu próprio resumo (sem descer a sub-articles internos)
+        for sub_article in self._xmltree.xpath(".//sub-article"):
+            for node in sub_article.xpath(f"./front-stub//abstract{STANDARD} | ./front//abstract{STANDARD}")[:1]:
                 yield node, sub_article.get(XML_LANG) or node.get(XML_LANG)
         for node in self._xmltree.xpath(f".//article-meta//trans-abstract{STANDARD}"):
             yield node, node.get(XML_LANG) or main_lang
