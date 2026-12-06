@@ -1,50 +1,33 @@
-import warnings as _warnings
-
-from packtools.sps.models.article_and_subarticles import Fulltext
+from packtools.sps.models.article_and_subarticles import iter_fulltexts
+from packtools.sps.models.graphic import Graphic
 from packtools.sps.models.label_and_caption import LabelAndCaption
 from packtools.sps.models.media import Media
-from packtools.sps.models.graphic import Graphic
 
 
 class App(LabelAndCaption):
-    @property
-    def id(self):
-        return self.node.get("id")
-
-    @property
-    def graphics(self):
-        """Retorna uma lista de dados de gráficos (<graphic>) dentro do <app>."""
-        return [Graphic(graphic).data for graphic in self.node.xpath(".//graphic")]
-
-    @property
-    def media(self):
-        """Retorna uma lista de dados de mídias (<media>) dentro do <app>."""
-        return [Media(media).data for media in self.node.xpath(".//media")]
+    """<app>: label, caption, attrib, id e os dados dos graphic e media contidos."""
 
     @property
     def data(self):
-        """Inclui os atributos de LabelAndCaption e adiciona 'id', 'graphics' e 'media'."""
-        base_data = super().data or {}
         return {
-            **base_data,
-            "id": self.id,
-            "graphics": self.graphics,
-            "media": self.media,
+            **super().data,
+            "id": self.node.get("id"),
+            "graphics": [Graphic(node).data for node in self.node.xpath(".//graphic")],
+            "media": [Media(node).data for node in self.node.xpath(".//media")],
         }
 
 
-def __getattr__(name):
-    _moved = {
-        "XmlAppGroup": "packtools.sps.validation.models.app_group",
-    }
-    if name in _moved:
-        import importlib
-        _warnings.warn(
-            f"{name} has moved to {_moved[name]}. "
-            f"Importing from packtools.sps.models.app_group is deprecated.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        mod = importlib.import_module(_moved[name])
-        return getattr(mod, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+class XmlAppGroup:
+    """app do back do article e sub-articles."""
+
+    def __init__(self, xml_tree):
+        self.xml_tree = xml_tree
+
+    @property
+    def data(self):
+        for fulltext in iter_fulltexts(self.xml_tree):
+            if fulltext.back is None:
+                continue
+            parent = fulltext.attribs_parent_prefixed
+            for node in fulltext.back.xpath(".//app"):
+                yield {**App(node).data, **parent}
