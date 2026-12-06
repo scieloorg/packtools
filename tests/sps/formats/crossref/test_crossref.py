@@ -76,7 +76,7 @@ class PipelineCrossref(TestCase):
 
         self.assertIsNotNone(xml_crossref.find('head'))
 
-    @patch('packtools.sps.formats.crossref.get_doi_batch_id')
+    @patch('packtools.sps.formats.crossref.head.get_doi_batch_id')
     def test_xml_doi_batch_id_pipe(self, mock_get_doi_batch_id):
         expected = (
             "<head>"
@@ -99,7 +99,7 @@ class PipelineCrossref(TestCase):
 
         self.assertIn(expected, self.obtained)
 
-    @patch('packtools.sps.formats.crossref.get_timestamp')
+    @patch('packtools.sps.formats.crossref.head.get_timestamp')
     def test_xml_timestamp_pipe(self, mock_get_timestamp):
         expected = (
             "<head>"
