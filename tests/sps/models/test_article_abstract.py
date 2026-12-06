@@ -47,11 +47,20 @@ class ArticleAbstractTest(TestCase):
         self.assertEqual("Resumo Texto pt.", items[3]["plain_text"])
         self.assertEqual("Resumo Texto <i>pt</i>.", items[3]["html_text"])
 
-    def test_sub_articles_get_the_first_front_stub_abstract(self):
-        # comportamento herdado, mantido porque o core grava essa saída
+    def test_each_sub_article_gets_its_own_abstract(self):
         items = list(self.abstract.get_abstracts())
         self.assertEqual("Resumen Texto es.", items[1]["plain_text"])
-        self.assertEqual("Resumen Texto es.", items[2]["plain_text"])
+        self.assertEqual(("fr", "RésuméTexte fr."), (items[2]["lang"], items[2]["plain_text"]))
+
+    def test_sub_article_without_abstract_is_skipped(self):
+        xml = (
+            '<article xml:lang="en"><front><article-meta><abstract><p>A</p></abstract></article-meta></front>'
+            '<sub-article article-type="translation" xml:lang="pt"><front-stub/></sub-article>'
+            '<sub-article article-type="translation" xml:lang="es">'
+            '<front-stub><abstract><p>R</p></abstract></front-stub></sub-article></article>'
+        )
+        items = list(ArticleAbstract(xmltree=ET.fromstring(xml)).get_abstracts())
+        self.assertEqual([("en", "A"), ("es", "R")], [(i["lang"], i["plain_text"]) for i in items])
 
     def test_get_abstracts_by_lang(self):
         result = self.abstract.get_abstracts_by_lang()
