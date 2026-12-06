@@ -1,0 +1,46 @@
+import unittest
+
+from lxml import etree as ET
+
+from packtools.sps.formats.pubmed.utils import add_pub_date, add_text
+
+
+def tostring(node):
+    return ET.tostring(node, encoding="unicode")
+
+
+class AddTextTest(unittest.TestCase):
+    def test_adds_element_with_text_and_attributes(self):
+        parent = ET.Element("Article")
+        add_text(parent, "FirstPage", "e1", LZero="save")
+        self.assertEqual('<Article><FirstPage LZero="save">e1</FirstPage></Article>', tostring(parent))
+
+    def test_empty_text_is_kept(self):
+        parent = ET.Element("Article")
+        add_text(parent, "Volume", "")
+        self.assertEqual("<Article><Volume></Volume></Article>", tostring(parent))
+
+    def test_none_adds_nothing(self):
+        parent = ET.Element("Article")
+        add_text(parent, "Volume", None)
+        self.assertEqual("<Article/>", tostring(parent))
+
+
+class AddPubDateTest(unittest.TestCase):
+    def test_complete_date(self):
+        parent = ET.Element("History")
+        add_pub_date(parent, {"year": "2023", "month": "01", "day": "06"}, "received")
+        self.assertEqual(
+            '<History><PubDate PubStatus="received">'
+            "<Year>2023</Year><Month>01</Month><Day>06</Day>"
+            "</PubDate></History>",
+            tostring(parent),
+        )
+
+    def test_empty_parts_are_skipped(self):
+        parent = ET.Element("History")
+        add_pub_date(parent, {"year": "2023", "month": None, "day": ""}, "ecollection")
+        self.assertEqual(
+            '<History><PubDate PubStatus="ecollection"><Year>2023</Year></PubDate></History>',
+            tostring(parent),
+        )
