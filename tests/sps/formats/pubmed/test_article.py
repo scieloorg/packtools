@@ -132,9 +132,22 @@ class LanguagesTest(unittest.TestCase):
 class PublicationTypeTest(unittest.TestCase):
     def test_publication_type(self):
         self.assertEqual(
-            "<Article><PublicationType>Research Article</PublicationType></Article>",
+            "<Article><PublicationType>Journal Article</PublicationType></Article>",
             run(add_publication_type),
         )
+
+    def test_mapped_publication_types(self):
+        for article_type, expected in (
+            ("review-article", "Review"),
+            ("article-commentary", "Comment"),
+            ("correction", "Published Erratum"),
+            ("rapid-communication", "Journal Article"),
+        ):
+            with self.subTest(article_type=article_type):
+                self.assertEqual(
+                    f"<Article><PublicationType>{expected}</PublicationType></Article>",
+                    run(add_publication_type, attribs=f'article-type="{article_type}" xml:lang="pt"'),
+                )
 
     def test_without_article_type(self):
         self.assertEqual("<Article/>", run(add_publication_type, attribs='xml:lang="pt"'))
