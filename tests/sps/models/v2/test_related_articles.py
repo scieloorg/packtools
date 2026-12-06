@@ -11,7 +11,11 @@ de Foucault.
 from unittest import TestCase
 
 from packtools.sps.utils import xml_utils
-from packtools.sps.models.v2.related_articles import RelatedArticle, RelatedArticlesByNode, RelatedArticles
+from packtools.sps.models.v2.related_articles import (
+    RelatedArticles,
+    RelatedArticlesByNode,
+    related_article_data,
+)
 
 
 class RelatedArticleTest(TestCase):
@@ -29,7 +33,7 @@ class RelatedArticleTest(TestCase):
                 </front>
             </article>
             """
-        obtained = RelatedArticle(xml_utils.get_xml_tree(xml).xpath(".//related-article")[0]).data()
+        obtained = related_article_data(xml_utils.get_xml_tree(xml).xpath(".//related-article")[0])
         expected = {
             "ext-link-type": "doi",
             "id": "A01",
@@ -87,7 +91,10 @@ class RelatedArticlesTest(TestCase):
         self.xml_tree = xml_utils.get_xml_tree("tests/fixtures/htmlgenerator/related-article/varias_erratas.xml")
 
     def test_article(self):
-        obtained = list(RelatedArticles(self.xml_tree).article())
+        obtained = [
+            item for item in RelatedArticles(self.xml_tree).related_articles()
+            if item["parent"] == "article"
+        ]
         expected = [
             {
                 'ext-link-type': 'doi',
@@ -118,7 +125,10 @@ class RelatedArticlesTest(TestCase):
         self.assertDictEqual(obtained[8], expected[1])
 
     def test_sub_articles(self):
-        obtained = list(RelatedArticles(self.xml_tree).sub_articles())
+        obtained = [
+            item for item in RelatedArticles(self.xml_tree).related_articles()
+            if item["parent"] == "sub-article"
+        ]
         expected = [
             {
                 'ext-link-type': 'doi',
@@ -152,3 +162,30 @@ class RelatedArticlesTest(TestCase):
         obtained = list(RelatedArticles(self.xml_tree).related_articles())
 
         self.assertEqual(len(obtained), 18)
+
+
+class RelatedArticlesContractTest(TestCase):
+    """core: RelatedArticles(xmltree).related_articles() (método) → href, ext-link-type, related-article-type."""
+
+    def test_related_articles_is_a_method(self):
+        xml = (
+            '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="correction" xml:lang="en">'
+            '<front><article-meta><related-article ext-link-type="doi" id="R1"'
+            ' related-article-type="corrected-article" xlink:href="10.1590/a"/></article-meta></front>'
+            '<body><related-article id="ignored"/></body>'
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="en"><front-stub>'
+            '<related-article ext-link-type="doi" id="R2" related-article-type="peer-reviewed-material"'
+            ' xlink:href="10.1590/b"/></front-stub></sub-article>'
+            "</article>"
+        )
+        items = list(RelatedArticles(xml_utils.get_xml_tree(xml)).related_articles())
+        self.assertEqual(
+            [
+                ("10.1590/a", "doi", "corrected-article", "article", None),
+                ("10.1590/b", "doi", "peer-reviewed-material", "sub-article", "s1"),
+            ],
+            [
+                (i.get("href"), i.get("ext-link-type"), i.get("related-article-type"), i["parent"], i["parent_id"])
+                for i in items
+            ],
+        )
