@@ -1,4 +1,8 @@
-from packtools.sps.models.accessibility_data import AccessibilityData, Transcript
+from packtools.sps.models.accessibility_data import (
+    ACCESSIBLE_TAGS,
+    AccessibilityData,
+    transcripts,
+)
 
 
 class XMLAccessibilityData:
@@ -8,11 +12,8 @@ class XMLAccessibilityData:
 
     @property
     def transcripts(self):
-        if not hasattr(self, '_transcripts') or not self._transcripts:
-            self._transcripts = {}
-            for item in self.xmltree.xpath(".//sec[@sec-type='transcript']"):
-                transcript = Transcript(item)
-                self._transcripts[transcript.transcript_id] = transcript.data
+        if not getattr(self, "_transcripts", None):
+            self._transcripts = transcripts(self.xmltree)
         return self._transcripts
 
     @property
@@ -42,15 +43,9 @@ class XMLAccessibilityData:
 
     @property
     def data(self):
-        xpaths = [
-            ".//graphic",
-            ".//inline-graphic",
-            ".//media",
-            ".//inline-media",
-        ]
-        for item in self.xmltree.xpath("|".join(xpaths)):
+        for item in self.xmltree.xpath("|".join(f".//{tag}" for tag in ACCESSIBLE_TAGS)):
             model = AccessibilityData(item)
-            model.transcript_data = self.transcripts.get(model.xref_sec_rid)
+            model.transcript = self.transcripts.get(model.xref_sec_rid)
             yield model.data
 
         for misplaced in self.misplaced_alt_texts:
