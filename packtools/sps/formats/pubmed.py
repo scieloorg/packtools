@@ -663,7 +663,7 @@ def xml_pubmed_abstract(xml_pubmed, xml_tree):
     """
     try:
         abstract_el = ET.Element("Abstract")
-        abstract = article_abstract.Abstract(xml_tree).get_main_abstract().get('abstract')
+        abstract = article_abstract.get_main_abstract(xml_tree).get('abstract')
         if abstract.get('sections'):
             for item in abstract.get('sections'):
                 abstract_el.append(add_abstract_text(item.get('title'), item.get('p')))
@@ -685,9 +685,8 @@ def xml_pubmed_other_abstract(xml_pubmed, xml_tree):
     </OtherAbstract>
     """
     try:
-        article_abstracts = article_abstract.Abstract(xml_tree)
-        main_lang = article_abstracts.get_main_abstract().get('lang')
-        abstracts = article_abstracts.get_abstracts()
+        main_lang = article_abstract.get_main_abstract(xml_tree).get('lang')
+        abstracts = article_abstract.get_abstracts(xml_tree)
         for item in abstracts:
             abstract = item.get('abstract')
             lang = item.get('lang')
