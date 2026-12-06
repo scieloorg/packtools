@@ -14,5 +14,8 @@ def add_journal(article, xml_tree, issue, dates):
     add_text(journal, "Issn", issn.epub or issn.ppub or None)
     add_text(journal, "Volume", issue.volume)
     add_text(journal, "Issue", issue.issue)
+    # PubDate é obrigatório: na falta da data de publicação (epub), a do fascículo
     if dates.article_date is not None:
         add_pub_date(journal, dates.article_date, "epublish")
+    elif dates.collection_date is not None:
+        add_pub_date(journal, dates.collection_date, "ppublish")
