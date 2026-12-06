@@ -1,4 +1,4 @@
-"""Monta o XML PubMed (<Article>) a partir do XML SciELO."""
+"""Monta o XML PubMed (<ArticleSet><Article>) a partir do XML SciELO."""
 from lxml import etree as ET
 
 from packtools.sps.formats.pubmed.abstract import xml_pubmed_abstract, xml_pubmed_other_abstract
@@ -29,6 +29,11 @@ from packtools.sps.formats.pubmed.references import (
     xml_pubmed_title_reference_list,
 )
 
+DOCTYPE = (
+    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
+    '"https://dtd.nlm.nih.gov/ncbi/pubmed/in/PubMed.dtd">'
+)
+
 
 def xml_pubmed_article_pipe():
     return ET.Element("Article")
@@ -51,13 +56,14 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     xml_pubmed_publication_type(xml_pubmed, xml_tree)
     xml_pubmed_article_id(xml_pubmed, xml_tree)
     xml_pubmed_history(xml_pubmed, xml_tree)
+    xml_pubmed_abstract(xml_pubmed, xml_tree)
+    xml_pubmed_other_abstract(xml_pubmed, xml_tree)
     xml_pubmed_copyright_information(xml_pubmed, xml_tree)
     xml_pubmed_coi_statement(xml_pubmed, xml_tree)
     xml_pubmed_object_list(xml_pubmed, xml_tree)
     xml_pubmed_title_reference_list(xml_pubmed, xml_tree)
     xml_pubmed_citations(xml_pubmed, xml_tree)
-    xml_pubmed_abstract(xml_pubmed, xml_tree)
-    xml_pubmed_other_abstract(xml_pubmed, xml_tree)
 
-    xml_tree = ET.ElementTree(xml_pubmed)
-    return ET.tostring(xml_tree, pretty_print=pretty_print, encoding="utf-8").decode("utf-8")
+    article_set = ET.Element("ArticleSet")
+    article_set.append(xml_pubmed)
+    return ET.tostring(article_set, pretty_print=pretty_print, encoding="unicode", doctype=DOCTYPE)
