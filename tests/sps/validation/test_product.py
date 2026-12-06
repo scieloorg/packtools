@@ -964,6 +964,88 @@ class TestPersonGroupTypes(unittest.TestCase):
         self.assertEqual(result["response"], "OK")
 
 
+class TestOptionalElements(unittest.TestCase):
+    """Tests for optional elements in <product>."""
+
+    def _get_model_products(self, xml_content):
+        xmltree = etree.fromstring(xml_content)
+        model = ArticleProductValidation(xmltree, {})
+        return list(model.products_model.products)
+
+    def test_product_with_isbn(self):
+        """Product with ISBN should be extracted."""
+        xml = """
+        <article article-type="book-review" xml:lang="en">
+            <front>
+                <article-meta>
+                    <product product-type="book">
+                        <source>Book Title</source>
+                        <isbn>978-84-9784-252-5</isbn>
+                    </product>
+                </article-meta>
+            </front>
+        </article>
+        """
+        products = self._get_model_products(xml)
+        self.assertEqual(len(products), 1)
+        self.assertEqual(products[0]["isbn"], "978-84-9784-252-5")
+
+    def test_product_with_publisher_loc(self):
+        """Product with publisher-loc should be extracted."""
+        xml = """
+        <article article-type="book-review" xml:lang="en">
+            <front>
+                <article-meta>
+                    <product product-type="book">
+                        <source>Book Title</source>
+                        <publisher-loc>Barcelona</publisher-loc>
+                    </product>
+                </article-meta>
+            </front>
+        </article>
+        """
+        products = self._get_model_products(xml)
+        self.assertEqual(len(products), 1)
+        self.assertEqual(products[0]["publisher_loc"], "Barcelona")
+
+    def test_product_with_size(self):
+        """Product with size should be extracted."""
+        xml = """
+        <article article-type="book-review" xml:lang="en">
+            <front>
+                <article-meta>
+                    <product product-type="book">
+                        <source>Book Title</source>
+                        <size units="pages">155</size>
+                    </product>
+                </article-meta>
+            </front>
+        </article>
+        """
+        products = self._get_model_products(xml)
+        self.assertEqual(len(products), 1)
+        self.assertEqual(products[0]["size"], "155")
+
+    def test_product_without_optional_elements(self):
+        """Product without optional elements should have None values."""
+        xml = """
+        <article article-type="book-review" xml:lang="en">
+            <front>
+                <article-meta>
+                    <product product-type="book">
+                        <source>Book Title</source>
+                    </product>
+                </article-meta>
+            </front>
+        </article>
+        """
+        products = self._get_model_products(xml)
+        self.assertEqual(len(products), 1)
+        self.assertIsNone(products[0]["isbn"])
+        self.assertIsNone(products[0]["publisher_loc"])
+        self.assertIsNone(products[0]["size"])
+
+
 class TestArticleProductModel(unittest.TestCase):
     """Tests for the ArticleProducts model."""
 
@@ -1011,7 +1093,7 @@ class TestArticleProductModel(unittest.TestCase):
         self.assertEqual(products[0]["parent_lang"], "en")
 
     def test_product_person_groups(self):
-        """Product with author and translator person-groups has author."""
+        """Product with multiple person-groups should report all types."""
         xml = """
         <article article-type="book-review" xml:lang="pt">
             <front>
@@ -1040,6 +1122,8 @@ class TestArticleProductModel(unittest.TestCase):
         model = ArticleProducts(xmltree)
         products = list(model.products)
         self.assertEqual(len(products), 1)
+        self.assertIn("author", products[0]["person_groups"])
+        self.assertIn("translator", products[0]["person_groups"])
         self.assertTrue(products[0]["has_author"])
 
 
