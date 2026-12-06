@@ -15,9 +15,10 @@ def add_journal_metadata(journal, xml_tree):
 
 
 def add_journal_issue(journal, xml_tree, article_dates):
-    """<journal_issue>: data de publicação, volume e número."""
+    """<journal_issue>: data do fascículo (ou, sem ela, a do artigo), volume e número."""
     journal_issue = add(journal, "journal_issue")
-    add_date(journal_issue, "publication_date", article_dates.epub_date_model, media_type="online")
+    issue_date = article_dates.collection_date_model or article_dates.epub_date_model
+    add_date(journal_issue, "publication_date", issue_date, media_type="online")
     issue = front_articlemeta_issue.ArticleMetaIssue(xml_tree)
     if issue.volume:
         add(add(journal_issue, "journal_volume"), "volume", issue.volume)
