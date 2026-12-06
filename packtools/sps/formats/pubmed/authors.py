@@ -34,7 +34,7 @@ def get_affiliations(author_reg, xml_tree):
         for node in [] if parent is None else parent.findall("aff"):
             original = node.find('institution[@content-type="original"]')
             originals[node.get("id")] = get_node_without_subtag(original) or ""
-    return [originals[item.get("id")] for item in author_reg.get("affs")]
+    return [originals[item.get("id")] for item in author_reg.get("affs") or []]
 
 
 def add_affiliations(affiliations, author_tag):
