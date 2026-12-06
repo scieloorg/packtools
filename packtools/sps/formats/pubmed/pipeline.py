@@ -14,20 +14,14 @@ from packtools.sps.formats.pubmed.article import (
 )
 from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
 from packtools.sps.formats.pubmed.history import xml_pubmed_history
-from packtools.sps.formats.pubmed.journal import (
-    xml_pubmed_issn_pipe,
-    xml_pubmed_issue_pipe,
-    xml_pubmed_journal_pipe,
-    xml_pubmed_journal_title_pipe,
-    xml_pubmed_pub_date_pipe,
-    xml_pubmed_publisher_name_pipe,
-    xml_pubmed_volume_pipe,
-)
+from packtools.sps.formats.pubmed.journal import add_journal
 from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
 from packtools.sps.formats.pubmed.references import (
     xml_pubmed_citations,
     xml_pubmed_title_reference_list,
 )
+from packtools.sps.models.dates import ArticleDates
+from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
 
 DOCTYPE = (
     '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
@@ -35,19 +29,14 @@ DOCTYPE = (
 )
 
 
-def xml_pubmed_article_pipe():
-    return ET.Element("Article")
-
-
 def pipeline_pubmed(xml_tree, pretty_print=True):
-    xml_pubmed = xml_pubmed_article_pipe()
-    xml_pubmed_journal_pipe(xml_pubmed)
-    xml_pubmed_publisher_name_pipe(xml_pubmed, xml_tree)
-    xml_pubmed_journal_title_pipe(xml_pubmed, xml_tree)
-    xml_pubmed_issn_pipe(xml_pubmed, xml_tree)
-    xml_pubmed_volume_pipe(xml_pubmed, xml_tree)
-    xml_pubmed_issue_pipe(xml_pubmed, xml_tree)
-    xml_pubmed_pub_date_pipe(xml_pubmed, xml_tree)
+    # models usados por mais de uma parte: um só por geração
+    issue = ArticleMetaIssue(xml_tree)
+    dates = ArticleDates(xml_tree)
+
+    article_set = ET.Element("ArticleSet")
+    xml_pubmed = ET.SubElement(article_set, "Article")
+    add_journal(xml_pubmed, xml_tree, issue, dates)
     xml_pubmed_article_title_pipe(xml_pubmed, xml_tree)
     xml_pubmed_first_page_pipe(xml_pubmed, xml_tree)
     xml_pubmed_elocation_pipe(xml_pubmed, xml_tree)
@@ -63,7 +52,4 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     xml_pubmed_object_list(xml_pubmed, xml_tree)
     xml_pubmed_title_reference_list(xml_pubmed, xml_tree)
     xml_pubmed_citations(xml_pubmed, xml_tree)
-
-    article_set = ET.Element("ArticleSet")
-    article_set.append(xml_pubmed)
     return ET.tostring(article_set, pretty_print=pretty_print, encoding="unicode", doctype=DOCTYPE)
