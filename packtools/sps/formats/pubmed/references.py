@@ -3,18 +3,28 @@ from lxml import etree as ET
 
 from packtools.sps.models.references import XMLReferences
 
-# pub-id-type -> IdType, quando o nome no PubMed é outro
-ID_TYPES = {"pmid": "pubmed"}
+# pub-id-type -> IdType aceito pela DTD PubMed (art.id.type); os demais ficam de fora
+ID_TYPES = {
+    "doi": "doi",
+    "pii": "pii",
+    "pmcpid": "pmcpid",
+    "pmpid": "pmpid",
+    "pmid": "pubmed",
+    "pubmed": "pubmed",
+    "medline": "medline",
+    "pmcid": "pmcid",
+}
 
 
 def add_reference(reference_list, ref):
     reference = ET.SubElement(reference_list, "Reference")
     ET.SubElement(reference, "Citation").text = ref.get("mixed_citation")
-    ids = ref.get("citation_ids")
-    if ids:
-        id_list = ET.SubElement(reference, "ArticleIdList")
-        for id_type, value in ids.items():
-            ET.SubElement(id_list, "ArticleId", IdType=ID_TYPES.get(id_type, id_type)).text = value
+    id_list = None
+    for pub_id_type, value in (ref.get("citation_ids") or {}).items():
+        if pub_id_type in ID_TYPES:
+            if id_list is None:
+                id_list = ET.SubElement(reference, "ArticleIdList")
+            ET.SubElement(id_list, "ArticleId", IdType=ID_TYPES[pub_id_type]).text = value
 
 
 def add_reference_list(article, xml_tree):
