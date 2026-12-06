@@ -148,7 +148,7 @@ class ArticleFormulaValidationTest(unittest.TestCase):
                     "mml_math": 'σˆ2',
                     "mml_math_id": "e03",
                     "tex_math": None,
-                    "tex_math_id": None,
+                    "original_article_type": "research-article",
                     "parent": "article",
                     "parent_id": None,
                     "parent_article_type": "research-article",
