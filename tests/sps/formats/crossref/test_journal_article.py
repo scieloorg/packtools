@@ -75,7 +75,7 @@ class AddJournalArticlesTest(TestCase):
     def setUp(self):
         xml_tree = ET.fromstring(XML)
         self.journal = ET.Element("journal")
-        add_journal_articles(self.journal, xml_tree, ArticleDates(xml_tree))
+        add_journal_articles(self.journal, xml_tree, ArticleDates(xml_tree), {})
         self.pt, self.en = self.journal.findall("journal_article")
 
     def test_one_journal_article_per_text_with_doi(self):
@@ -135,3 +135,21 @@ class AddJournalArticlesTest(TestCase):
     def test_doi_data(self):
         self.assertEqual("10.1590/1982-0194201700050.en", self.en.findtext("doi_data/doi"))
         self.assertTrue(self.en.findtext("doi_data/resource").endswith("tlng=en"))
+
+
+class CrossmarkInJournalArticleTest(TestCase):
+    def test_access_indicators_go_inside_crossmark(self):
+        xml = XML.replace(
+            "<fpage>",
+            '<related-article related-article-type="corrected-article" '
+            'xlink:href="10.1590/errata" ext-link-type="doi"/><fpage>',
+        )
+        xml_tree = ET.fromstring(xml)
+        journal = ET.Element("journal")
+        add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), {"crossmark_policy": "10.1590/policy"})
+        for journal_article in journal:
+            self.assertEqual(
+                ["publisher_item", "crossmark", f"{REL}program", "doi_data"],
+                [child.tag for child in journal_article][-4:],
+            )
+            self.assertIsNotNone(journal_article.find(f"crossmark/custom_metadata/{AI}program"))

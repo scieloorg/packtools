@@ -4,6 +4,7 @@ from lxml import etree as ET
 
 from packtools.sps.formats.crossref.abstract import abstracts
 from packtools.sps.formats.crossref.contributors import contributors
+from packtools.sps.formats.crossref.crossmark import crossmark
 from packtools.sps.formats.crossref.doi_data import add_doi_data
 from packtools.sps.formats.crossref.utils import add, add_date, add_text
 from packtools.sps.models import (
@@ -83,7 +84,7 @@ def _add_relations(journal_article, text, texts, titles):
         journal_article.remove(program)
 
 
-def add_journal_articles(journal, xml_tree, article_dates):
+def add_journal_articles(journal, xml_tree, article_dates, data):
     """Um <journal_article> para o artigo e para cada tradução com DOI."""
     items = texts(xml_tree)
     main_lang = items[0]["lang"]
@@ -94,6 +95,10 @@ def add_journal_articles(journal, xml_tree, article_dates):
     issue = front_articlemeta_issue.ArticleMetaIssue(xml_tree).data
     pid = article_ids.ArticleIds(xml_tree).v2
     license_program = access_indicators(xml_tree)
+    crossmark_node = crossmark(xml_tree, article_dates, (data or {}).get("crossmark_policy"))
+    if crossmark_node is not None:
+        # com crossmark, o ai:program vai em crossmark/custom_metadata
+        add(crossmark_node, "custom_metadata").append(license_program)
 
     for text in items:
         lang = text["lang"]
@@ -105,6 +110,6 @@ def add_journal_articles(journal, xml_tree, article_dates):
         add_date(journal_article, "publication_date", pub_date, media_type="online")
         _add_pages(journal_article, issue)
         _add_publisher_item(journal_article, issue, pid)
-        journal_article.append(deepcopy(license_program))
+        journal_article.append(deepcopy(crossmark_node if crossmark_node is not None else license_program))
         _add_relations(journal_article, text, items, titles)
         add_doi_data(journal_article, text["doi"], pid, lang)
