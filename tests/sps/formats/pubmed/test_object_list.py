@@ -35,8 +35,8 @@ class AddObjectListTest(unittest.TestCase):
             ),
         )
 
-    def test_without_english_keywords_object_list_is_empty(self):
-        self.assertEqual("<Article><ObjectList/></Article>", object_list(PT_KWD))
+    def test_without_english_keywords(self):
+        self.assertEqual("<Article/>", object_list(PT_KWD))
 
     def test_without_keywords(self):
         self.assertEqual("<Article/>", object_list("<front><article-meta/></front>"))
