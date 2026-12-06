@@ -2,14 +2,6 @@
 from packtools.sps.formats.crossref.pipeline import pipeline_crossref
 
 # nomes usados pelos testes atuais; saem à medida que cada módulo for simplificado
-from packtools.sps.formats.crossref.head import (
-    setup_doi_batch_pipe,
-    xml_crossref_head_pipe,
-    xml_crossref_doi_batch_id_pipe,
-    xml_crossref_timestamp_pipe,
-    xml_crossref_depositor_pipe,
-    xml_crossref_registrant_pipe,
-)
 from packtools.sps.formats.crossref.journal import (
     xml_crossref_body_pipe,
     xml_crossref_journal_pipe,
