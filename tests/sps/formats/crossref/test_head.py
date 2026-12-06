@@ -11,10 +11,11 @@ class DoiBatchTest(TestCase):
         expected = (
             '<doi_batch xmlns:ai="http://www.crossref.org/AccessIndicators.xsd" '
             'xmlns:jats="http://www.ncbi.nlm.nih.gov/JATS1" '
-            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4.4.0" '
-            'xmlns="http://www.crossref.org/schema/4.4.0" '
-            'xsi:schemaLocation="http://www.crossref.org/schema/4.4.0 '
-            'http://www.crossref.org/schemas/crossref4.4.0.xsd"/>'
+            'xmlns:rel="http://www.crossref.org/relations.xsd" '
+            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="5.5.0" '
+            'xmlns="http://www.crossref.org/schema/5.5.0" '
+            'xsi:schemaLocation="http://www.crossref.org/schema/5.5.0 '
+            'https://data.crossref.org/schemas/crossref5.5.0.xsd"/>'
         )
         self.assertEqual(expected, ET.tostring(doi_batch(), encoding="unicode"))
 
