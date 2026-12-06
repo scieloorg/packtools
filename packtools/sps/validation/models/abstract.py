@@ -8,4 +8,4 @@ for validation). Kept as a compatibility redirect only: this module
 should not gain new logic, since the class itself carries no
 validation-rule/expected-value concerns and doesn't belong here.
 """
-from packtools.sps.models.v2.abstract import Abstract, XMLAbstracts
+from packtools.sps.models.v2.abstract import XMLAbstracts

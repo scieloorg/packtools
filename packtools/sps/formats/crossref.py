@@ -1307,7 +1307,7 @@ def xml_crossref_article_abstract_pipe(xml_crossref, xml_tree):
        </body>
     </doi_batch>
     """
-    abstracts = article_abstract.Abstract(xml_tree).get_abstracts(None)
+    abstracts = article_abstract.get_abstracts(xml_tree)
     articles = article_and_subarticles.ArticleAndSubArticles(xml_tree).data
 
     for article in articles:

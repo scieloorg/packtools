@@ -435,7 +435,7 @@ def xml_oai_dc_agris_description_pipe(xml_oai_dc_agris, xml_tree):
         </dc:description>
     """
     try:
-        abstracts = article_abstract.Abstract(xml_tree).get_abstracts(style="inline")
+        abstracts = article_abstract.get_abstracts(xml_tree, style="inline")
 
         for abstract in abstracts:
             term = ET.Element("{http://purl.org/dc/terms/}abstract")
