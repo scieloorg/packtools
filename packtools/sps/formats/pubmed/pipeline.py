@@ -11,7 +11,7 @@ from packtools.sps.formats.pubmed.article import (
     add_publication_type,
     add_vernacular_title,
 )
-from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
+from packtools.sps.formats.pubmed.authors import add_author_list
 from packtools.sps.formats.pubmed.history import add_history
 from packtools.sps.formats.pubmed.journal import add_journal
 from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
@@ -48,7 +48,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     add_pages(xml_pubmed, issue)
     add_elocation_ids(xml_pubmed, ids)
     add_languages(xml_pubmed, main.data)
-    xml_pubmed_author_list(xml_pubmed, xml_tree)
+    add_author_list(xml_pubmed, xml_tree)
     add_publication_type(xml_pubmed, main.main_article_type)
     add_article_id_list(xml_pubmed, ids)
     add_history(xml_pubmed, dates)
