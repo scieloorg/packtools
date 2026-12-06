@@ -16,7 +16,7 @@ from packtools.sps.formats.pubmed.history import add_history
 from packtools.sps.formats.pubmed.journal import add_journal
 from packtools.sps.formats.pubmed.object_list import add_object_list
 from packtools.sps.formats.pubmed.references import add_reference_list
-from packtools.sps.formats.pubmed.statements import add_copyright_information
+from packtools.sps.formats.pubmed.statements import add_coi_statement, add_copyright_information
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
 from packtools.sps.models.article_ids import ArticleIds
 from packtools.sps.models.article_titles import ArticleTitles
@@ -52,6 +52,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     add_history(article, dates)
     add_abstracts(article, xml_tree)
     add_copyright_information(article, xml_tree)
+    add_coi_statement(article, xml_tree)
     add_object_list(article, xml_tree)
     add_reference_list(article, xml_tree)
     return ET.tostring(article_set, pretty_print=pretty_print, encoding="unicode", doctype=DOCTYPE)
