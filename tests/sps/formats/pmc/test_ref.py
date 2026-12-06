@@ -273,3 +273,13 @@ class PmcRefTest(unittest.TestCase):
         obtained = ET.tostring(xml_tree, encoding="utf-8").decode("utf-8")
 
         self.assertEqual(obtained, expected)
+
+    def test_xml_pmc_ref_without_mixed_citation(self):
+        xml = (
+            '<article><back><ref-list><ref id="B1">'
+            '<element-citation publication-type="journal"><source>S</source></element-citation>'
+            '</ref></ref-list></back></article>'
+        )
+        xml_tree = ET.fromstring(xml)
+        xml_pmc_ref(xml_tree)
+        self.assertEqual(ET.tostring(xml_tree, encoding="unicode"), xml)
