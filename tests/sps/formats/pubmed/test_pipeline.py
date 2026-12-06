@@ -38,3 +38,22 @@ class PipelinePubmedTest(unittest.TestCase):
     def test_without_pretty_print(self):
         output = pipeline_pubmed(ET.parse(SAMPLE), pretty_print=False)
         self.assertIn("<ArticleSet><Article><Journal>", output)
+
+
+class VernacularTitleTest(unittest.TestCase):
+    def article(self, lang):
+        xml_tree = ET.fromstring(
+            f'<article article-type="research-article" xml:lang="{lang}"><front><article-meta>'
+            "<title-group><article-title>Título</article-title>"
+            '<trans-title-group xml:lang="en"><trans-title>Title</trans-title></trans-title-group>'
+            "</title-group></article-meta></front></article>"
+        )
+        return ET.fromstring(pipeline_pubmed(xml_tree).encode("utf-8")).find("Article")
+
+    def test_main_language_is_not_english(self):
+        article = self.article("pt")
+        self.assertEqual("Title", article.findtext("ArticleTitle"))
+        self.assertEqual("Título", article.findtext("VernacularTitle"))
+
+    def test_main_language_is_english(self):
+        self.assertIsNone(self.article("en").find("VernacularTitle"))
