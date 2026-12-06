@@ -9,6 +9,7 @@ from packtools.sps.formats.pubmed.article import (
     add_languages,
     add_pages,
     add_publication_type,
+    add_vernacular_title,
 )
 from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
 from packtools.sps.formats.pubmed.history import add_history
@@ -40,7 +41,10 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     article_set = ET.Element("ArticleSet")
     xml_pubmed = ET.SubElement(article_set, "Article")
     add_journal(xml_pubmed, xml_tree, issue, dates)
-    add_article_title(xml_pubmed, ArticleTitles(xml_tree).article_title_dict)
+    titles = ArticleTitles(xml_tree).article_title_dict
+    add_article_title(xml_pubmed, titles)
+    if main.main_lang != "en":
+        add_vernacular_title(xml_pubmed, titles, main.main_lang)
     add_pages(xml_pubmed, issue)
     add_elocation_ids(xml_pubmed, ids)
     add_languages(xml_pubmed, main.data)
