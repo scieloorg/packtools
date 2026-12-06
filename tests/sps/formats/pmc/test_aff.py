@@ -1,7 +1,7 @@
 import unittest
 from lxml import etree as ET
 
-from packtools.sps.formats.pmc import xml_pmc_aff
+from packtools.sps.formats.pmc.aff import xml_pmc_aff
 
 
 class PmcAffTest(unittest.TestCase):
