@@ -165,7 +165,11 @@ class TestDateValidation(TestCase):
         advices = [item["advice"] for item in results]
         self.assertEqual(["ERROR"], responses)
         self.assertEqual(
-            ['<date date-type="pub"> (None) is invalid: month must be in 1..12'],
+            [
+                '<date date-type="pub"> '
+                "({'year': '2024', 'season': None, 'month': '13', 'day': None}) "
+                "is invalid: month must be in 1..12"
+            ],
             advices,
         )
         self.assertEqual(len(results), 1)
@@ -179,7 +183,8 @@ class TestDateValidation(TestCase):
         self.assertEqual(["ERROR"], responses)
         self.assertEqual(
             [
-                "<date date-type=\"pub\"> (None) is invalid: invalid literal for int() with base 10: 'abc'"
+                "<date date-type=\"pub\"> ({'year': 'abc', 'season': None, 'month': '13', 'day': None}) "
+                "is invalid: invalid literal for int() with base 10: 'abc'"
             ],
             advices,
         )
