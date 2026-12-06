@@ -18,10 +18,11 @@ def history(article_meta):
 class AddHistoryTest(unittest.TestCase):
     maxDiff = None
 
-    def test_received_accepted_and_collection(self):
+    def test_received_revised_accepted_and_collection(self):
         self.assertEqual(
             "<Article><History>"
             '<PubDate PubStatus="received"><Year>2021</Year><Month>06</Month><Day>22</Day></PubDate>'
+            '<PubDate PubStatus="revised"><Year>2022</Year><Month>03</Month><Day>12</Day></PubDate>'
             '<PubDate PubStatus="accepted"><Year>2022</Year><Month>06</Month><Day>15</Day></PubDate>'
             '<PubDate PubStatus="ecollection"><Year>2023</Year></PubDate>'
             "</History></Article>",
