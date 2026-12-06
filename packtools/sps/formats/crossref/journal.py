@@ -1,5 +1,5 @@
-from packtools.sps.formats.crossref.utils import add
-from packtools.sps.models import dates, front_articlemeta_issue, journal_meta
+from packtools.sps.formats.crossref.utils import add, add_date, add_text
+from packtools.sps.models import front_articlemeta_issue, journal_meta
 
 
 def add_journal_metadata(journal, xml_tree):
@@ -8,21 +8,18 @@ def add_journal_metadata(journal, xml_tree):
     issns = journal_meta.ISSN(xml_tree)
     metadata = add(journal, "journal_metadata")
     add(metadata, "full_title", titles.journal_title)
-    add(metadata, "abbrev_title", titles.abbreviated_journal_title)
-    add(metadata, "issn", issns.epub, media_type="electronic")
-    add(metadata, "issn", issns.ppub, media_type="print")
+    add_text(metadata, "abbrev_title", titles.abbreviated_journal_title)
+    add_text(metadata, "issn", issns.epub, media_type="electronic")
+    add_text(metadata, "issn", issns.ppub, media_type="print")
     return metadata
 
 
-def add_journal_issue(journal, xml_tree):
-    """<journal_issue>: ano da publicação do artigo, volume e número."""
+def add_journal_issue(journal, xml_tree, article_dates):
+    """<journal_issue>: data de publicação, volume e número."""
     journal_issue = add(journal, "journal_issue")
-    article_date = dates.ArticleDates(xml_tree).article_date
-    if article_date is not None:
-        publication_date = add(journal_issue, "publication_date", media_type="online")
-        add(publication_date, "year", article_date.get("year"))
+    add_date(journal_issue, "publication_date", article_dates.epub_date_model, media_type="online")
     issue = front_articlemeta_issue.ArticleMetaIssue(xml_tree)
-    journal_volume = add(journal_issue, "journal_volume")
-    add(journal_volume, "volume", issue.volume)
-    add(journal_volume, "issue", issue.issue)
+    if issue.volume:
+        add(add(journal_issue, "journal_volume"), "volume", issue.volume)
+    add_text(journal_issue, "issue", issue.issue)
     return journal_issue
