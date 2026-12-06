@@ -1,4 +1,4 @@
-from packtools.sps.validation.models.peer_review import PeerReview
+from packtools.sps.models.peer_review import PeerReview
 from packtools.sps.validation.article_contribs import ContribValidation
 
 from packtools.sps.validation.related_articles import (
@@ -224,7 +224,7 @@ class PeerReviewValidation:
         for meta in self.peer_review.custom_meta_items:
 
             item = {}
-            item.update(meta.data)
+            item.update(meta)
             item.update(self.peer_review.attribs_parent_prefixed)
             validator = CustomMetaPeerReviewValidation(item, self.params)
             yield from validator.validate()

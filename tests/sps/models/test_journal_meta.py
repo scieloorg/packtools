@@ -117,3 +117,29 @@ class JournalIDTest(TestCase):
         expected = 'Rev Saude Publica'
         obtained = journal_meta.JournalID(xmltree).nlm_ta
         self.assertEqual(expected, obtained)
+
+
+class TitleAndAcronymTest(TestCase):
+    def setUp(self):
+        self.xmltree = etree.fromstring(
+            "<article><front><journal-meta>"
+            '<journal-id journal-id-type="publisher-id">ram</journal-id>'
+            "<journal-title-group><journal-title>Revista RAM</journal-title>"
+            '<abbrev-journal-title abbrev-type="publisher">RAM</abbrev-journal-title>'
+            "</journal-title-group></journal-meta></front></article>"
+        )
+
+    def test_title(self):
+        title = journal_meta.Title(self.xmltree)
+        self.assertEqual("Revista RAM", title.journal_title)
+        self.assertEqual(
+            [{"type": "main", "value": "Revista RAM"}, {"type": "abbreviated", "value": "RAM"}],
+            title.data,
+        )
+
+    def test_acronym(self):
+        self.assertEqual("ram", journal_meta.Acronym(self.xmltree).text)
+
+    def test_issn_absent(self):
+        issn = journal_meta.ISSN(self.xmltree)
+        self.assertEqual(("", ""), (issn.epub, issn.ppub))

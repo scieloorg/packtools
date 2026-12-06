@@ -42,7 +42,7 @@ class SummaryAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.summary_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("summary"))
 
         self.assertEqual(len(abstracts), 1)
 
@@ -77,7 +77,7 @@ class SummaryAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.summary_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("summary"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -112,7 +112,7 @@ class SummaryAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.summary_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("summary"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -192,7 +192,7 @@ class SimpleAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         self.assertEqual(len(abstracts), 1)
 
@@ -236,7 +236,7 @@ class SimpleAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -276,7 +276,7 @@ class SimpleAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -311,7 +311,7 @@ class SimpleAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -349,7 +349,7 @@ class KeyPointsValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.key_points_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("key-points"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -388,7 +388,7 @@ class KeyPointsValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.key_points_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("key-points"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -428,7 +428,7 @@ class KeyPointsValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.key_points_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("key-points"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -457,7 +457,7 @@ class KeyPointsValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.key_points_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("key-points"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -510,7 +510,7 @@ class VisualAbstractPositiveValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.visual_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("graphical"))
 
         self.assertEqual(len(abstracts), 1)
         abstract_data = abstracts[0]
@@ -583,7 +583,7 @@ class VisualAbstractPositiveValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.visual_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("graphical"))
 
         self.assertEqual(len(abstracts), 1)
         abstract_data = abstracts[0]
@@ -650,7 +650,7 @@ class VisualAbstractPositiveValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.visual_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("graphical"))
 
         abstract_data = abstracts[0]
 
@@ -703,7 +703,7 @@ class VisualAbstractPositiveValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.visual_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts("graphical"))
 
         validator = AbstractValidation(abstracts[0])
         obtained = list(validator.validate())
@@ -845,7 +845,7 @@ class SubArticleAbstractLangTest(TestCase):
             """
         )
 
-        abstracts = {a["lang"]: a for a in XMLAbstracts(xmltree).standard_abstracts}
+        abstracts = {a["lang"]: a for a in XMLAbstracts(xmltree).get_abstracts()}
 
         self.assertEqual(abstracts["en"]["text"], "Main abstract text.")
         self.assertEqual(abstracts["pt"]["text"], "Texto do resumo.")
@@ -854,7 +854,7 @@ class SubArticleAbstractLangTest(TestCase):
         """Reuses the shared fixture with an en main article plus pt/es sub-article translations."""
         xmltree = ET.parse("tests/samples/article-abstract-en-sub-articles-pt-es.xml")
 
-        abstracts = list(XMLAbstracts(xmltree).standard_abstracts)
+        abstracts = list(XMLAbstracts(xmltree).get_abstracts())
 
         self.assertEqual({a["lang"] for a in abstracts}, {"en", "pt", "es"})
         self.assertEqual(len(abstracts), 3)
@@ -922,13 +922,13 @@ class TransAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         # Find the Portuguese trans-abstract
         pt_abstracts = [a for a in abstracts if a.get("lang") == "pt"]
 
         if not pt_abstracts:
-            self.skipTest("Model does not return trans-abstract in standard_abstracts")
+            self.skipTest("Model does not return trans-abstract in get_abstracts()")
 
         pt_abstract = pt_abstracts[0]
 
@@ -974,13 +974,13 @@ class TransAbstractValidationTest(TestCase):
         )
 
         xml_abstracts = XMLAbstracts(xmltree)
-        abstracts = list(xml_abstracts.standard_abstracts)
+        abstracts = list(xml_abstracts.get_abstracts())
 
         # Find the Portuguese trans-abstract
         pt_abstracts = [a for a in abstracts if a.get("lang") == "pt"]
 
         if not pt_abstracts:
-            self.skipTest("Model does not return trans-abstract in standard_abstracts")
+            self.skipTest("Model does not return trans-abstract in get_abstracts()")
 
         pt_abstract = pt_abstracts[0]
 

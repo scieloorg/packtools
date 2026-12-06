@@ -14,13 +14,7 @@ class ArticleLicenseValidation:
                  tags_to_convert_to_html=None
                  ):
         self.xmltree = xmltree
-        self.article_license = ArticleLicense(
-            xmltree,
-            tags_to_keep=tags_to_keep,
-            tags_to_keep_with_content=tags_to_keep_with_content,
-            tags_to_remove_with_content=tags_to_remove_with_content,
-            tags_to_convert_to_html=tags_to_convert_to_html
-        )
+        self.article_license = ArticleLicense(xmltree)
 
     def validate_license(self, expected_value, error_level="ERROR"):
         """
@@ -116,7 +110,7 @@ class ArticleLicenseValidation:
             obtained_license_p = {
                 'lang': data.get('lang'),
                 'link': data.get('link'),
-                'license_p': data.get('license_p').get('plain_text')
+                'license_p': data.get('license_p')
             }
             expected_license_p = expected_value.get(lang)
             is_valid = expected_license_p == obtained_license_p

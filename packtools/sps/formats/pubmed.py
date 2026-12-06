@@ -1,8 +1,9 @@
 # coding: utf-8
 from lxml import etree as ET
 
+from packtools.sps.utils.xml_utils import get_node_without_subtag
+
 from packtools.sps.models import (
-    aff,
     article_abstract,
     article_and_subarticles,
     article_contribs,
@@ -306,13 +307,15 @@ def add_last_name(author_reg, author_tag):
 
 
 def get_affiliations(author_reg, xml_tree):
-    affiliations = aff.AffiliationExtractor(xml_tree).get_affiliation_dict(subtag=False)
-    affiliation_list = []
-    for item in author_reg.get("affs"):
-        affiliation_list.append(
-            affiliations.get(item.get("id"), {}).get("institution", {})[0].get("original")
-        )
-    return affiliation_list
+    # texto de institution[@content-type="original"] dos <aff> filhos do
+    # primeiro article-meta, front-stub e contrib-group
+    originals = {}
+    for xpath in (".//article-meta", ".//front-stub", ".//contrib-group"):
+        parent = xml_tree.find(xpath)
+        for node in [] if parent is None else parent.findall("aff"):
+            original = node.find('institution[@content-type="original"]')
+            originals[node.get("id")] = get_node_without_subtag(original) or ""
+    return [originals[item.get("id")] for item in author_reg.get("affs")]
 
 
 def add_affiliations(affiliations, author_tag):
@@ -663,7 +666,7 @@ def xml_pubmed_abstract(xml_pubmed, xml_tree):
     """
     try:
         abstract_el = ET.Element("Abstract")
-        abstract = article_abstract.Abstract(xml_tree).get_main_abstract().get('abstract')
+        abstract = article_abstract.get_main_abstract(xml_tree).get('abstract')
         if abstract.get('sections'):
             for item in abstract.get('sections'):
                 abstract_el.append(add_abstract_text(item.get('title'), item.get('p')))
@@ -685,9 +688,8 @@ def xml_pubmed_other_abstract(xml_pubmed, xml_tree):
     </OtherAbstract>
     """
     try:
-        article_abstracts = article_abstract.Abstract(xml_tree)
-        main_lang = article_abstracts.get_main_abstract().get('lang')
-        abstracts = article_abstracts.get_abstracts()
+        main_lang = article_abstract.get_main_abstract(xml_tree).get('lang')
+        abstracts = article_abstract.get_abstracts(xml_tree)
         for item in abstracts:
             abstract = item.get('abstract')
             lang = item.get('lang')

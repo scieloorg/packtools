@@ -1,96 +1,63 @@
-from unittest import TestCase, skip
+from unittest import TestCase
 from lxml import etree
 
-from packtools.sps.models.v2.article_xref import Xref, Element, XMLCrossReference
+from packtools.sps.models.v2.article_xref import element_data, xref_data
+from packtools.sps.validation.models.article_xref import XMLCrossReference
 
 
-class XrefTest(TestCase):
-    def setUp(self):
-        self.xml_tree = etree.fromstring(
-            """
-            <article>
-                <article-meta>
-                    <p><xref ref-type="aff" rid="aff1">1</xref></p>
-                    <aff id="aff1">
-                        <p>affiliation</p>
-                    </aff>
-                </article-meta>
-            </article>
-            """
+XML_AFF = """
+<article>
+    <article-meta>
+        <p><xref ref-type="aff" rid="aff1">1</xref></p>
+        <aff id="aff1">
+            <p>affiliation</p>
+        </aff>
+    </article-meta>
+</article>
+"""
+
+
+class XrefDataTest(TestCase):
+    def test_xref_data(self):
+        node = etree.fromstring(XML_AFF).xpath(".//xref")[0]
+        data = xref_data(node)
+        self.assertIn('<xref ref-type="aff" rid="aff1">1</xref>', data.pop("xml"))
+        self.assertDictEqual(
+            data,
+            {
+                "ref-type": "aff",
+                "rid": "aff1",
+                "elem_name": "aff",
+                "elem_xml": '<aff id="aff1">',
+                "tag_and_attribs": '<xref ref-type="aff" rid="aff1">',
+                "has_text_content": True,
+            },
         )
-        self.node = self.xml_tree.xpath(".//xref")[0]
-        self.xref = Xref(self.node)
 
-    def test_ref_type(self):
-        self.assertEqual(self.xref.xref_type, "aff")
-
-    def test_rid(self):
-        self.assertEqual(self.xref.xref_rid, "aff1")
-
-    def test_text(self):
-        self.assertEqual(self.xref.xref_text, "1")
-
-    def test_data(self):
-        obtained = {
-            'content': '1',
-            'elem_name': 'aff',
-            'elem_xml': '<aff id="aff1">',
-            'ref-type': 'aff',
-            'rid': 'aff1',
-            'tag_and_attribs': '<xref ref-type="aff" rid="aff1">',
-            'text': '1'
-        }
-        self.assertDictEqual(self.xref.data, obtained)
+    def test_xref_data_maps_ref_type_to_element_name(self):
+        node = etree.fromstring('<xref ref-type="table"/>')
+        data = xref_data(node)
+        self.assertEqual(data["elem_name"], "table-wrap")
+        self.assertEqual(data["elem_xml"], "<table-wrap>")
+        self.assertFalse(data["has_text_content"])
 
 
-class ElementTest(TestCase):
-    def setUp(self):
-        self.xml_tree = etree.fromstring(
-            """
-            <article>
-                <article-meta>
-                    <p><xref ref-type="aff" rid="aff1">1</xref></p>
-                    <aff id="aff1">
-                        <p>affiliation</p>
-                    </aff>
-                </article-meta>
-            </article>
-            """
+class ElementDataTest(TestCase):
+    def test_element_data(self):
+        node = etree.fromstring(XML_AFF).xpath(".//aff")[0]
+        self.assertDictEqual(
+            element_data(node),
+            {
+                "tag": "aff",
+                "id": "aff1",
+                "xref_xml": '<xref ref-type="aff" rid="aff1">',
+                "tag_and_attribs": '<aff id="aff1">',
+            },
         )
-        self.node = self.xml_tree.xpath(".//aff")[0]
-        self.elem = Element(self.node)
 
-    def test_node_id(self):
-        self.assertEqual(self.elem.node_id, "aff1")
-
-    def test_node_tag(self):
-        self.assertEqual(self.elem.node_tag, "aff")
-
-    def test_data(self):
-        obtained = {
-            'id': 'aff1',
-            'tag': 'aff',
-            'tag_and_attribs': '<aff id="aff1">',
-            'tag_id': '<aff id="aff1">',
-            'xref_xml': '<xref ref-type="aff" rid="aff1">'
-        }
-        self.assertDictEqual(self.elem.data, obtained)
-
-    def test_str_tag_and_attribs(self):
-        self.assertEqual(self.elem.tag_and_attribs, '<aff id="aff1">')
-
-    def test_str(self):
-        result = str(self.elem)
-        self.assertIn('<aff id="aff1">', result)
-        self.assertIn('<p>affiliation</p>', result)
-
-    def test_xml_with_declaration(self):
-        result = self.elem.xml(doctype=None, pretty_print=True, xml_declaration=True)
-        self.assertIn('<?xml version=', result)
-
-    def test_xml_no_declaration(self):
-        result = self.elem.xml(doctype=None, pretty_print=True, xml_declaration=False)
-        self.assertIn('<aff id="aff1">', result)
+    def test_element_data_maps_element_name_to_ref_type(self):
+        node = etree.fromstring("<ref/>")
+        self.assertEqual(element_data(node)["xref_xml"], '<xref ref-type="bibr">')
 
 
 class XMLCrossReferenceTest(TestCase):

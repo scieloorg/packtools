@@ -148,7 +148,7 @@ def create_author(item, citation):
         </citation>
     """
     try:
-        main_author = item.get("main_author")
+        main_author = (item.get("all_authors") or [None])[0]
         el = ET.Element("author")
         el.text = " ".join([main_author.get("surname"), main_author.get("given-names")])
         citation.append(el)
@@ -1307,7 +1307,7 @@ def xml_crossref_article_abstract_pipe(xml_crossref, xml_tree):
        </body>
     </doi_batch>
     """
-    abstracts = article_abstract.Abstract(xml_tree).get_abstracts(None)
+    abstracts = article_abstract.get_abstracts(xml_tree)
     articles = article_and_subarticles.ArticleAndSubArticles(xml_tree).data
 
     for article in articles:

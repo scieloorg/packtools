@@ -409,33 +409,7 @@ class ReferenceValidation:
                 error_level=self.params.get("title_tag_by_dtd_version_error_level"),
             )
 
-    def validate_unmatched_marks(self):
-        # {"not_marked": not_marked, "marked": marked, "unmatched": unmatched}
-        is_valid = not self.data["unmatched"]
-        for item in self.data["unmatched"]:
-            yield build_response(
-                title="element-citation versus mixed-citation",
-                parent=self.data,
-                item="element-citation",
-                sub_item=None,
-                is_valid=False,
-                validation_type="match",
-                expected=None,
-                obtained=item,
-                advice=f'{self.info} : {item.get("text")} ({item.get("tag")}) not found in <mixed-citation>{self.data.get("mixed_citation")}</mixed-citation>',
-                advice_text=i18n._("{info}: {text} ({tag}) not found in <mixed-citation>{mixed_citation}</mixed-citation>"),
-                advice_params={
-                    "info": self.info,
-                    "text": item.get("text"),
-                    "tag": item.get("tag"),
-                    "mixed_citation": self.data.get("mixed_citation"),
-                },
-                data=self.data,
-                error_level=self.params.get("unmatched_data_error_level"),
-            )
-
     def validate_not_marked(self):
-        # {"not_marked": not_marked, "marked": marked, "unmatched": unmatched}
         is_valid = not self.data["filtered_not_marked"]
         for item in self.data["filtered_not_marked"]:
             yield build_response(
@@ -705,7 +679,6 @@ class ReferenceValidation:
         yield from self.validate_size_units()
         yield from self.validate_date_in_citation_content_type()
         yield from self.validate_surname_in_name()
-        # yield from self.validate_unmatched_marks()
 
 
 class ReferencesValidation:

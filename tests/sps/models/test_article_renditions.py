@@ -55,3 +55,13 @@ class ArticleRenditionsTest(TestCase):
       obtained = [r.language for r in ArticleRenditions(xmltree).article_renditions]
 
       self.assertListEqual(expected, obtained)
+
+    def test_is_main_language(self):
+      snippet = """<sub-article xml:lang='es' article-type='translation'><front-stub></front-stub></sub-article>
+      <sub-article xml:lang='en' article-type='reviewer-report'><front-stub></front-stub></sub-article>"""
+      xmltree = generate_xmltree(snippet)
+
+      expected = [('pt', True), ('es', False)]
+      obtained = [(r.language, r.is_main_language) for r in ArticleRenditions(xmltree).article_renditions]
+
+      self.assertListEqual(expected, obtained)

@@ -676,7 +676,7 @@ class XMLAbstractsValidation:
         # Validate standard abstracts
         validator = StandardAbstractsValidation(
             self.xmltree,
-            self.xml_abstracts.standard_abstracts,
+            self.xml_abstracts.get_abstracts(),
             self.params.get("abstract_rules", {})
         )
         yield from validator.validate()
@@ -684,7 +684,7 @@ class XMLAbstractsValidation:
         # Validate highlights
         validator = AbstractsValidationBase(
             self.xmltree,
-            self.xml_abstracts.key_points_abstracts,
+            self.xml_abstracts.get_abstracts("key-points"),
             self.params.get("highlight_rules", {})
         )
         yield from validator.validate()
@@ -692,7 +692,7 @@ class XMLAbstractsValidation:
         # Validate visual abstracts
         validator = AbstractsValidationBase(
             self.xmltree,
-            self.xml_abstracts.visual_abstracts,
+            self.xml_abstracts.get_abstracts("graphical"),
             self.params.get("graphical_abstract_rules", {})
         )
         yield from validator.validate()
@@ -700,7 +700,7 @@ class XMLAbstractsValidation:
         # Validate summary abstracts
         validator = AbstractsValidationBase(
             self.xmltree,
-            self.xml_abstracts.summary_abstracts,
+            self.xml_abstracts.get_abstracts("summary"),
             self.params.get("summary_rules", {})
         )
         yield from validator.validate()

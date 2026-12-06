@@ -160,3 +160,30 @@ class DataAvailabilityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DataAvailabilityContractTest(unittest.TestCase):
+    """core: DataAvailability(xmltree=).items → specific_use, parent_lang, text."""
+
+    def test_items(self):
+        xml = (
+            '<article article-type="research-article" xml:lang="pt"><back>'
+            '<sec sec-type="data-availability" specific-use="data-available">'
+            "<label>Dados</label><p>Os dados estão <bold>disponíveis</bold>.</p></sec>"
+            "</back>"
+            '<sub-article article-type="translation" xml:lang="en" id="s1"/>'
+            "</article>"
+        )
+        items = list(DataAvailability(xmltree=etree.fromstring(xml)).items)
+        self.assertEqual(
+            [
+                ("data-available", "pt", "Os dados estão  disponíveis ."),
+                (None, "en", None),
+            ],
+            [(i.get("specific_use"), i.get("parent_lang"), i.get("text")) for i in items],
+        )
+        self.assertEqual(
+            {"tag", "specific_use", "text", "parent", "parent_id", "parent_lang",
+             "parent_article_type", "original_article_type"},
+            set(items[0]),
+        )

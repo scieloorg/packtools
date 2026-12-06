@@ -71,25 +71,14 @@ class TestPeerReviewArticle(BasePeerReviewTestCase):
             self.create_peer_review_xml(is_article=True)
         )
 
-    def test_related_articles(self):
-        """Test related_articles property"""
-        related = list(self.peer_review.related_articles)
-        self.assertEqual(len(related), 1)
-        self.assertEqual(
-            related[0]["related-article-type"], "peer-reviewed-material"
-        )
-        self.assertEqual(related[0]["href"], "10.1590/123456789")
-        self.assertEqual(related[0]["ext-link-type"], "doi")
-
     def test_contribs(self):
         """Test contribs property"""
         contribs = self.peer_review.contribs
         self.assertEqual(len(contribs), 1)
-        self.assertEqual(contribs[0].contrib_type, "author")
-        self.assertIsNotNone(contribs[0].anonymous)
-        self.assertEqual(
-            list(contribs[0].contrib_role)[0]["specific-use"], "reviewer"
-        )
+        data = contribs[0].data
+        self.assertEqual(data["contrib_type"], "author")
+        self.assertIsNotNone(data["anonymous"])
+        self.assertEqual(data["contrib_role"][0]["specific-use"], "reviewer")
 
     def test_history(self):
         """Test history property"""
@@ -101,19 +90,12 @@ class TestPeerReviewArticle(BasePeerReviewTestCase):
         self.assertEqual(received["month"], "01")
         self.assertEqual(received["day"], "15")
 
-    def test_license_code(self):
-        """Test license_code property"""
-        self.assertEqual(self.peer_review.license_code, "by")
-
     def test_custom_meta_items(self):
         """Test custom_meta_items property"""
         items = self.peer_review.custom_meta_items
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0].meta_name, "Review recommendation")
-        self.assertEqual(items[0].meta_value, "accept")
         self.assertEqual(
-            items[0].data,
-            {"meta_name": "Review recommendation", "meta_value": "accept"},
+            [{"meta_name": "Review recommendation", "meta_value": "accept"}],
+            items,
         )
 
 
@@ -149,10 +131,15 @@ class TestEmptyPeerReview(unittest.TestCase):
 
     def test_empty_content(self):
         """Test behavior with minimal content"""
-        self.assertIsNone(self.review.license_code)
         self.assertEqual(self.review.history_dates, {})
-        self.assertEqual(list(self.review.custom_meta_items), [])
-        self.assertEqual(list(self.review.related_articles), [])
+        self.assertEqual(self.review.custom_meta_items, [])
+        self.assertEqual(self.review.contribs, [])
+
+    def test_without_front(self):
+        review = PeerReview(etree.fromstring('<sub-article article-type="reviewer-report"/>'))
+        self.assertEqual(review.contribs, [])
+        self.assertEqual(review.custom_meta_items, [])
+        self.assertEqual(review.history_dates, {})
 
 
 class TestMultipleMetadata(unittest.TestCase):
@@ -184,8 +171,8 @@ class TestMultipleMetadata(unittest.TestCase):
         """Test multiple custom meta items"""
         items = self.review.custom_meta_items
         self.assertEqual(len(items), 2)
-        meta_names = {item.meta_name for item in items}
-        meta_values = {item.meta_value for item in items}
+        meta_names = {item["meta_name"] for item in items}
+        meta_values = {item["meta_value"] for item in items}
         self.assertEqual(
             meta_names, {"Review recommendation", "Review confidence"}
         )

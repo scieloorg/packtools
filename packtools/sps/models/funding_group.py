@@ -1,233 +1,119 @@
-import logging
-from packtools.sps.utils import xml_utils
-from packtools.sps.models.article_and_subarticles import Fulltext
+import re
+from functools import cached_property
 
-
-logger = logging.getLogger(__name__)
-
-
-def _looks_like_award_id(text):
-    # TODO outros casos podem ser considerados, além do DOI
-    invalid_patterns = [
-        "doi.org",
-    ]
-    for pattern in invalid_patterns:
-        if pattern in text:
-            return False
-    return True
-
-
-def looks_like_award_ids(text, special_chars_award_id):
-    items = []
-    if has_digit(text):
-        for word in text.split():
-            if word.isalpha():
-                continue
-            if len(word) < 5:
-                continue
-            if has_digit(word):
-                if _looks_like_award_id(word):
-                    contract_number = []
-                    for c in word:
-                        if c.isalnum():
-                            contract_number.append(c)
-                        elif c in special_chars_award_id:
-                            if len(contract_number) > 0:
-                                contract_number.append(c)
-                    while True:
-                        if contract_number[-1] in special_chars_award_id:
-                            contract_number = contract_number[:-1]
-                        else:
-                            break
-                    items.append("".join(contract_number))
-    return items
+from packtools.sps.models.article_and_subarticles import XML_LANG, iter_fulltexts
+from packtools.sps.utils.xml_utils import get_node_without_subtag
 
 
 def has_digit(text):
-    for n in range(10):
-        if str(n) in text:
-            return True
-    return False
+    return bool(re.search("[0-9]", text))
+
+
+def looks_like_award_ids(text, special_chars_award_id):
+    """Palavras de `text` com dígitos (e 5 ou mais caracteres) que parecem número de contrato."""
+    items = []
+    if not has_digit(text):
+        return items
+    for word in text.split():
+        if word.isalpha() or len(word) < 5 or not has_digit(word) or "doi.org" in word:
+            continue
+        chars = []
+        for c in word:
+            if c.isalnum() or (chars and c in special_chars_award_id):
+                chars.append(c)
+        while chars[-1] in special_chars_award_id:
+            chars.pop()
+        items.append("".join(chars))
+    return items
+
+
+def _texts(node, xpath):
+    return " ".join(text for item in node.xpath(xpath) for text in item.xpath(".//text()"))
 
 
 class FundingGroup:
     """
-    Class that performs the extraction of values for funding-source and award-id.
-    To return both attributes, award_groups is used.
-    To return only institutions, use funding_sources.
+    funding-source e award-id de <funding-group> e textos (ack, fn, funding-statement)
+    que podem conter números de contrato.
 
-    Parameters
-    ----------
-    xml
-        XML file that contains the attributes of interest.
-    params : dict
-        Dictionary containing special characters configuration:
-        - special_chars_funding: List of special characters allowed in funding source names
-        - special_chars_award_id: List of special characters allowed in award IDs
-
-    Returns
-    -------
-    list
-        Arrangement containing a dictionary that correlates funding-source and award-id or values of one of the attributes.
+    params: {"special_chars_award_id": [...]}, caracteres aceitos nos números de contrato.
     """
 
     def __init__(self, xmltree, params=None):
         self._xmltree = xmltree
         self.params = params or {"special_chars_award_id": ["/", ".", "-"]}
 
-    def _process_paragraph_node(self, node):
-        """
-        Process a single paragraph node to extract award IDs.
-
-        Parameters
-        ----------
-        node : lxml.etree.Element
-            The paragraph node to process
-
-        Returns
-        -------
-        dict
-            Dictionary containing extracted award IDs and original text
-        """
-        text = " ".join(node.xpath(".//text()"))
-        award_ids = list(looks_like_award_ids(text, self.params["special_chars_award_id"]))
-        return {"look-like-award-id": award_ids, "text": text}
+    def _paragraphs(self, xpath, context):
+        """{look-like-award-id, text, context} para cada nó `xpath`."""
+        items = []
+        for node in self._xmltree.xpath(xpath):
+            text = " ".join(node.xpath(".//text()"))
+            items.append({
+                "look-like-award-id": looks_like_award_ids(text, self.params["special_chars_award_id"]),
+                "text": text,
+                "context": context,
+            })
+        return items
 
     @property
     def financial_disclosure(self):
-        """
-        Extract financial disclosure information from fn nodes.
-        Returns a list of dictionaries containing award IDs and text found in financial-disclosure notes.
-        """
-        items = []
-        for nodes in self._xmltree.xpath(
-            ".//fn-group/fn[@fn-type='financial-disclosure']"
-        ):
-            for node in nodes.xpath("p"):
-                node_data = self._process_paragraph_node(node)
-                node_data["context"] = "financial-disclosure"
-                items.append(node_data)
-        return items
+        return self._paragraphs(".//fn-group/fn[@fn-type='financial-disclosure']/p", "financial-disclosure")
 
     @property
     def supported_by(self):
-        """
-        Extract supported-by information from fn nodes.
-        Returns a list of dictionaries containing award IDs and text found in supported-by notes.
-        """
-        items = []
-        for nodes in self._xmltree.xpath(".//fn-group/fn[@fn-type='supported-by']"):
-            for node in nodes.xpath("p"):
-                node_data = self._process_paragraph_node(node)
-                node_data["context"] = "supported-by"
-                items.append(node_data)
-        return items
-
-    @property
-    def award_groups(self):
-        """
-        Extract award groups information from funding-group.
-        Returns a list of dictionaries containing funding sources and award IDs.
-        """
-        items = []
-        for node in self._xmltree.xpath(".//funding-group/award-group"):
-            d = {
-                "funding-source": [
-                    xml_utils.get_node_without_subtag(source)
-                    for source in node.xpath("funding-source")
-                ],
-                "award-id": [
-                    xml_utils.get_node_without_subtag(id)
-                    for id in node.xpath("award-id")
-                ],
-            }
-            items.append(d)
-        return items
-
-    @property
-    def funding_sources(self):
-        items = []
-        for node in self._xmltree.xpath(".//funding-group/award-group/funding-source"):
-            items.append(xml_utils.get_node_without_subtag(node))
-        return items
-
-    @property
-    def award_ids(self):
-        items = []
-        for node in self._xmltree.xpath(".//funding-group/award-group/award-id"):
-            if node.text:
-                items.append(node.text)
-        return items
-
-    @property
-    def funding_statement(self):
-        """
-        De acordo com https://scielo.readthedocs.io/projects/scielo-publishing-schema/pt-br/latest/tagset/elemento-funding-statement.html?highlight=funding-statement
-        <funding-statement> ocorre zero ou uma vez.
-
-        Retorna o texto do funding-statement com espaços e quebras de linha normalizados.
-        Se não houver o elemento, retorna None.
-        """
-        el = self._xmltree.find(".//funding-group/funding-statement")
-        if el is None:
-            return None
-        # Obtem o texto bruto (com conteúdo de elementos filhos, se houver)
-        raw_text = "".join(el.itertext())
-        # Limpa quebras de linha e espaços duplicados
-        cleaned_text = " ".join(raw_text.split())
-        return cleaned_text if cleaned_text else None
-
-    @property
-    def funding_statement_data(self):
-        node = self._xmltree.find(".//funding-group/funding-statement")
-        items = []
-        if node is not None:
-            data = self._process_paragraph_node(node)
-            data["context"] = "funding-statement"
-            items.append(data)
-        return items
-
-    @property
-    def principal_award_recipients(self):
-        items = []
-        for node in self._xmltree.xpath(
-            ".//funding-group/award-group/principal-award-recipient"
-        ):
-            items.append(xml_utils.get_node_without_subtag(node))
-        return items
-
-    @property
-    def principal_investigators(self):
-        items = []
-        for node in self._xmltree.xpath(
-            ".//funding-group/award-group/principal-investigator/string-name"
-        ):
-            d = {
-                "given-names": node.findtext("given-names"),
-                "surname": node.findtext("surname"),
-            }
-            items.append(d)
-        return items
-
-    @property
-    def ack(self):
-        items = []
-        for ack in self._xmltree.xpath(".//back//ack"):
-            item = {"title": ack.findtext("title"), "p": []}
-            for node in ack.xpath("p"):
-                node_data = self._process_paragraph_node(node)
-                item["p"].append(node_data["text"])
-            items.append(item)
-        return items
+        return self._paragraphs(".//fn-group/fn[@fn-type='supported-by']/p", "supported-by")
 
     @property
     def funding_ack(self):
-        items = []        
-        for node in self._xmltree.xpath(".//back//ack//p"):
-            node_data = self._process_paragraph_node(node)
-            node_data["context"] = "ack"
-            items.append(node_data)
-        return items
+        return self._paragraphs(".//back//ack//p", "ack")
+
+    @property
+    def funding_statement_data(self):
+        return self._paragraphs("(.//funding-group/funding-statement)[1]", "funding-statement")
+
+    @cached_property
+    def look_like_award_ids(self):
+        return [
+            item
+            for item in (
+                self.funding_ack + self.supported_by
+                + self.financial_disclosure + self.funding_statement_data
+            )
+            if item["look-like-award-id"]
+        ]
+
+    @property
+    def award_groups(self):
+        """Lista de {"funding-source": [...], "award-id": [...]}, uma por <award-group>."""
+        return [
+            {
+                "funding-source": [get_node_without_subtag(n) for n in node.xpath("funding-source")],
+                "award-id": [get_node_without_subtag(n) for n in node.xpath("award-id")],
+            }
+            for node in self._xmltree.xpath(".//funding-group/award-group")
+        ]
+
+    @property
+    def funding_sources(self):
+        return [
+            get_node_without_subtag(node)
+            for node in self._xmltree.xpath(".//funding-group/award-group/funding-source")
+        ]
+
+    @property
+    def award_ids(self):
+        return [
+            node.text
+            for node in self._xmltree.xpath(".//funding-group/award-group/award-id")
+            if node.text
+        ]
+
+    @property
+    def funding_statement(self):
+        """Texto do (primeiro) <funding-statement>, com espaços normalizados, ou None."""
+        node = self._xmltree.find(".//funding-group/funding-statement")
+        if node is not None:
+            return " ".join("".join(node.itertext()).split()) or None
 
     @property
     def article_type(self):
@@ -235,70 +121,27 @@ class FundingGroup:
 
     @property
     def article_lang(self):
-        return self._xmltree.xpath(".")[0].get(
-            "{http://www.w3.org/XML/1998/namespace}lang"
-        )
+        return self._xmltree.xpath(".")[0].get(XML_LANG)
 
-    @property
-    def data(self):
-        """
-        Extracts various financial and funding-related information from the XML for validation purposes.
-
-        Returns
-        -------
-        dict
-            A dictionary containing various pieces of extracted information for validation purposes.
-        """
-        return {
-            "article_type": self.article_type,
-            "article_lang": self.article_lang,
-            "financial_disclosure": self.financial_disclosure,
-            "supported_by": self.supported_by,
-            "award_groups": self.award_groups,
-            "funding_sources": self.funding_sources,
-            "funding_statement": self.funding_statement,
-            "principal_award_recipients": self.principal_award_recipients,
-            "ack": self.ack,
-        }
-
-    @property
-    def look_like_award_ids(self):
-        if not hasattr(self, "_look_like_award_ids"):
-            self._look_like_award_ids = []
-
-            for item in self.funding_ack:
-                if item.get("look-like-award-id"):
-                    self._look_like_award_ids.append(item)
-            for item in self.supported_by:
-                if item.get("look-like-award-id"):
-                    self._look_like_award_ids.append(item)
-            for item in self.financial_disclosure:
-                if item.get("look-like-award-id"):
-                    self._look_like_award_ids.append(item)
-            for item in self.funding_statement_data:
-                if item.get("look-like-award-id"):
-                    self._look_like_award_ids.append(item)
-
-        return self._look_like_award_ids
-
-    def get_text(self, fulltext, xpath):
-        texts = []
-        for node in fulltext.node.xpath(xpath):
-            texts.extend(node.xpath(".//text()"))
-        return " ".join(texts)
-    
     @property
     def statements_by_lang(self):
+        """{lang: {**parent, funding_statement, texts: {ack, supported_by, financial_disclosure}}}
+        do article e das traduções."""
         langs = {}
-        for node in self._xmltree.xpath(". | sub-article[@article-type='translation']"):
-            fulltext = Fulltext(node)
-            langs[fulltext.lang] = fulltext.attribs_parent_prefixed
-            langs[fulltext.lang].update({
+        for fulltext in iter_fulltexts(self._xmltree, translations_only=True):
+            node = fulltext.node
+            langs[fulltext.lang] = {
+                **fulltext.attribs_parent_prefixed,
                 "funding_statement": fulltext.front.findtext(".//funding-statement"),
                 "texts": {
-                    "ack": self.get_text(fulltext, "back/ack//p"),
-                    "supported_by": self.get_text(fulltext, 'body//fn[@fn-type="supported-by"] | back//fn[@fn-type="supported-by"]'),
-                    "financial_disclosure": self.get_text(fulltext, 'body//fn[@fn-type="financial-disclosure"] | back//fn[@fn-type="financial-disclosure"]'),                
-                }
-            })
+                    "ack": _texts(node, "back/ack//p"),
+                    "supported_by": _texts(
+                        node, 'body//fn[@fn-type="supported-by"] | back//fn[@fn-type="supported-by"]'
+                    ),
+                    "financial_disclosure": _texts(
+                        node,
+                        'body//fn[@fn-type="financial-disclosure"] | back//fn[@fn-type="financial-disclosure"]',
+                    ),
+                },
+            }
         return langs
