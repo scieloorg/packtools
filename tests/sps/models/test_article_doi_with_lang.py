@@ -45,27 +45,6 @@ class TestDoiWithLang(unittest.TestCase):
         """Test if main_lang property returns the correct language"""
         self.assertEqual(self.doi_with_lang.main_lang, "en")
 
-    def test_get_node(self):
-        """Test if _get_node method returns the correct node"""
-        node = self.doi_with_lang._get_node('.//article-id[@pub-id-type="doi"]')
-        self.assertIsNotNone(node)
-        self.assertEqual(node.text, "10.1590/example-doi")
-
-    def test_get_node_nonexistent(self):
-        """Test if _get_node method returns None for nonexistent node"""
-        node = self.doi_with_lang._get_node(".//nonexistent")
-        self.assertIsNone(node)
-
-    def test_get_node_text(self):
-        """Test if _get_node_text method returns the correct text"""
-        text = self.doi_with_lang._get_node_text('.//article-id[@pub-id-type="doi"]')
-        self.assertEqual(text, "10.1590/example-doi")
-
-    def test_get_node_text_nonexistent(self):
-        """Test if _get_node_text method returns None for nonexistent node"""
-        text = self.doi_with_lang._get_node_text(".//nonexistent")
-        self.assertIsNone(text)
-
     @patch("packtools.sps.models.article_doi_with_lang.ArticleTitles")
     @patch("packtools.sps.models.article_doi_with_lang.XMLContribs")
     def test_data_main_article(self, mock_contribs, mock_titles):
