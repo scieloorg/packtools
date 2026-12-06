@@ -153,3 +153,19 @@ class CrossmarkInJournalArticleTest(TestCase):
                 [child.tag for child in journal_article][-4:],
             )
             self.assertIsNotNone(journal_article.find(f"crossmark/custom_metadata/{AI}program"))
+
+
+class CitationListInJournalArticleTest(TestCase):
+    def test_citation_list_after_doi_data(self):
+        xml = XML.replace(
+            '<sub-article article-type="translation" id="s1"',
+            '<back><ref-list><ref id="B1"><mixed-citation>Ref.</mixed-citation>'
+            '<element-citation publication-type="journal"><source>S</source></element-citation>'
+            '</ref></ref-list></back><sub-article article-type="translation" id="s1"',
+            1,
+        )
+        xml_tree = ET.fromstring(xml)
+        journal = ET.Element("journal")
+        add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), {})
+        for journal_article in journal:
+            self.assertEqual(["doi_data", "citation_list"], [child.tag for child in journal_article][-2:])
