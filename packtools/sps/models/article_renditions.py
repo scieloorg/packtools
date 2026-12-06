@@ -1,28 +1,23 @@
-class ArticleRenditions:
-    def __init__(self, xmltree):
-        self.xmltree = xmltree
-
-    @property
-    def article_renditions(self):
-        _renditions = []
-
-        main_rendition = Rendition(
-            self.xmltree.find("."),
-            True,
-        )
-        _renditions.append(main_rendition)
-
-        for sub_article in self.xmltree.xpath(".//sub-article[@article-type='translation']"):
-            _renditions.append(Rendition(sub_article))
-
-        return _renditions
+from packtools.sps.models.article_and_subarticles import XML_LANG
 
 
 class Rendition:
     def __init__(self, node, is_main_language=False):
         self.node = node
-        self.is_main_language=is_main_language
+        self.is_main_language = is_main_language
 
     @property
     def language(self):
-        return self.node.get("{http://www.w3.org/XML/1998/namespace}lang")
+        return self.node.get(XML_LANG)
+
+
+class ArticleRenditions:
+    """Uma rendition para o article e uma para cada sub-article de tradução."""
+
+    def __init__(self, xmltree):
+        self.xmltree = xmltree
+
+    @property
+    def article_renditions(self):
+        translations = self.xmltree.xpath(".//sub-article[@article-type='translation']")
+        return [Rendition(self.xmltree.find("."), True)] + [Rendition(n) for n in translations]
