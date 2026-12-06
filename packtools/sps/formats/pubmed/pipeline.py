@@ -15,10 +15,7 @@ from packtools.sps.formats.pubmed.authors import add_author_list
 from packtools.sps.formats.pubmed.history import add_history
 from packtools.sps.formats.pubmed.journal import add_journal
 from packtools.sps.formats.pubmed.object_list import add_object_list
-from packtools.sps.formats.pubmed.references import (
-    xml_pubmed_citations,
-    xml_pubmed_title_reference_list,
-)
+from packtools.sps.formats.pubmed.references import add_reference_list
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
 from packtools.sps.models.article_ids import ArticleIds
 from packtools.sps.models.article_titles import ArticleTitles
@@ -32,28 +29,27 @@ DOCTYPE = (
 
 
 def pipeline_pubmed(xml_tree, pretty_print=True):
-    # models usados por mais de uma parte: um só por geração
+    # cada model é lido uma vez e o seu dado vai para as partes que o usam
     issue = ArticleMetaIssue(xml_tree)
     dates = ArticleDates(xml_tree)
     main = ArticleAndSubArticles(xml_tree)
     ids = ArticleIds(xml_tree).data
+    titles = ArticleTitles(xml_tree).article_title_dict
 
     article_set = ET.Element("ArticleSet")
-    xml_pubmed = ET.SubElement(article_set, "Article")
-    add_journal(xml_pubmed, xml_tree, issue, dates)
-    titles = ArticleTitles(xml_tree).article_title_dict
-    add_article_title(xml_pubmed, titles)
+    article = ET.SubElement(article_set, "Article")
+    add_journal(article, xml_tree, issue, dates)
+    add_article_title(article, titles)
     if main.main_lang != "en":
-        add_vernacular_title(xml_pubmed, titles, main.main_lang)
-    add_pages(xml_pubmed, issue)
-    add_elocation_ids(xml_pubmed, ids)
-    add_languages(xml_pubmed, main.data)
-    add_author_list(xml_pubmed, xml_tree)
-    add_publication_type(xml_pubmed, main.main_article_type)
-    add_article_id_list(xml_pubmed, ids)
-    add_history(xml_pubmed, dates)
-    add_abstracts(xml_pubmed, xml_tree)
-    add_object_list(xml_pubmed, xml_tree)
-    xml_pubmed_title_reference_list(xml_pubmed, xml_tree)
-    xml_pubmed_citations(xml_pubmed, xml_tree)
+        add_vernacular_title(article, titles, main.main_lang)
+    add_pages(article, issue)
+    add_elocation_ids(article, ids)
+    add_languages(article, main.data)
+    add_author_list(article, xml_tree)
+    add_publication_type(article, main.main_article_type)
+    add_article_id_list(article, ids)
+    add_history(article, dates)
+    add_abstracts(article, xml_tree)
+    add_object_list(article, xml_tree)
+    add_reference_list(article, xml_tree)
     return ET.tostring(article_set, pretty_print=pretty_print, encoding="unicode", doctype=DOCTYPE)
