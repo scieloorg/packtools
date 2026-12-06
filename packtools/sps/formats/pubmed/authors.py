@@ -34,6 +34,7 @@ def add_name(author, contrib):
     else:
         ET.SubElement(author, "FirstName", EmptyYN="Y")
     add_text(author, "LastName", last)
+    add_text(author, "Suffix", name.get("suffix"))
 
 
 def add_author(author_list, contrib, aff_originals):
