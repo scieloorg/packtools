@@ -18,15 +18,25 @@ def _full_text(node):
     return "".join(node.itertext()).strip() if node is not None else None
 
 
+def _text(node):
+    # year, isbn, publisher-loc e size são só texto
+    return (node.text or "").strip() if node is not None else None
+
+
 def product_data(node):
-    """{product_type, source, has_author, has_publisher_name, has_year}"""
-    year = node.find("year")
+    """{product_type, source, has_author, has_publisher_name, has_year,
+    person_groups, isbn, publisher_loc, size}"""
+    person_groups = [pg.get("person-group-type") for pg in node.findall("person-group")]
     return {
         "product_type": node.get("product-type"),
         "source": _full_text(node.find("source")),
-        "has_author": node.find("person-group[@person-group-type='author']") is not None,
+        "has_author": "author" in person_groups,
         "has_publisher_name": bool(_full_text(node.find("publisher-name"))),
-        "has_year": year is not None and bool((year.text or "").strip()),
+        "has_year": bool(_text(node.find("year"))),
+        "person_groups": person_groups,
+        "isbn": _text(node.find("isbn")),
+        "publisher_loc": _text(node.find("publisher-loc")),
+        "size": _text(node.find("size")),
     }
 
 
