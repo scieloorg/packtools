@@ -247,19 +247,55 @@ class PmcAffTest(unittest.TestCase):
         xml_pmc_aff(xml_tree)
         self.assertEqual(
             ET.tostring(xml_tree, encoding="unicode"),
-            '<article><aff id="aff1"><label>1</label>Universidade X, Brasil'
-            '<institution-wrap>'
-            '<institution-id institution-id-type="ror">00987cb86</institution-id>'
-            '</institution-wrap></aff></article>',
+            '<article><aff id="aff1"><label>1</label>Universidade X, Brasil</aff></article>',
         )
 
-    def test_xml_pmc_aff_without_original_is_kept(self):
-        xml = (
+    def test_xml_pmc_aff_without_original_joins_parts(self):
+        xml_tree = ET.fromstring(
             '<article><aff id="aff1">'
             '<institution content-type="orgname">Universidade X</institution>'
+            '<institution content-type="normalized">Univ. X</institution>'
+            '<addr-line><named-content content-type="city">São Paulo</named-content>'
+            '<named-content content-type="state">SP</named-content></addr-line>'
             '<country country="BR">Brasil</country>'
             '</aff></article>'
         )
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(
+            ET.tostring(xml_tree, encoding="unicode"),
+            '<article><aff id="aff1">Universidade X, São Paulo, SP, Brasil</aff></article>',
+        )
+
+    def test_xml_pmc_aff_without_text_is_kept(self):
+        xml = '<article><aff id="aff1"><label>1</label></aff></article>'
         xml_tree = ET.fromstring(xml)
         xml_pmc_aff(xml_tree)
         self.assertEqual(ET.tostring(xml_tree, encoding="unicode"), xml)
+
+    def test_xml_pmc_aff_email_in_original_text_is_tagged_once(self):
+        xml_tree = ET.fromstring(
+            '<article><aff id="aff1"><label>1</label>'
+            '<institution content-type="original">Universidade X, Brasil. E-mail: a@x.br</institution>'
+            '<country country="BR">Brasil</country>'
+            '<email>a@x.br</email>'
+            '</aff></article>'
+        )
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(
+            ET.tostring(xml_tree, encoding="unicode"),
+            '<article><aff id="aff1"><label>1</label>Universidade X, Brasil. E-mail: '
+            '<email>a@x.br</email></aff></article>',
+        )
+
+    def test_xml_pmc_aff_email_not_in_original_text_goes_after_it(self):
+        xml_tree = ET.fromstring(
+            '<article><aff id="aff1">'
+            '<institution content-type="original">Universidade X, Brasil</institution>'
+            '<email>a@x.br</email>'
+            '</aff></article>'
+        )
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(
+            ET.tostring(xml_tree, encoding="unicode"),
+            '<article><aff id="aff1">Universidade X, Brasil<email>a@x.br</email></aff></article>',
+        )

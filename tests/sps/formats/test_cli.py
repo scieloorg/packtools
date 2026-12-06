@@ -44,7 +44,7 @@ class CliTest(TestCase):
     def test_pmc(self):
         cli.main(["pmc", "-i", XML, "-o", self.out])
         self.assertEqual(pmc.pipeline_pmc(xml_utils.get_xml_tree(XML)), self.read())
-        self.assertNotIn("<mixed-citation", self.read())
+        self.assertIn("<citation-alternatives>", self.read())
 
     def test_requires_format(self):
         with self.assertRaises(SystemExit):

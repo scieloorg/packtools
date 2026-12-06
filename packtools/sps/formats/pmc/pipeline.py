@@ -1,11 +1,24 @@
 from lxml import etree as ET
 
 from packtools.sps.formats.pmc.aff import xml_pmc_aff
+from packtools.sps.formats.pmc.contrib import xml_pmc_contrib
+from packtools.sps.formats.pmc.data_availability import xml_pmc_data_availability
+from packtools.sps.formats.pmc.fn import xml_pmc_fn
+from packtools.sps.formats.pmc.license import ALI, xml_pmc_license
 from packtools.sps.formats.pmc.ref import xml_pmc_ref
+from packtools.sps.formats.pmc.version import xml_pmc_version
 
 
 def pipeline_pmc(xml_tree, pretty_print=True):
-    """Converte xml_tree (alterando-o) para PMC e devolve o XML como str."""
-    xml_pmc_aff(xml_tree)
-    xml_pmc_ref(xml_tree)
-    return ET.tostring(xml_tree, pretty_print=pretty_print, encoding="utf-8").decode("utf-8")
+    """Converte xml_tree (alterando-o) para PMC (JATS 1.3) e devolve o XML como str."""
+    root = xml_tree.getroot() if hasattr(xml_tree, "getroot") else xml_tree
+    xml_pmc_aff(root)
+    xml_pmc_ref(root)
+    xml_pmc_fn(root)
+    xml_pmc_data_availability(root)
+    xml_pmc_contrib(root)
+    if xml_pmc_license(root):
+        # declara xmlns:ali uma vez, na raiz
+        ET.cleanup_namespaces(root, top_nsmap={"ali": ALI}, keep_ns_prefixes=list(root.nsmap))
+    doctype = xml_pmc_version(root)
+    return ET.tostring(root, pretty_print=pretty_print, encoding="utf-8", doctype=doctype).decode("utf-8")
