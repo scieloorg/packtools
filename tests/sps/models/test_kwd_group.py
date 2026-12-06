@@ -3,7 +3,7 @@ from lxml import etree as ET
 
 from packtools.sps.utils import xml_utils
 
-from packtools.sps.models.kwd_group import KwdGroup, KwdGroupTextNode, KwdTextNode, ArticleKeywords
+from packtools.sps.models.kwd_group import KwdGroup, ArticleKeywords
 
 
 class KwdGroupTest(TestCase):
@@ -163,25 +163,6 @@ class KwdGroupTest(TestCase):
 
         self.assertEqual(expected_output, kwd_extract_data_with_lang_text)
 
-    def test_extract_kwd_data_with_lang_text_by_article_type(self):
-        self.maxDiff = None
-        xmltree = xml_utils.get_xml_tree('tests/samples/example_xml_keywords_error.xml')
-        obtained = KwdGroup(xmltree).extract_kwd_data_with_lang_text_by_article_type(subtag=False)
-
-        expected = [
-            {'parent_name': 'article', 'lang': 'pt',
-             'text': ['Enfermagem', 'Idoso de 80 Anos ou Mais', 'Relações Familiares']},
-            {'parent_name': 'article', 'lang': 'es',
-             'text': ['Enfermería', 'Anciano de 80 Años o Más', 'Relaciones Familiares']},
-            {'parent_name': 'sub-article', 'id': 'SA1', 'lang': 'en',
-             'text': ['Nursing', 'Aged, 80 Years or More', 'Family Relationships']}
-        ]
-
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-
 class KwdGroupWithStyleTest(TestCase):
     def setUp(self):
         self.xmltree = ET.fromstring(
@@ -316,157 +297,7 @@ class KwdGroupWithStyleTest(TestCase):
 
         self.assertEqual(expected_output, kwd_extract_data_with_lang_text)
 
-    def test_extract_kwd_data_with_lang_text_by_article_type(self):
-        self.maxDiff = None
-        obtained = KwdGroup(self.xmltree).extract_kwd_data_with_lang_text_by_article_type(subtag=False)
-
-        expected = [
-            {
-                'parent_name': 'article', 'lang': 'pt',
-                'text': [
-                    'conteúdo de bold text',
-                    'text conteúdo de bold text',
-                    'text conteúdo de bold',
-                    'text conteúdo de bold'
-                ]
-            },
-        ]
-
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-    def test_extract_kwd_data_with_lang_html_format(self):
-        self.maxDiff = None
-        kwd_extract_kwd_with_subtag = list(KwdGroup(self.xmltree).extract_kwd_data_with_lang_html_format(
-            tags_to_convert_to_html={'bold': 'b'}
-        ))
-
-        expected_output = [
-            {
-                'parent_name': 'article',
-                'lang': 'pt',
-                'plain_text': [
-                    'conteúdo de bold text',
-                    'text conteúdo de bold text',
-                    'text conteúdo de bold',
-                    'text conteúdo de bold'
-                ],
-                'html_text': [
-                    '<b>conteúdo de bold</b> text',
-                    'text <b>conteúdo de bold</b> text',
-                    'text <b>conteúdo de bold</b>',
-                    'text <b>conteúdo <i>de</i> bold</b>'
-                ]
-            }
-        ]
-
-        self.assertEqual(kwd_extract_kwd_with_subtag, expected_output)
-
-
-class KwdGroupTextNodeTest(TestCase):
-
-    def test_kwd_plain_text(self):
-        self.maxDiff = None
-        self.xmltree = ET.fromstring("<kwd><bold>conteúdo de bold</bold> text </kwd>")
-
-        kwd_text_node = KwdTextNode(self.xmltree, 'pt')
-        kwd_text_node.configure(tags_to_convert_to_html={'bold': 'b'})
-        obtained = kwd_text_node.plain_text
-        expected = 'conteúdo de bold text'
-        self.assertEqual(obtained, expected)
-
-    def test_kwd_html_text(self):
-        self.maxDiff = None
-        self.xmltree = ET.fromstring("<kwd><bold>conteúdo de bold</bold> text </kwd>")
-
-        kwd_text_node = KwdTextNode(self.xmltree, 'pt')
-        kwd_text_node.configure(tags_to_convert_to_html={'bold': 'b'})
-        obtained = kwd_text_node.html_text
-        expected = '<b>conteúdo de bold</b> text'
-        self.assertEqual(obtained, expected)
-
-    def test_kwd_item(self):
-        self.maxDiff = None
-        self.xmltree = ET.fromstring("<kwd><bold>conteúdo de bold</bold> text </kwd>")
-
-        kwd_text_node = KwdTextNode(self.xmltree, 'pt')
-        kwd_text_node.configure(tags_to_convert_to_html={'bold': 'b'})
-        obtained = kwd_text_node.item
-        expected = {
-            'lang': 'pt',
-            'plain_text': 'conteúdo de bold text',
-            'html_text': '<b>conteúdo de bold</b> text'
-        }
-        self.assertEqual(obtained, expected)
-
-    def test_kwd_text_node_items(self):
-        self.maxDiff = None
-        self.xmltree = ET.fromstring(
-                '<kwd-group xml:lang="pt">'
-                '<kwd><bold>conteúdo de bold</bold> text </kwd>'
-                '<kwd>text <bold>conteúdo de bold</bold> text </kwd>'
-                '<kwd>text <bold>conteúdo de bold</bold></kwd>'
-                '<kwd>text <bold>conteúdo <italic>de</italic> bold</bold></kwd>'
-                '</kwd-group>'
-        )
-
-        kwd_group_text_node = KwdGroupTextNode(self.xmltree, 'pt')
-        kwd_group_text_node.configure(tags_to_convert_to_html={'bold': 'b'})
-        obtained = list(kwd_group_text_node.items)
-        expected = [
-            {
-                'lang': 'pt',
-                'plain_text': 'conteúdo de bold text',
-                'html_text': '<b>conteúdo de bold</b> text'
-            },
-            {
-                'lang': 'pt',
-                'plain_text': 'text conteúdo de bold text',
-                'html_text': 'text <b>conteúdo de bold</b> text'
-            },
-            {
-                'lang': 'pt',
-                'plain_text': 'text conteúdo de bold',
-                'html_text': 'text <b>conteúdo de bold</b>'
-            },
-            {
-                'lang': 'pt',
-                'plain_text': 'text conteúdo de bold',
-                'html_text': 'text <b>conteúdo <i>de</i> bold</b>'
-            }
-        ]
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-    def test_kwd_text_node_items_by_lang(self):
-        self.maxDiff = None
-        self.xmltree = ET.fromstring(
-                '<kwd-group xml:lang="pt">'
-                '<kwd><bold>conteúdo de bold</bold> text </kwd>'
-                '<kwd>text <bold>conteúdo de bold</bold> text </kwd>'
-                '</kwd-group>'
-        )
-
-        kwd_group_text_node = KwdGroupTextNode(self.xmltree, 'pt')
-        kwd_group_text_node.configure(tags_to_convert_to_html={'bold': 'b'})
-        obtained = kwd_group_text_node.items_by_lang
-        expected = {
-            'pt': [
-                {
-                    'lang': 'pt',
-                    'plain_text': 'conteúdo de bold text',
-                    'html_text': '<b>conteúdo de bold</b> text'
-                },
-                {
-                    'lang': 'pt',
-                    'plain_text': 'text conteúdo de bold text',
-                    'html_text': 'text <b>conteúdo de bold</b> text'
-                }
-            ]
-        }
-        self.assertDictEqual(expected, obtained)
+class ArticleKeywordsTest(TestCase):
 
     def test_article_keywords_items(self):
         self.maxDiff = None
@@ -499,29 +330,21 @@ class KwdGroupTextNodeTest(TestCase):
         obtained = list(article_keywords.items)
         expected = [
             {
-                'id': None,
-                'parent_name': 'article',
                 'lang': 'pt',
                 'plain_text': 'conteúdo de bold text',
                 'html_text': '<b>conteúdo de bold</b> text'
             },
             {
-                'id': None,
-                'parent_name': 'article',
                 'lang': 'pt',
                 'plain_text': 'text conteúdo de bold text',
                 'html_text': 'text <b>conteúdo de bold</b> text'
             },
             {
-                'id': 'TRen',
-                'parent_name': 'sub-article',
                 'lang': 'en',
                 'plain_text': 'text conteúdo de bold',
                 'html_text': 'text <b>conteúdo de bold</b>'
             },
             {
-                'id': 'TRen',
-                'parent_name': 'sub-article',
                 'lang': 'en',
                 'plain_text': 'text conteúdo de bold',
                 'html_text': 'text <b>conteúdo <i>de</i> bold</b>'
@@ -563,15 +386,11 @@ class KwdGroupTextNodeTest(TestCase):
         expected = {
             'pt': [
                 {
-                    'id': None,
-                    'parent_name': 'article',
                     'lang': 'pt',
                     'plain_text': 'conteúdo de bold text',
                     'html_text': '<b>conteúdo de bold</b> text'
                 },
                 {
-                    'id': None,
-                    'parent_name': 'article',
                     'lang': 'pt',
                     'plain_text': 'text conteúdo de bold text',
                     'html_text': 'text <b>conteúdo de bold</b> text'
@@ -579,15 +398,11 @@ class KwdGroupTextNodeTest(TestCase):
             ],
             'en': [
                 {
-                    'id': 'TRen',
-                    'parent_name': 'sub-article',
                     'lang': 'en',
                     'plain_text': 'text conteúdo de bold',
                     'html_text': 'text <b>conteúdo de bold</b>'
                 },
                 {
-                    'id': 'TRen',
-                    'parent_name': 'sub-article',
                     'lang': 'en',
                     'plain_text': 'text conteúdo de bold',
                     'html_text': 'text <b>conteúdo <i>de</i> bold</b>'
@@ -595,3 +410,37 @@ class KwdGroupTextNodeTest(TestCase):
             ]
         }
         self.assertDictEqual(expected, obtained)
+
+    def test_article_keywords_configure_returns_self(self):
+        xmltree = ET.fromstring(
+            '<article xml:lang="pt"><front><article-meta><kwd-group>'
+            '<kwd><bold>a</bold> b</kwd></kwd-group></article-meta></front></article>'
+        )
+        obtained = list(
+            ArticleKeywords(xmltree=xmltree).configure(tags_to_convert_to_html={"bold": "b"}).items
+        )
+        self.assertEqual(obtained, [{"lang": "pt", "plain_text": "a b", "html_text": "<b>a</b> b"}])
+
+    def test_article_keywords_items_without_configure(self):
+        xmltree = ET.fromstring(
+            '<article xml:lang="pt"><front><article-meta><kwd-group xml:lang="en">'
+            '<kwd>a</kwd></kwd-group></article-meta></front></article>'
+        )
+        obtained = list(ArticleKeywords(xmltree).items)
+        self.assertEqual(obtained, [{"lang": "en", "plain_text": "a", "html_text": "a"}])
+
+
+class KwdGroupByLangWholeDictTest(TestCase):
+    def test_extract_kwd_extract_data_by_lang_positional_subtag(self):
+        xmltree = ET.fromstring(
+            '<article xml:lang="pt"><front><article-meta>'
+            '<kwd-group xml:lang="pt"><kwd><italic>Aedes</italic> aegypti</kwd><kwd>dengue</kwd></kwd-group>'
+            '<kwd-group xml:lang="en"><kwd>dengue fever</kwd></kwd-group>'
+            '</article-meta></front>'
+            '<sub-article article-type="translation" id="s1" xml:lang="es"><front-stub>'
+            '<kwd-group><kwd>dengue</kwd></kwd-group></front-stub></sub-article></article>'
+        )
+        self.assertEqual(
+            KwdGroup(xmltree).extract_kwd_extract_data_by_lang(True),
+            {"pt": ["<i>Aedes</i> aegypti", "dengue"], "en": ["dengue fever"], "es": ["dengue"]},
+        )
