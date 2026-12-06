@@ -4,19 +4,9 @@ from lxml import etree as ET
 
 from packtools.sps.utils import xml_utils
 from packtools.sps.formats.crossref.head import doi_batch
+from packtools.sps.formats.crossref.utils import add
 from packtools.sps.formats.crossref import (
     pipeline_crossref,
-    xml_crossref_body_pipe,
-    xml_crossref_journal_pipe,
-    xml_crossref_journal_metadata_pipe,
-    xml_crossref_journal_title_pipe,
-    xml_crossref_abbreviated_journal_title_pipe,
-    xml_crossref_issn_pipe,
-    xml_crossref_journal_issue_pipe,
-    xml_crossref_pubdate_pipe,
-    xml_crossref_journal_volume_pipe,
-    xml_crossref_volume_pipe,
-    xml_crossref_issue_pipe,
     xml_crossref_journal_article_pipe,
     xml_crossref_article_contributors_pipe,
     xml_crossref_article_abstract_pipe,
@@ -37,345 +27,6 @@ from packtools.sps.formats.crossref import (
 
 
 class PipelineCrossref(TestCase):
-
-    def test_xml_body_pipe(self):
-        xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('body'))
-
-    def test_xml_journal_pipe(self):
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '<body>'
-            '</body>'
-            '</doi_batch>'
-        )
-        xml_crossref_journal_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('./body/journal'))
-
-    def test_xml_journal_metadata_pipe(self):
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '<body>'
-            '<journal>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_journal_metadata_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('./body/journal/journal_metadata'))
-
-    def test_xml_journal_title_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<journal-meta>'
-            '<journal-id journal-id-type="nlm-ta">Rev Esc Enferm USP</journal-id>'
-            '<journal-id journal-id-type="publisher-id">reeusp</journal-id>'
-            '<journal-title-group>'
-            '<journal-title>Revista da Escola de Enfermagem da USP</journal-title>'
-            '</journal-title-group>'
-            '</journal-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '<full_title>Revista da Escola de Enfermagem da USP</full_title>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_journal_title_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
-
-    def test_xml_abbreviated_journal_title_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<journal-meta>'
-            '<journal-id journal-id-type="nlm-ta">Rev Esc Enferm USP</journal-id>'
-            '<journal-id journal-id-type="publisher-id">reeusp</journal-id>'
-            '<journal-title-group>'
-            '<abbrev-journal-title abbrev-type="publisher">Rev. esc. enferm. USP</abbrev-journal-title>'
-            '</journal-title-group>'
-            '</journal-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '<abbrev_title>Rev. esc. enferm. USP</abbrev_title>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_abbreviated_journal_title_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
-
-    def test_xml_issn_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<journal-meta>'
-            '<journal-id journal-id-type="nlm-ta">Rev Esc Enferm USP</journal-id>'
-            '<journal-id journal-id-type="publisher-id">reeusp</journal-id>'
-            '<issn pub-type="ppub">0080-6234</issn>'
-            '<issn pub-type="epub">1980-220X</issn>'
-            '</journal-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '<issn media_type="electronic">1980-220X</issn>'
-            '<issn media_type="print">0080-6234</issn>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_metadata>'
-            '</journal_metadata>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_issn_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
-
-    def test_xml_journal_issue_pipe(self):
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_journal_issue_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('./body/journal/journal_issue'))
-
-    def test_xml_pubdate_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<article-meta>'
-            '<pub-date date-type="pub" publication-format="electronic">'
-            '<day>13</day>'
-            '<month>05</month>'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<pub-date date-type="collection" publication-format="electronic">'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<volume>56</volume>'
-            '<elocation-id>e20210569</elocation-id>'
-            '</article-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '<publication_date media_type="online">'
-            '<year>2022</year>'
-            '</publication_date>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_pubdate_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
-
-    def test_xml_journal_volume_pipe(self):
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_journal_volume_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('./body/journal/journal_issue/journal_volume'))
-
-    def test_xml_volume_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<article-meta>'
-            '<pub-date date-type="pub" publication-format="electronic">'
-            '<day>13</day>'
-            '<month>05</month>'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<pub-date date-type="collection" publication-format="electronic">'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<volume>56</volume>'
-            '<elocation-id>e20210569</elocation-id>'
-            '</article-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '<journal_volume>'
-            '<volume>56</volume>'
-            '</journal_volume>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '<journal_volume>'
-            '</journal_volume>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_volume_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
-
-    def test_xml_issue_pipe(self):
-        xml_tree = ET.fromstring(
-            '<article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">'
-            '<front>'
-            '<article-meta>'
-            '<pub-date date-type="pub" publication-format="electronic">'
-            '<day>13</day>'
-            '<month>05</month>'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<pub-date date-type="collection" publication-format="electronic">'
-            '<year>2022</year>'
-            '</pub-date>'
-            '<volume>56</volume>'
-            '<issue>4</issue>'
-            '<elocation-id>e20210569</elocation-id>'
-            '</article-meta>'
-            '</front>'
-            '</article>'
-        )
-        expected = (
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '<journal_volume>'
-            '<issue>4</issue>'
-            '</journal_volume>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-        )
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<body>'
-            '<journal>'
-            '<journal_issue>'
-            '<journal_volume>'
-            '</journal_volume>'
-            '</journal_issue>'
-            '</journal>'
-            '</body>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_issue_pipe(xml_crossref, xml_tree)
-
-        obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, obtained)
 
     def test_xml_journal_article_pipe(self):
         xml_tree = ET.fromstring(
@@ -1148,8 +799,7 @@ class PipelineCrossref(TestCase):
         #     '</doi_batch>'
         # )
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_article_abstract_pipe(xml_crossref, xml_tree)
@@ -1215,8 +865,7 @@ class PipelineCrossref(TestCase):
         # )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_article_pubdate_pipe(xml_crossref, xml_tree)
@@ -1451,8 +1100,7 @@ class PipelineCrossref(TestCase):
         # )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_permissions_pipe(xml_crossref, xml_tree)
@@ -1525,8 +1173,7 @@ class PipelineCrossref(TestCase):
         # )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_article_titles_pipe(xml_crossref, xml_tree)
@@ -1589,8 +1236,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_program_related_item_pipe(xml_crossref, xml_tree)
@@ -1631,8 +1277,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_doi_data_pipe(xml_crossref)
@@ -1686,8 +1331,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
         xml_crossref_doi_data_pipe(xml_crossref)
 
@@ -1736,8 +1380,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
         xml_crossref_doi_data_pipe(xml_crossref)
 
@@ -1794,8 +1437,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
         xml_crossref_doi_data_pipe(xml_crossref)
 
@@ -1959,8 +1601,7 @@ class PipelineCrossref(TestCase):
         )
 
         xml_crossref = doi_batch()
-        xml_crossref_body_pipe(xml_crossref)
-        xml_crossref_journal_pipe(xml_crossref)
+        add(add(xml_crossref, "body"), "journal")
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
 
         xml_crossref_article_citations_pipe(xml_crossref, xml_tree)

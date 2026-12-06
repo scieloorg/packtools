@@ -2,19 +2,6 @@
 from packtools.sps.formats.crossref.pipeline import pipeline_crossref
 
 # nomes usados pelos testes atuais; saem à medida que cada módulo for simplificado
-from packtools.sps.formats.crossref.journal import (
-    xml_crossref_body_pipe,
-    xml_crossref_journal_pipe,
-    xml_crossref_journal_metadata_pipe,
-    xml_crossref_journal_title_pipe,
-    xml_crossref_abbreviated_journal_title_pipe,
-    xml_crossref_issn_pipe,
-    xml_crossref_journal_issue_pipe,
-    xml_crossref_pubdate_pipe,
-    xml_crossref_journal_volume_pipe,
-    xml_crossref_volume_pipe,
-    xml_crossref_issue_pipe,
-)
 from packtools.sps.formats.crossref.journal_article import (
     xml_crossref_journal_article_pipe,
     xml_crossref_article_titles_pipe,
