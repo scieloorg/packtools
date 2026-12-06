@@ -4,14 +4,22 @@ from lxml import etree as ET
 from packtools.sps.models.article_abstract import get_abstracts
 
 
+def section_label(section):
+    """"Objective:" -> "OBJECTIVE"."""
+    return (section.get("title") or "").strip().rstrip(":").strip().upper()
+
+
 def abstract_element(tag, abstract, **attribs):
-    """<tag> com um <AbstractText Label> por seção ou, sem seções, com o texto do resumo."""
+    """<tag> com um <AbstractText Label> por seção ou, sem seções com título,
+    com o texto do resumo."""
     element = ET.Element(tag, attribs)
-    if abstract.get("sections"):
-        for section in abstract["sections"]:
-            # "OBJECTIVE:" -> Label="OBJECTIVE"
-            label = section.get("title").upper()[:-1]
+    sections = abstract.get("sections") or []
+    if any(section.get("title") for section in sections):
+        for section in sections:
+            label = section_label(section)
             ET.SubElement(element, "AbstractText", Label=label).text = section.get("p")
+    elif sections:
+        element.text = " ".join(section["p"] for section in sections if section.get("p"))
     else:
         element.text = abstract.get("p")
     return element
@@ -22,17 +30,7 @@ def add_abstracts(article, xml_tree):
     main = next(abstracts)
     if main is None:
         return
-    try:
-        article.append(abstract_element("Abstract", main["abstract"]))
-    except AttributeError:
-        # seção sem <title>: o resumo fica de fora
-        pass
-    try:
-        for item in abstracts:
-            if item["lang"] != main["lang"]:
-                article.append(
-                    abstract_element("OtherAbstract", item["abstract"], Language=item["lang"])
-                )
-    except AttributeError:
-        # seção sem <title>: este resumo e os seguintes ficam de fora
-        pass
+    article.append(abstract_element("Abstract", main["abstract"]))
+    for item in abstracts:
+        if item["lang"] != main["lang"]:
+            article.append(abstract_element("OtherAbstract", item["abstract"], Language=item["lang"]))
