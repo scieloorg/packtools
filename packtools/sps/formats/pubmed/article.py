@@ -17,8 +17,12 @@ def add_vernacular_title(article, titles, main_lang):
 
 
 def add_pages(article, issue):
-    """issue: ArticleMetaIssue."""
-    add_text(article, "FirstPage", issue.elocation_id, LZero="save")
+    """FirstPage e LastPage de fpage e lpage; sem fpage, FirstPage é o elocation-id.
+
+    issue: ArticleMetaIssue."""
+    add_text(article, "FirstPage", issue.fpage or issue.elocation_id, LZero="save")
+    if issue.fpage:
+        add_text(article, "LastPage", issue.lpage)
 
 
 def add_elocation_ids(article, ids):
