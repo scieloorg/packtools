@@ -1,17 +1,11 @@
 from unittest import TestCase
-from unittest.mock import patch
 
 from lxml import etree as ET
 
 from packtools.sps.utils import xml_utils
+from packtools.sps.formats.crossref.head import doi_batch
 from packtools.sps.formats.crossref import (
     pipeline_crossref,
-    setup_doi_batch_pipe,
-    xml_crossref_head_pipe,
-    xml_crossref_doi_batch_id_pipe,
-    xml_crossref_timestamp_pipe,
-    xml_crossref_depositor_pipe,
-    xml_crossref_registrant_pipe,
     xml_crossref_body_pipe,
     xml_crossref_journal_pipe,
     xml_crossref_journal_metadata_pipe,
@@ -44,135 +38,8 @@ from packtools.sps.formats.crossref import (
 
 class PipelineCrossref(TestCase):
 
-    def test_setup_doi_batch_pipe(self):
-        expected = (
-            '<doi_batch xmlns:ai="http://www.crossref.org/AccessIndicators.xsd" '
-            'xmlns:jats="http://www.ncbi.nlm.nih.gov/JATS1" '
-            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4.4.0" '
-            'xmlns="http://www.crossref.org/schema/4.4.0" '
-            'xsi:schemaLocation="http://www.crossref.org/schema/4.4.0 '
-            'http://www.crossref.org/schemas/crossref4.4.0.xsd"/>'
-        )
-
-        result = setup_doi_batch_pipe()
-        obtained = ET.tostring(result, encoding="utf-8").decode("utf-8")
-
-        self.assertEqual(expected, obtained)
-
-    def test_xml_head_pipe(self):
-        xml_crossref = ET.fromstring(
-            """
-            <doi_batch xmlns:ai="http://www.crossref.org/AccessIndicators.xsd"
-            xmlns:jats="http://www.ncbi.nlm.nih.gov/JATS1"
-            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4.4.0"
-            xmlns="http://www.crossref.org/schema/4.4.0"
-            xsi:schemaLocation="http://www.crossref.org/schema/4.4.0
-            http://www.crossref.org/schemas/crossref4.4.0.xsd">
-            </doi_batch>
-            """
-        )
-
-        xml_crossref_head_pipe(xml_crossref)
-
-        self.assertIsNotNone(xml_crossref.find('head'))
-
-    @patch('packtools.sps.formats.crossref.head.get_doi_batch_id')
-    def test_xml_doi_batch_id_pipe(self, mock_get_doi_batch_id):
-        expected = (
-            "<head>"
-            "<doi_batch_id>49d374553c5d48c0bdd54d25080e0045</doi_batch_id>"
-            "</head>"
-        )
-
-        mock_get_doi_batch_id.return_value = '49d374553c5d48c0bdd54d25080e0045'
-
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_doi_batch_id_pipe(xml_crossref)
-
-        self.obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, self.obtained)
-
-    @patch('packtools.sps.formats.crossref.head.get_timestamp')
-    def test_xml_timestamp_pipe(self, mock_get_timestamp):
-        expected = (
-            "<head>"
-            "<timestamp>20230405112328</timestamp>"
-            "</head>"
-        )
-
-        mock_get_timestamp.return_value = "20230405112328"
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '</doi_batch>'
-        )
-        xml_crossref_timestamp_pipe(xml_crossref)
-
-        self.obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, self.obtained)
-
-    def test_xml_depositor_pipe(self):
-        expected = (
-            "<head>"
-            "<depositor>"
-            "<depositor_name>depositor</depositor_name>"
-            "<email_address>name@domain.com</email_address>"
-            "</depositor>"
-            "</head>"
-        )
-
-        data = {
-            "depositor_name": "depositor",
-            "depositor_email_address": "name@domain.com"
-        }
-
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '</doi_batch>'
-        )
-
-        xml_crossref_depositor_pipe(xml_crossref, data)
-
-        self.obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, self.obtained)
-
-    def test_xml_registrant_pipe(self):
-        expected = (
-            "<head>"
-            "<registrant>registrant</registrant>"
-            "</head>"
-        )
-
-        data = {
-            "registrant": "registrant"
-        }
-
-        xml_crossref = ET.fromstring(
-            '<doi_batch>'
-            '<head>'
-            '</head>'
-            '</doi_batch>'
-        )
-        xml_crossref_registrant_pipe(xml_crossref, data)
-
-        self.obtained = ET.tostring(xml_crossref, encoding="utf-8").decode("utf-8")
-
-        self.assertIn(expected, self.obtained)
-
     def test_xml_body_pipe(self):
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
 
         self.assertIsNotNone(xml_crossref.find('body'))
@@ -1280,7 +1147,7 @@ class PipelineCrossref(TestCase):
         #     '</body>'
         #     '</doi_batch>'
         # )
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1347,7 +1214,7 @@ class PipelineCrossref(TestCase):
         #     '</doi_batch>'
         # )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1583,7 +1450,7 @@ class PipelineCrossref(TestCase):
         #     '</doi_batch>'
         # )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1657,7 +1524,7 @@ class PipelineCrossref(TestCase):
         #     '</doi_batch>'
         # )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1721,7 +1588,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1763,7 +1630,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1818,7 +1685,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1868,7 +1735,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -1926,7 +1793,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
@@ -2091,7 +1958,7 @@ class PipelineCrossref(TestCase):
             '</body>'
         )
 
-        xml_crossref = setup_doi_batch_pipe()
+        xml_crossref = doi_batch()
         xml_crossref_body_pipe(xml_crossref)
         xml_crossref_journal_pipe(xml_crossref)
         xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
