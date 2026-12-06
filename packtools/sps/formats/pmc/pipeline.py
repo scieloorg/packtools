@@ -1,6 +1,7 @@
 from lxml import etree as ET
 
 from packtools.sps.formats.pmc.aff import xml_pmc_aff
+from packtools.sps.formats.pmc.fn import xml_pmc_fn
 from packtools.sps.formats.pmc.ref import xml_pmc_ref
 from packtools.sps.formats.pmc.version import xml_pmc_version
 
@@ -10,5 +11,6 @@ def pipeline_pmc(xml_tree, pretty_print=True):
     root = xml_tree.getroot() if hasattr(xml_tree, "getroot") else xml_tree
     xml_pmc_aff(root)
     xml_pmc_ref(root)
+    xml_pmc_fn(root)
     doctype = xml_pmc_version(root)
     return ET.tostring(root, pretty_print=pretty_print, encoding="utf-8", doctype=doctype).decode("utf-8")
