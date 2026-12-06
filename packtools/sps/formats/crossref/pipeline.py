@@ -31,14 +31,16 @@ from packtools.sps.formats.crossref.crossmark import (
 from packtools.sps.formats.crossref.citations import (
     xml_crossref_article_citations_pipe,
 )
+from packtools.sps.models import dates
 
 
 def pipeline_crossref(xml_tree, data, pretty_print=True):
     xml_crossref = doi_batch()
     add_head(xml_crossref, data)
     journal = add(add(xml_crossref, "body"), "journal")
+    article_dates = dates.ArticleDates(xml_tree)
     add_journal_metadata(journal, xml_tree)
-    add_journal_issue(journal, xml_tree)
+    add_journal_issue(journal, xml_tree, article_dates)
     xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
     xml_crossref_article_titles_pipe(xml_crossref, xml_tree)
     xml_crossref_article_contributors_pipe(xml_crossref, xml_tree)
