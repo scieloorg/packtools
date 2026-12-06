@@ -1,15 +1,10 @@
 from packtools.lib.normalizer import extract_number_and_supplment_from_issue_element
-from packtools.sps.models.sps_package import (
-    SPS_Package,
-    Identity,
-    SPS_Assets,
-)
+from packtools.sps.models.sps_package import SPS_Package, get_assets
 from packtools.sps.utils.xml_utils import (
     parse_issue,
     get_year_month_day,
     formatted_text
 )
-from packtools.sps.exceptions import NotAllowedtoChangeAttributeValueError
 
 from unittest import TestCase, skip
 
@@ -604,239 +599,39 @@ class TestSPS_Package(TestCase):
         self.xml_sps_3 = SPS_Package("./tests/sps/fixtures/document3.xml")
 
     def test_order(self):
-        expected = 1
-        result = self.xml_sps.order
-        self.assertEqual(expected, result)
-
-    def test_scielo_pid_v1(self):
-        expected = None
-        result = self.xml_sps.scielo_pid_v1
-        self.assertEqual(expected, result)
-
-    def test_set_scielo_pid_v1(self):
-        expected = "v1"
-        self.xml_sps.scielo_pid_v1 = "v1"
-        self.assertEqual(expected, self.xml_sps.scielo_pid_v1)
+        self.assertEqual(1, self.xml_sps.order)
 
     def test_scielo_pid_v2(self):
-        expected = "S0036-36341997000100001"
-        result = self.xml_sps.scielo_pid_v2
-        self.assertEqual(expected, result)
-
-    def test_set_scielo_pid_v2(self):
-        with self.assertRaises(NotAllowedtoChangeAttributeValueError):
-            self.xml_sps.scielo_pid_v2 = "xxxxx"
+        self.assertEqual("S0036-36341997000100001", self.xml_sps.scielo_pid_v2)
 
     def test_scielo_pid_v3(self):
-        expected = None
-        result = self.xml_sps.scielo_pid_v3
-        self.assertEqual(expected, result)
-
-    def test_set_scielo_pid_v3(self):
-        expected = "V3"
-        self.xml_sps.scielo_pid_v3 = "V3"
-        self.assertEqual(expected, self.xml_sps.scielo_pid_v3)
-
-    def test_aop_pid(self):
-        expected = None
-        result = self.xml_sps.aop_pid
-        self.assertEqual(expected, result)
-
-    def test_set_aop_pid(self):
-        expected = "aoppid"
-        self.xml_sps.aop_pid = "aoppid"
-        self.assertEqual(expected, self.xml_sps.aop_pid)
+        self.assertIsNone(self.xml_sps.scielo_pid_v3)
 
     def test_doi(self):
-        expected = '10.1590/S0036-36341997000100001'
-        result = self.xml_sps.doi
-        self.assertEqual(expected, result)
-
-    def test_set_doi(self):
-        expected = "doi"
-        self.xml_sps.doi = "doi"
-        self.assertEqual(expected, self.xml_sps.doi)
+        self.assertEqual('10.1590/S0036-36341997000100001', self.xml_sps.doi)
 
     def test_assets(self):
-        expected = []
-        result = self.xml_sps.assets.items
-        self.assertEqual(expected, result)
-
-    def test_document_pubdate(self):
-        expected = ("1997", "01", "00")
-        result = self.xml_sps.document_pubdate
-        self.assertEqual(expected, result)
-
-    def test_lang(self):
-        expected = "es"
-        result = self.xml_sps.lang
-        self.assertEqual(expected, result)
-
-    def test_article_type(self):
-        expected = "editorial"
-        result = self.xml_sps.article_type
-        self.assertEqual(expected, result)
-
-    def test_article_title(self):
-        expected = "EDITORIAL <b>TEste</b> xdadfaf <math>xxx</math>"
-        result = self.xml_sps.article_title
-        self.assertEqual(expected, result)
-
-    def test_article_titles(self):
-        expected = {
-            "es": "EDITORIAL <b>TEste</b> xdadfaf <math>xxx</math>"
-        }
-        result = self.xml_sps.article_titles
-        self.assertEqual(expected, result)
-
-    def test_abstract(self):
-        expected = (
-            "<p>Objective. The use of spirometric reference values specific to the "
-            "population being tested is preferable. A study carried out in Puerto "
-            "Rico is used here to develop nomograms for normal children and "
-            "adolescents based on age and height, two variables that have been "
-            "found to be good predictors of pulmonary function. Material and "
-            "methods. The data for healthy individuals aged 5 to 18 were "
-            "extracted (108 girls and 107 boys) from a larger study of "
-            "spirometric measurements collected on 4 527 individuals attending "
-            "medical services in Puerto Rico. Several models were tested for the "
-            "prediction of FEV1, FVC and the ratio FEV1/FVC. The best models were "
-            "selected for each gender, and <i>nomograms</i> were developed "
-            "showing the fifth, twenty-fifth, fiftieth, seventy-fifth, and "
-            "ninety-fifth percentile of the predicted values according to age and "
-            "height separately. Results. The best models were those using the "
-            "logarithm of the pulmonary function and the cube of height (R2= "
-            "0.79-0.81), and age without transformation (R2= 0.73-0.77). "
-            "Corresponding nomograms were developed based on these models. The "
-            "ratio <sup>showed</sup> little variation for different ages and "
-            "heights. Conclusions. Pulmonary function can be efficiently "
-            "predicted by age and height. Nomograms provide a simple way to use "
-            "spirometric references that can be incorporated to clinical practice."
-            "</p>"
-        )
-        result = self.xml_sps_3.abstract
-        self.assertEqual(expected, result)
-
-    def test_abstracts(self):
-        expected = {
-            "es": (
-                """<p>Objetivo. Desarrollar nomogramas espirométricos para niños y adolescentes portorriqueños, de acuerdo con edad y estatura. Material y métodos. Se extrajeron datos de individuos sanos de edades entre 5 y 18 años (108 niñas y 107 niños) de un estudio mayor, en el cual se recolectaron medidas espirométricas en 4 527 individuos que se presentaron en los servicios médicos en Puerto Rico. Se probaron varios modelos en la predicción del volumen de espiración forzada en un segundo (FEV1), de la capacidad vital forzada (CVF) y la razón VEF1/CVF. Se seleccionaron los mejores modelos para cada sexo y se desarrollaron los nomogramas mostrando los percentiles 5, 25, 50, 75 y 95 de los valores predichos por edad y estatura separadamente. Resultados. Los mejores modelos fueron aquellos con el logaritmo de la función pulmonar y el cubo de la estatura (R2= 0.79-0.81), y edad sin transformación (R2= 0.73-0.77); con base en estos se desarrollaron los nomogramas. La razón presentó poca variación entre las diferentes edades y estaturas. Conclusiones. La función pulmonar puede ser predicha eficientemente por la edad y la estatura. Los nomogramas permiten usar fácilmente los valores espirométricos de referencia incorporándolos en la práctica clínica.</p>"""
-                ),
-            "en": (
-            "<p>Objective. The use of spirometric reference values specific to the "
-            "population being tested is preferable. A study carried out in Puerto "
-            "Rico is used here to develop nomograms for normal children and "
-            "adolescents based on age and height, two variables that have been "
-            "found to be good predictors of pulmonary function. Material and "
-            "methods. The data for healthy individuals aged 5 to 18 were "
-            "extracted (108 girls and 107 boys) from a larger study of "
-            "spirometric measurements collected on 4 527 individuals attending "
-            "medical services in Puerto Rico. Several models were tested for the "
-            "prediction of FEV1, FVC and the ratio FEV1/FVC. The best models were "
-            "selected for each gender, and <i>nomograms</i> were developed "
-            "showing the fifth, twenty-fifth, fiftieth, seventy-fifth, and "
-            "ninety-fifth percentile of the predicted values according to age and "
-            "height separately. Results. The best models were those using the "
-            "logarithm of the pulmonary function and the cube of height (R2= "
-            "0.79-0.81), and age without transformation (R2= 0.73-0.77). "
-            "Corresponding nomograms were developed based on these models. The "
-            "ratio <sup>showed</sup> little variation for different ages and "
-            "heights. Conclusions. Pulmonary function can be efficiently "
-            "predicted by age and height. Nomograms provide a simple way to use "
-            "spirometric references that can be incorporated to clinical practice."
-            "</p>"
-            )
-        }
-        result = self.xml_sps_3.abstracts
-        self.assertEqual(expected['es'], result['es'])
-        self.assertEqual(expected['en'], result['en'])
-
-    def test_subject(self):
-        expected = 'Original articles'
-        result = self.xml_sps_3.subject
-        self.assertEqual(expected, result)
-
-    def test_subjects(self):
-        expected = {'en': 'Original articles'}
-        result = self.xml_sps_3.subjects
-        self.assertEqual(expected, result)
-
-    def test_article_ids(self):
-        expected = {
-            "v2": "S0036-36341997000100003",
-            "v3": "JHVKpRBtgd47h5F6YDz6mSm",
-            "other": [
-                "S0036-36341997000100003",
-            ]
-        }
-        result = self.xml_sps_3.article_ids
-        for k, v in expected.items():
-            with self.subTest(k):
-                self.assertEqual(v, result[k])
-
-    def test_authors(self):
-        expected = [
-            {
-                "surname": "CHEN-MOK",
-                "given_names": "MARIO",
-                "orcid": None,
-                "aff": "University of North Carolina",
-            },
-            {
-                "surname": "BANGDIWALA",
-                "given_names": "SHRIKANT I.",
-                "orcid": None,
-                "aff": "University of North Carolina",
-            }
-        ]
-        result = self.xml_sps_3.authors
-        self.assertEqual(expected, list(result))
-
-    def test_affiliations(self):
-        expected = {
-            "aff01":
-            "University of North Carolina"
-        }
-        result = self.xml_sps_3.affiliations
-        self.assertEqual(expected, result)
-
-    def test_languages(self):
-        expected = ["es"]
-        result = self.xml_sps.languages
-        self.assertEqual(expected, result)
+        self.assertEqual([], self.xml_sps.assets)
 
     def test_elocation_id(self):
-        expected = None
-        result = self.xml_sps.elocation_id
-        self.assertEqual(expected, result)
+        self.assertIsNone(self.xml_sps.elocation_id)
 
     def test_fpage(self):
-        expected = '11'
-        result = self.xml_sps_3.fpage
-        self.assertEqual(expected, result)
+        self.assertEqual('11', self.xml_sps_3.fpage)
 
     def test_fpage_seq(self):
-        expected = None
-        result = self.xml_sps_3.fpage_seq
-        self.assertEqual(expected, result)
-
-    def test_lpage(self):
-        expected = '15'
-        result = self.xml_sps_3.lpage
-        self.assertEqual(expected, result)
-
-    def test_get_regular_abstract(self):
-        result = self.xml_sps_3.get_regular_abstract(".//trans-abstract")
-        self.assertEqual(None, result.get("abstract-type"))
+        self.assertIsNone(self.xml_sps_3.fpage_seq)
 
     def test_assets_3(self):
-        expected = [
-            ('document3-xdadaf.jpg', etree.Element('graphic')),
-        ]
-        result = self.xml_sps_3.assets.items
+        result = self.xml_sps_3.assets
+        self.assertEqual('document3-xdadaf.jpg', result[0].xlink_href)
+        self.assertEqual("graphic", result[0].node.tag)
 
-        self.assertEqual(expected[0][0], result[0].filename)
-        self.assertEqual(type(expected[0][1]), type(result[0].asset_node))
+    def test_package_name(self):
+        self.assertEqual("0036-3634-spm-39-01-00001", self.xml_sps.package_name)
+
+    def test_package_name_3(self):
+        self.assertEqual("0036-3634-spm-39-01-00011", self.xml_sps_3.package_name)
 
 
 class Test_sps_package(TestCase):
@@ -868,205 +663,62 @@ class Test_sps_package(TestCase):
         self.assertEqual(expected, result)
 
 
-class TestIdentity(TestCase):
+class TestGetAssets(TestCase):
 
-    def setUp(self):
-        self.xml_sps = SPS_Package(
-            "./tests/sps/fixtures/document.xml")
-        self.xml_sps_3 = SPS_Package(
-            "./tests/sps/fixtures/document3.xml")
-        self.identity = Identity(self.xml_sps._xmltree)
-        self.identity_3 = Identity(self.xml_sps_3._xmltree)
+    def _get_assets(self, xml_text, v3="v3"):
+        return get_assets(SPS_Package(xml_text).xmltree, v3)
 
-    def test_package_name(self):
-        expected = "0036-3634-spm-39-01-00001"
-        result = self.identity.package_name
-        self.assertEqual(expected, result)
-
-    def test_package_name_3(self):
-        expected = "0036-3634-spm-39-01-00011"
-        result = self.identity_3.package_name
-        self.assertEqual(expected, result)
-
-
-class TestSPS_Assets(TestCase):
-
-    def _create_assets(self, xml_text, v3="v3"):
-        return SPS_Assets(SPS_Package(xml_text)._xmltree, v3)
+    def _check(self, expected, result):
+        self.assertEqual(len(expected), len(result))
+        for i, (href, uri, name) in enumerate(expected):
+            with self.subTest(i):
+                self.assertEqual(href, result[i].xlink_href)
+                self.assertEqual(uri, result[i].uri)
+                self.assertEqual(name, result[i].get_name("pkg"))
 
     def test_assets_returns_alternatives(self):
-        assets = self._create_assets(
+        result = self._get_assets(
         """<root xmlns:xlink="http://www.w3.org/1999/xlink">
             <article-meta><article-id pub-id-type="publisher-id" specific-use="scielo-v3">v3</article-id></article-meta>
             <fig id="f01">
                <label>Gráfico 1</label>
-               <caption>
-                  <title>Dominios compartidos por diputados y periodistas. Perfiles (junio 2018 – mayo 2019).</title>
-               </caption>
                <alternatives>
                <graphic xlink:href="2318-0889-tinf-33-e200025-gf01.tif"/>
                <graphic xlink:href="2318-0889-tinf-33-e200025-gf01.jpg"/>
-               <graphic xlink:href="2318-0889-tinf-33-e200025-gf01.png"/>
+               <graphic xlink:href="2318-0889-tinf-33-e200025-gf01.png" content-type="scielo-267x140"/>
                </alternatives>
-               <attrib>Fuente: Elaboración propia (2020).</attrib>
             </fig>
         </root>
         """)
-        result = assets.items
-        nodes = assets._xml_tree.xpath(
-            ".//*[@xlink:href]",
-            namespaces={"xlink": "http://www.w3.org/1999/xlink"}
-            )
-        expected = [
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-gf01.tif",
-                "node": nodes[0],
-                "uri": '',
-                "tag": "fig",
-                "id": "f01",
-                "content_type": "",
-                "suffix": "-gf01",
-                "ext": ".tif",
-            },
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-gf01.jpg",
-                "node": nodes[1],
-                "uri": '',
-                "tag": "fig",
-                "id": "f01",
-                "content_type": "",
-                "suffix": "-gf01",
-                "ext": ".jpg",
-            },
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-gf01.png",
-                "node": nodes[2],
-                "uri": '',
-                "tag": "fig",
-                "id": "f01",
-                "content_type": "",
-                "suffix": "-gf01",
-                "ext": ".png",
-            }
-        ]
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertEqual(item["uri"], result[i].uri)
-                self.assertEqual(item["xlink_href"], result[i].filename)
-                self.assertEqual(item["xlink_href"], result[i].xlink_href)
-                self.assertEqual(item["tag"], result[i].tag)
-                self.assertEqual(item["id"], result[i]._parent_node_with_id.get('id'))
-                self.assertEqual(item["content_type"], result[i].content_type)
-                self.assertEqual(item["suffix"], result[i].suffix)
-                self.assertEqual(item["ext"], result[i].ext)
+        self._check(
+            [
+                ("2318-0889-tinf-33-e200025-gf01.tif", "", "pkg-gf01.tif"),
+                ("2318-0889-tinf-33-e200025-gf01.jpg", "", "pkg-gf01.jpg"),
+                ("2318-0889-tinf-33-e200025-gf01.png", "", "pkg-gf01-scielo-267x140.png"),
+            ],
+            result,
+        )
 
-    def test_assets_returns_2_figures(self):
-        assets = self._create_assets(
+    def test_assets_returns_2_figures_and_1_table(self):
+        result = self._get_assets(
         """<root xmlns:xlink="http://www.w3.org/1999/xlink">
-            <article-meta><article-id pub-id-type="publisher-id" specific-use="scielo-v3">v3</article-id></article-meta>
-            <fig id="f01">
-               <label>Gráfico 1</label>
-               <caption>
-                  <title>Dominios compartidos por diputados y periodistas. Perfiles (junio 2018 – mayo 2019).</title>
-               </caption>
-               <graphic xlink:href="2318-0889-tinf-33-e200025-gf01.tif"/>
-               <attrib>Fuente: Elaboración propia (2020).</attrib>
-            </fig>
-            <fig id="f02">
-               <label>Gráfico 2</label>
-               <caption>
-                  <title>Dominios compartidos por diputados y periodistas. Veces (junio 2018 – mayo 2019).</title>
-               </caption>
-               <graphic xlink:href="2318-0889-tinf-33-e200025-gf02.tif"/>
-               <attrib>Fuente: Elaboración propia (2020).</attrib>
-            </fig>
+            <fig id="f01"><graphic xlink:href="2318-0889-tinf-33-e200025-gf01.tif"/></fig>
+            <fig id="f02"><graphic xlink:href="2318-0889-tinf-33-e200025-gf02.tif"/></fig>
+            <table-wrap id="t01"><graphic xlink:href="2318-0889-tinf-33-e200025-gt01.tif"/></table-wrap>
         </root>
         """)
-        result = assets.items
-        nodes = assets._xml_tree.xpath(
-            ".//*[@xlink:href]",
-            namespaces={"xlink": "http://www.w3.org/1999/xlink"}
-            )
-        expected = [
-            {
-                "uri": "",
-                "xlink_href": "2318-0889-tinf-33-e200025-gf01.tif",
-                "node": nodes[0],
-                "tag": "fig",
-                "id": "f01",
-                "content_type": "",
-                "suffix": "-gf01",
-                "ext": ".tif",
-            },
-            {
-                "uri": "",
-                "xlink_href": "2318-0889-tinf-33-e200025-gf02.tif",
-                "node": nodes[1],
-                "tag": "fig",
-                "id": "f02",
-                "content_type": "",
-                "suffix": "-gf02",
-                "ext": ".tif",
-            }
-        ]
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertEqual(item["uri"], result[i].uri)
-                self.assertEqual(item["xlink_href"], result[i].filename)
-                self.assertEqual(item["xlink_href"], result[i].xlink_href)
-                self.assertEqual(item["tag"], result[i].tag)
-                self.assertEqual(item["id"], result[i]._parent_node_with_id.get('id'))
-                self.assertEqual(item["content_type"], result[i].content_type)
-                self.assertEqual(item["suffix"], result[i].suffix)
-                self.assertEqual(item["ext"], result[i].ext)
-
-    def test_assets_returns_1_table(self):
-        assets = self._create_assets(
-        """<root xmlns:xlink="http://www.w3.org/1999/xlink">
-            <article-meta><article-id pub-id-type="publisher-id" specific-use="scielo-v3">v3</article-id></article-meta>
-            <table-wrap id="t01">
-               <label>Gráfico 1</label>
-               <caption>
-                  <title>Dominios compartidos por diputados y periodistas. Perfiles (junio 2018 – mayo 2019).</title>
-               </caption>
-               <graphic xlink:href="2318-0889-tinf-33-e200025-gt01.tif"/>
-               <attrib>Fuente: Elaboración propia (2020).</attrib>
-            </table-wrap>
-        </root>
-        """)
-        result = assets.items
-        nodes = assets._xml_tree.xpath(
-            ".//*[@xlink:href]",
-            namespaces={"xlink": "http://www.w3.org/1999/xlink"}
-            )
-        expected = [
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-gt01.tif",
-                "uri": '',
-                "node": nodes[0],
-                "tag": "table-wrap",
-                "id": "t01",
-                "content_type": "",
-                "suffix": "-gt01",
-                "ext": ".tif",
-            },
-        ]
-        self.assertEqual(expected[0]["uri"], result[0].uri)
-        self.assertEqual(expected[0]["xlink_href"], result[0].filename)
-        self.assertEqual(expected[0]["xlink_href"], result[0].xlink_href)
-        self.assertEqual(expected[0]["tag"], result[0].tag)
-        self.assertEqual(expected[0]["id"], result[0]._parent_node_with_id.get('id'))
-        self.assertEqual(expected[0]["content_type"], result[0].content_type)
-        self.assertEqual(expected[0]["suffix"], result[0].suffix)
-        self.assertEqual(expected[0]["ext"], result[0].ext)
+        self._check(
+            [
+                ("2318-0889-tinf-33-e200025-gf01.tif", "", "pkg-gf01.tif"),
+                ("2318-0889-tinf-33-e200025-gf02.tif", "", "pkg-gf02.tif"),
+                ("2318-0889-tinf-33-e200025-gt01.tif", "", "pkg-gt01.tif"),
+            ],
+            result,
+        )
 
     def test_assets_returns_other_elements(self):
-        assets = self._create_assets(
+        result = self._get_assets(
         """<root xmlns:xlink="http://www.w3.org/1999/xlink">
-            <article-meta>
-            <article-id pub-id-type="publisher-id"
-            specific-use="scielo-v3">v3</article-id>
-            </article-meta>
             <p>
                <inline-graphic xlink:href="2318-0889-tinf-33-e200025-g1.tif"/>
                <media xlink:href="2318-0889-tinf-33-e200025-g2.tif"/>
@@ -1075,130 +727,122 @@ class TestSPS_Assets(TestCase):
             </p>
         </root>
         """)
-        result = assets.items
-        nodes = assets._xml_tree.xpath(
-            ".//*[@xlink:href]",
-            namespaces={"xlink": "http://www.w3.org/1999/xlink"}
-            )
-        expected = [
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-g1.tif",
-                "node": nodes[0],
-                "id": 1,
-                "content_type": "",
-                "suffix": "-g1",
-                "ext": ".tif",
-            },
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-g2.tif",
-                "node": nodes[1],
-                "id": 2,
-                "content_type": "",
-                "suffix": "-g2",
-                "ext": ".tif",
-            },
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-g3.tif",
-                "node": nodes[2],
-                "id": 3,
-                "content_type": "",
-                "suffix": "-g3",
-                "ext": ".tif",
-            },
-            {
-                "xlink_href": "2318-0889-tinf-33-e200025-g4.tif",
-                "node": nodes[3],
-                "id": 4,
-                "content_type": "",
-                "suffix": "-g4",
-                "ext": ".tif",
-            },
-        ]
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertEqual(item["xlink_href"], result[i].xlink_href)
-                self.assertEqual(item["node"], result[i].asset_node)
-                self.assertEqual(item["id"], result[i]._id)
-                self.assertEqual(item["content_type"], result[i].content_type)
-                self.assertEqual(item["suffix"], result[i].suffix)
-                self.assertEqual(item["ext"], result[i].ext)
+        self._check(
+            [
+                ("2318-0889-tinf-33-e200025-g1.tif", "", "pkg-g1.tif"),
+                ("2318-0889-tinf-33-e200025-g2.tif", "", "pkg-g2.tif"),
+                ("2318-0889-tinf-33-e200025-g3.tif", "", "pkg-g3.tif"),
+                ("2318-0889-tinf-33-e200025-g4.tif", "", "pkg-g4.tif"),
+            ],
+            result,
+        )
 
-    def test_assets_returns_empty_list(self):
-        assets = self._create_assets(
+    def test_assets_remote_of_this_document(self):
+        result = self._get_assets(
         """<root xmlns:xlink="http://www.w3.org/1999/xlink">
-            <article-meta>
-            <article-id pub-id-type="publisher-id"
-            specific-use="scielo-v3">v3</article-id>
-            </article-meta>
             <p>
-               <inline-graphic xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g1.tif"/>
-               <media xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g2.tif"/>
-               <supplementary-material xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g3.tif"/>
-               <inline-supplementary-material xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g4.tif"/>
+               <inline-graphic xlink:href="http://internet.net/v3/a.tif"/>
+               <media xlink:href="http://internet.net/outro/b.tif"/>
             </p>
         </root>
         """)
-        result = assets.items
-        nodes = assets._xml_tree.xpath(
-            ".//*[@xlink:href]",
-            namespaces={"xlink": "http://www.w3.org/1999/xlink"}
-            )
-        expected = []
-        self.assertEqual(expected, result)
+        self._check([("http://internet.net/v3/a.tif", "http://internet.net/v3/a.tif", "pkg-g1.tif")], result)
 
-
-class TestRemoteToLocal(TestCase):
-
-    def _create_xml_sps(self, xml_text):
-        return SPS_Package(xml_text)
-
-    def test_remote_to_local(self):
-        xml_text = (
+    def test_assets_returns_empty_list(self):
+        result = self._get_assets(
         """<root xmlns:xlink="http://www.w3.org/1999/xlink">
-            <journal-meta>
-                <journal-id pub-id-type="pub-id">tinf</journal-id>
-                <issn pub-id-type="electronic">2318-0889</issn>
-            </journal-meta>
-            <article-meta>
-            <volume>33</volume>
-            <elocation-id>e200025</elocation-id>
-            <article-id pub-id-type="publisher-id" specific-use="scielo-v3">PIDV3</article-id>
-            </article-meta>
-            <fig id="f01">
-               <label>Gráfico 1</label>
-               <caption>
-                  <title>Dominios compartidos por diputados y periodistas. Perfiles (junio 2018 – mayo 2019).</title>
-               </caption>
-               <alternatives>
-               <graphic xlink:href="https://minio.scielo.br/bla/bal/PIDV3/2318-0889-tinf-33-e200025-gf01.tif"/>
-               <graphic xlink:href="https://minio.scielo.br/bla/bal/PIDV3/2318-0889-tinf-33-e200025-gf01.jpg"/>
-               <graphic xlink:href="https://minio.scielo.br/bla/bal/PIDV3/2318-0889-tinf-33-e200025-gf01.png"/>
-               </alternatives>
-               <attrib>Fuente: Elaboración propia (2020).</attrib>
-            </fig>
+            <p>
+               <inline-graphic xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g1.tif"/>
+               <media xlink:href="http://internet.net/2318-0889-tinf-33-e200025-g2.tif"/>
+            </p>
         </root>
         """)
-        xml_sps = self._create_xml_sps(xml_text)
-        xml_sps.assets.remote_to_local("2318-0889-tinf-33-e200025")
+        self.assertEqual([], result)
+
+
+PIN_XML = """<article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="en">
+<front><journal-meta><journal-id journal-id-type="publisher-id">abc</journal-id>
+<issn pub-type="ppub">1234-5678</issn><issn pub-type="epub">8765-4321</issn></journal-meta>
+<article-meta>
+<article-id pub-id-type="publisher-id" specific-use="scielo-v3">V3ID</article-id>
+<article-id pub-id-type="publisher-id" specific-use="scielo-v2">S1234-56782020000100123</article-id>
+<article-id pub-id-type="doi">10.1590/abc.2020.x01</article-id>
+{meta}
+</article-meta></front>
+<body>
+<fig id="f1"><graphic xlink:href="a.tif"/><alternatives><graphic xlink:href="https://x/V3ID/b.jpg" content-type="scielo-267x140"/></alternatives></fig>
+<p><inline-graphic xlink:href="c.png"/><ext-link xlink:href="https://www.scielo.br/x">x</ext-link> <ext-link xlink:href="mailto:a">m</ext-link></p>
+<supplementary-material id="s1" xlink:href="d.pdf"/>
+<fig-group id="fg1"><fig id="f2"><graphic xlink:href="e.jpg"/></fig></fig-group>
+<table-wrap id="t1"><alternatives><graphic xlink:href="t1.svg" content-type="svg"/></alternatives></table-wrap>
+</body></article>"""
+
+
+class TestPackageNamePins(TestCase):
+    """Fixa package_name, usado pelo sps_maker para nomear o pacote."""
+
+    def _name(self, meta):
+        return SPS_Package(PIN_XML.format(meta=meta)).package_name
+
+    def test_fpage_with_seq_and_suppl(self):
+        self.assertEqual(
+            "8765-4321-abc-09-03-s1-0005b",
+            self._name('<volume>9</volume><issue>3 suppl 1</issue><fpage seq="b">5</fpage>'),
+        )
+
+    def test_elocation_id(self):
+        self.assertEqual(
+            "8765-4321-abc-09-03-0e123",
+            self._name("<volume>9</volume><issue>3</issue><elocation-id>e123</elocation-id>"),
+        )
+
+    def test_order_from_pid_v2(self):
+        self.assertEqual(
+            "8765-4321-abc-09-s0-00123",
+            self._name("<volume>9</volume><issue>suppl</issue>"),
+        )
+
+    def test_order_from_other_id(self):
+        self.assertEqual(
+            "8765-4321-abc-09-00042",
+            self._name('<article-id pub-id-type="other">00042</article-id><volume>9</volume>'),
+        )
+
+    def test_without_order_raises(self):
+        xml = PIN_XML.replace("scielo-v2", "scielo-vx").format(meta="")
+        with self.assertRaises(TypeError):
+            SPS_Package(xml).package_name
+
+
+class TestAssetNamesPins(TestCase):
+    """Fixa os nomes dos assets usados pelo sps_maker."""
+
+    def setUp(self):
+        self.xml_sps = SPS_Package(PIN_XML.format(meta=""))
+
+    def test_assets_uris_and_names(self):
+        from packtools.sps import sps_maker
         expected = [
-            {
-                'uri': "",
-                'name': "2318-0889-tinf-33-e200025-gf01.tif"
-            },
-            {
-                'uri': "",
-                'name': "2318-0889-tinf-33-e200025-gf01.jpg"
-            },
-            {
-                'uri': "",
-                'name': "2318-0889-tinf-33-e200025-gf01.png"
-            },
+            {"uri": "a.tif", "name": "8765-4321-abc-00123-gf1.tif"},
+            {"uri": "https://x/V3ID/b.jpg", "name": "8765-4321-abc-00123-gf1-scielo-267x140.jpg"},
+            {"uri": "e.jpg", "name": "8765-4321-abc-00123-gfg1.jpg"},
+            {"uri": "e.jpg", "name": "8765-4321-abc-00123-gf2.jpg"},
+            {"uri": "t1.svg", "name": "8765-4321-abc-00123-gt1-svg.svg"},
+            {"uri": "c.png", "name": "8765-4321-abc-00123-g1.png"},
+            {"uri": "mailto:a", "name": "8765-4321-abc-00123-g2"},
+            {"uri": "d.pdf", "name": "8765-4321-abc-00123-g3.pdf"},
         ]
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertEqual(
-                    item['uri'], xml_sps.assets.items[i].uri
-                )
-                self.assertEqual(
-                    item['name'], xml_sps.assets.items[i].filename
-                )
+        self.assertEqual(expected, sps_maker._get_assets_uris_and_names(self.xml_sps))
+
+    def test_discover_asset_name(self):
+        from packtools.sps.models.sps_package import discover_asset_name
+        expected = {
+            "a.tif": "8765-4321-abc-00123-gf1.tif",
+            "b.jpg": "8765-4321-abc-00123-gf1-scielo-267x140.jpg",
+            "c.png": "8765-4321-abc-00123-g1.png",
+            "e.jpg": "8765-4321-abc-00123-gfg1.jpg",
+            "nada.jpg": "nada.jpg",
+        }
+        for name, value in expected.items():
+            with self.subTest(name):
+                self.assertEqual(value, discover_asset_name(self.xml_sps, "/p/" + name))
