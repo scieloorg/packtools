@@ -18,11 +18,27 @@ def get_aff_originals(xml_tree):
     return originals
 
 
+def add_name(author, contrib):
+    """FirstName e LastName ou, para <collab>, CollectiveName.
+
+    Com um nome só, ele vai em LastName e FirstName fica vazio (EmptyYN="Y")."""
+    if contrib.get("collab"):
+        add_text(author, "CollectiveName", contrib["collab"])
+        return
+    name = contrib.get("contrib_name", {})
+    first, last = name.get("given-names"), name.get("surname")
+    if not last:
+        first, last = None, first
+    if first:
+        add_text(author, "FirstName", first)
+    else:
+        ET.SubElement(author, "FirstName", EmptyYN="Y")
+    add_text(author, "LastName", last)
+
+
 def add_author(author_list, contrib, aff_originals):
     author = ET.SubElement(author_list, "Author")
-    name = contrib.get("contrib_name", {})
-    add_text(author, "FirstName", name.get("given-names"))
-    add_text(author, "LastName", name.get("surname"))
+    add_name(author, contrib)
     affiliations = [aff_originals[aff["id"]] for aff in contrib.get("affs") or []]
     for affiliation in affiliations:
         # com mais de uma afiliação, cada uma vai num <AffiliationInfo>
@@ -36,6 +52,9 @@ def add_author(author_list, contrib, aff_originals):
 def add_author_list(article, xml_tree):
     author_list = None
     for contrib in XMLContribs(xml_tree).contribs:
+        if not contrib.get("contrib_name") and not contrib.get("collab"):
+            # <anonymous/> ou contrib sem nome: não há o que declarar
+            continue
         if author_list is None:
             author_list = ET.SubElement(article, "AuthorList")
             aff_originals = get_aff_originals(xml_tree)
