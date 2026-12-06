@@ -64,3 +64,19 @@ class AddAbstractsTest(unittest.TestCase):
 
     def test_without_main_abstract(self):
         self.assertEqual("<Article/>", run(TRANS_ABSTRACT))
+
+    def test_label_without_colon_keeps_last_letter(self):
+        self.assertEqual(
+            '<Article><Abstract><AbstractText Label="OBJECTIVE">To evaluate.</AbstractText>'
+            '<AbstractText Label="MÉTODOS">Estudo.</AbstractText></Abstract></Article>',
+            run(
+                "<abstract><sec><title>Objective</title><p>To evaluate.</p></sec>"
+                "<sec><title>Métodos: </title><p>Estudo.</p></sec></abstract>"
+            ),
+        )
+
+    def test_sections_without_title(self):
+        self.assertEqual(
+            "<Article><Abstract>To analyze. A study.</Abstract></Article>",
+            run("<abstract><sec><p>To analyze.</p></sec><sec><p>A study.</p></sec></abstract>"),
+        )
