@@ -1,5 +1,4 @@
 def xml_pmc_ref(xml_tree):
     """Remove mixed-citation de cada ref, mantendo element-citation."""
-    refs = xml_tree.findall(".//ref")
-    for ref in refs:
-        ref.remove(ref.find("./mixed-citation"))
+    for mixed_citation in xml_tree.findall(".//ref/mixed-citation"):
+        mixed_citation.getparent().remove(mixed_citation)

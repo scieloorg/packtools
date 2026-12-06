@@ -219,3 +219,47 @@ class PmcAffTest(unittest.TestCase):
         obtained = ET.tostring(xml_tree, encoding="utf-8").decode("utf-8")
 
         self.assertEqual(obtained, expected)
+
+    def test_xml_pmc_aff_without_addr_line_and_country(self):
+        xml_tree = ET.fromstring(
+            '<article><aff id="aff1"><label>1</label>'
+            '<institution content-type="original">Universidade X, Brasil</institution>'
+            '<institution content-type="orgname">Universidade X</institution>'
+            '</aff></article>'
+        )
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(
+            ET.tostring(xml_tree, encoding="unicode"),
+            '<article><aff id="aff1"><label>1</label>Universidade X, Brasil</aff></article>',
+        )
+
+    def test_xml_pmc_aff_institution_inside_institution_wrap(self):
+        xml_tree = ET.fromstring(
+            '<article><aff id="aff1"><label>1</label>'
+            '<institution content-type="original">Universidade X, Brasil</institution>'
+            '<institution-wrap>'
+            '<institution content-type="orgname">Universidade X</institution>'
+            '<institution-id institution-id-type="ror">00987cb86</institution-id>'
+            '</institution-wrap>'
+            '<country country="BR">Brasil</country>'
+            '</aff></article>'
+        )
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(
+            ET.tostring(xml_tree, encoding="unicode"),
+            '<article><aff id="aff1"><label>1</label>Universidade X, Brasil'
+            '<institution-wrap>'
+            '<institution-id institution-id-type="ror">00987cb86</institution-id>'
+            '</institution-wrap></aff></article>',
+        )
+
+    def test_xml_pmc_aff_without_original_is_kept(self):
+        xml = (
+            '<article><aff id="aff1">'
+            '<institution content-type="orgname">Universidade X</institution>'
+            '<country country="BR">Brasil</country>'
+            '</aff></article>'
+        )
+        xml_tree = ET.fromstring(xml)
+        xml_pmc_aff(xml_tree)
+        self.assertEqual(ET.tostring(xml_tree, encoding="unicode"), xml)

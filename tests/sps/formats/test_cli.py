@@ -3,7 +3,7 @@ import re
 import tempfile
 from unittest import TestCase
 
-from packtools.sps.formats import cli, crossref, pubmed
+from packtools.sps.formats import cli, crossref, pmc, pubmed
 from packtools.sps.utils import xml_utils
 
 
@@ -40,6 +40,11 @@ class CliTest(TestCase):
     def test_pubmed(self):
         cli.main(["pubmed", "-i", XML, "--xml_pubmed", self.out])
         self.assertEqual(pubmed.pipeline_pubmed(xml_utils.get_xml_tree(XML)), self.read())
+
+    def test_pmc(self):
+        cli.main(["pmc", "-i", XML, "-o", self.out])
+        self.assertEqual(pmc.pipeline_pmc(xml_utils.get_xml_tree(XML)), self.read())
+        self.assertNotIn("<mixed-citation", self.read())
 
     def test_requires_format(self):
         with self.assertRaises(SystemExit):
