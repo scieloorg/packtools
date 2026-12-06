@@ -5,6 +5,25 @@ from packtools.sps.formats.pubmed.utils import add_text
 
 # (chave em ArticleIds.data, EIdType/IdType no PubMed)
 ID_TYPES = (("v2", "pii"), ("doi", "doi"))
+# @article-type (SPS) -> PublicationType (vocabulário do PubMed); os demais: Journal Article
+PUBLICATION_TYPES = {
+    "article-commentary": "Comment",
+    "case-report": "Case Reports",
+    "clinical-trial": "Clinical Trial",
+    "correction": "Published Erratum",
+    "data-article": "Dataset",
+    "editorial": "Editorial",
+    "expression-of-concern": "Expression of Concern",
+    "guideline": "Guideline",
+    "interview": "Interview",
+    "letter": "Letter",
+    "news": "News",
+    "partial-retraction": "Retraction of Publication",
+    "reply": "Letter",
+    "retraction": "Retraction of Publication",
+    "review-article": "Review",
+    "systematic-review": "Systematic Review",
+}
 
 
 def add_article_title(article, titles):
@@ -40,7 +59,7 @@ def add_languages(article, texts):
 
 def add_publication_type(article, article_type):
     if article_type is not None:
-        add_text(article, "PublicationType", article_type.replace("-", " ").title())
+        add_text(article, "PublicationType", PUBLICATION_TYPES.get(article_type, "Journal Article"))
 
 
 def add_article_id_list(article, ids):
