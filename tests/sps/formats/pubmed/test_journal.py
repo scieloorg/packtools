@@ -59,11 +59,11 @@ class AddJournalTest(unittest.TestCase):
 
     def test_pub_date_without_day(self):
         self.assertEqual(
-            '<Article><Journal><PubDate PubStatus="epublish">'
+            '<Article><Journal><Volume>37</Volume><PubDate PubStatus="epublish">'
             "<Year>2023</Year><Month>01</Month></PubDate></Journal></Article>",
             journal(
                 '<article-meta><pub-date date-type="pub">'
-                "<month>01</month><year>2023</year></pub-date></article-meta>"
+                "<month>01</month><year>2023</year></pub-date><volume>37</volume></article-meta>"
             ),
         )
 
@@ -80,5 +80,25 @@ class AddJournalTest(unittest.TestCase):
             journal(
                 '<article-meta><pub-date pub-type="epub-ppub">'
                 "<month>04</month><year>2014</year></pub-date></article-meta>"
+            ),
+        )
+
+    def test_ahead_of_print_without_volume_and_issue(self):
+        self.assertEqual(
+            '<Article><Journal><PubDate PubStatus="aheadofprint">'
+            "<Year>2023</Year><Month>01</Month><Day>06</Day></PubDate></Journal></Article>",
+            journal(
+                '<article-meta><pub-date date-type="pub">'
+                "<day>06</day><month>01</month><year>2023</year></pub-date></article-meta>"
+            ),
+        )
+
+    def test_journal_title_is_the_nlm_title_abbreviation(self):
+        self.assertEqual(
+            "<Article><Journal><JournalTitle>Rev Saude Publica</JournalTitle></Journal></Article>",
+            journal(
+                '<journal-meta><journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id>'
+                '<journal-title-group><abbrev-journal-title abbrev-type="publisher">Rev. Saúde Pública'
+                "</abbrev-journal-title></journal-title-group></journal-meta>"
             ),
         )
