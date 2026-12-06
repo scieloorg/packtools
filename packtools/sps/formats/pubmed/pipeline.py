@@ -1,7 +1,7 @@
 """Monta o XML PubMed (<ArticleSet><Article>) a partir do XML SciELO."""
 from lxml import etree as ET
 
-from packtools.sps.formats.pubmed.abstract import xml_pubmed_abstract, xml_pubmed_other_abstract
+from packtools.sps.formats.pubmed.abstract import add_abstracts
 from packtools.sps.formats.pubmed.article import (
     add_article_id_list,
     add_article_title,
@@ -14,7 +14,7 @@ from packtools.sps.formats.pubmed.article import (
 from packtools.sps.formats.pubmed.authors import add_author_list
 from packtools.sps.formats.pubmed.history import add_history
 from packtools.sps.formats.pubmed.journal import add_journal
-from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
+from packtools.sps.formats.pubmed.object_list import add_object_list
 from packtools.sps.formats.pubmed.references import (
     xml_pubmed_citations,
     xml_pubmed_title_reference_list,
@@ -52,9 +52,8 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     add_publication_type(xml_pubmed, main.main_article_type)
     add_article_id_list(xml_pubmed, ids)
     add_history(xml_pubmed, dates)
-    xml_pubmed_abstract(xml_pubmed, xml_tree)
-    xml_pubmed_other_abstract(xml_pubmed, xml_tree)
-    xml_pubmed_object_list(xml_pubmed, xml_tree)
+    add_abstracts(xml_pubmed, xml_tree)
+    add_object_list(xml_pubmed, xml_tree)
     xml_pubmed_title_reference_list(xml_pubmed, xml_tree)
     xml_pubmed_citations(xml_pubmed, xml_tree)
     return ET.tostring(article_set, pretty_print=pretty_print, encoding="unicode", doctype=DOCTYPE)
