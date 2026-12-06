@@ -1,7 +1,7 @@
 import unittest
 from lxml import etree as ET
 
-from packtools.sps.formats.pmc import xml_pmc_ref
+from packtools.sps.formats.pmc.ref import xml_pmc_ref
 
 
 class PmcRefTest(unittest.TestCase):
