@@ -1,19 +1,8 @@
 from lxml import etree as ET
 
 from packtools.sps.formats.crossref.head import add_head, doi_batch
-from packtools.sps.formats.crossref.journal import (
-    xml_crossref_body_pipe,
-    xml_crossref_journal_pipe,
-    xml_crossref_journal_metadata_pipe,
-    xml_crossref_journal_title_pipe,
-    xml_crossref_abbreviated_journal_title_pipe,
-    xml_crossref_issn_pipe,
-    xml_crossref_journal_issue_pipe,
-    xml_crossref_pubdate_pipe,
-    xml_crossref_journal_volume_pipe,
-    xml_crossref_volume_pipe,
-    xml_crossref_issue_pipe,
-)
+from packtools.sps.formats.crossref.journal import add_journal_issue, add_journal_metadata
+from packtools.sps.formats.crossref.utils import add
 from packtools.sps.formats.crossref.journal_article import (
     xml_crossref_journal_article_pipe,
     xml_crossref_article_titles_pipe,
@@ -47,17 +36,9 @@ from packtools.sps.formats.crossref.citations import (
 def pipeline_crossref(xml_tree, data, pretty_print=True):
     xml_crossref = doi_batch()
     add_head(xml_crossref, data)
-    xml_crossref_body_pipe(xml_crossref)
-    xml_crossref_journal_pipe(xml_crossref)
-    xml_crossref_journal_metadata_pipe(xml_crossref)
-    xml_crossref_journal_title_pipe(xml_crossref, xml_tree)
-    xml_crossref_abbreviated_journal_title_pipe(xml_crossref, xml_tree)
-    xml_crossref_issn_pipe(xml_crossref, xml_tree)
-    xml_crossref_journal_issue_pipe(xml_crossref)
-    xml_crossref_pubdate_pipe(xml_crossref, xml_tree)
-    xml_crossref_journal_volume_pipe(xml_crossref)
-    xml_crossref_volume_pipe(xml_crossref, xml_tree)
-    xml_crossref_issue_pipe(xml_crossref, xml_tree)
+    journal = add(add(xml_crossref, "body"), "journal")
+    add_journal_metadata(journal, xml_tree)
+    add_journal_issue(journal, xml_tree)
     xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
     xml_crossref_article_titles_pipe(xml_crossref, xml_tree)
     xml_crossref_article_contributors_pipe(xml_crossref, xml_tree)
