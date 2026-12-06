@@ -1,8 +1,9 @@
 # coding: utf-8
 from lxml import etree as ET
 
+from packtools.sps.utils.xml_utils import get_node_without_subtag
+
 from packtools.sps.models import (
-    aff,
     article_abstract,
     article_and_subarticles,
     article_contribs,
@@ -306,13 +307,15 @@ def add_last_name(author_reg, author_tag):
 
 
 def get_affiliations(author_reg, xml_tree):
-    affiliations = aff.AffiliationExtractor(xml_tree).get_affiliation_dict(subtag=False)
-    affiliation_list = []
-    for item in author_reg.get("affs"):
-        affiliation_list.append(
-            affiliations.get(item.get("id"), {}).get("institution", {})[0].get("original")
-        )
-    return affiliation_list
+    # texto de institution[@content-type="original"] dos <aff> filhos do
+    # primeiro article-meta, front-stub e contrib-group
+    originals = {}
+    for xpath in (".//article-meta", ".//front-stub", ".//contrib-group"):
+        parent = xml_tree.find(xpath)
+        for node in [] if parent is None else parent.findall("aff"):
+            original = node.find('institution[@content-type="original"]')
+            originals[node.get("id")] = get_node_without_subtag(original) or ""
+    return [originals[item.get("id")] for item in author_reg.get("affs")]
 
 
 def add_affiliations(affiliations, author_tag):

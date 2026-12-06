@@ -72,7 +72,7 @@ class FulltextAffiliationsValidation:
     def validate_translated_affiliations(self):
         for item in self.fulltext_affs.translations:
             validator = FulltextAffiliationsValidation(
-                item.node, self.translation_params
+                item, self.translation_params
             )
             yield from validator.validate()
 
@@ -127,7 +127,7 @@ class FulltextAffiliationsValidation:
             Validation results for each affiliation and translation
         """
         for item in self.fulltext_affs.not_translations:
-            validator = FulltextAffiliationsValidation(item.node, self.params)
+            validator = FulltextAffiliationsValidation(item, self.params)
             yield from validator.validate()
 
     def validate_response_affiliations(self):
@@ -140,7 +140,7 @@ class FulltextAffiliationsValidation:
             Validation results for each affiliation and translation
         """
         for item in self.fulltext_affs.responses:
-            validator = FulltextAffiliationsValidation(item.node, self.params)
+            validator = FulltextAffiliationsValidation(item, self.params)
             yield from validator.validate()
 
     def validate(self):
