@@ -72,3 +72,13 @@ class AddJournalTest(unittest.TestCase):
             "<Article><Journal/></Article>",
             journal("<journal-meta/><article-meta/>"),
         )
+
+    def test_pub_date_from_collection_date_when_there_is_no_epub(self):
+        self.assertEqual(
+            '<Article><Journal><PubDate PubStatus="ppublish">'
+            "<Year>2014</Year><Month>04</Month></PubDate></Journal></Article>",
+            journal(
+                '<article-meta><pub-date pub-type="epub-ppub">'
+                "<month>04</month><year>2014</year></pub-date></article-meta>"
+            ),
+        )
