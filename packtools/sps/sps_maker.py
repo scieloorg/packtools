@@ -135,7 +135,7 @@ def _get_xml_sps_from_path(xml_path):
 def _get_assets_uris_and_names(xml_sps):
     uris_and_filenames = []
 
-    for asset in xml_sps.assets.items:
+    for asset in xml_sps.assets:
         uris_and_filenames.append({
             "uri": asset.uri or asset.xlink_href,
             "name": asset.get_name(xml_sps.package_name),
@@ -287,7 +287,7 @@ def _get_canonical_files_paths(xml_sps, paths):
 
         elif k == 'assets':
             for v in paths[k]:
-                # We use the information inside sps_package.assets.items to discover each asset's name
+                # We use the information inside sps_package.assets to discover each asset's name
                 target = sps_package.discover_asset_name(xml_sps, v)
                 new_paths.append(file_utils.copy_file(v, target))
 
