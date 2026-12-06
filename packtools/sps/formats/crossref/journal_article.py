@@ -3,6 +3,7 @@ from copy import deepcopy
 from lxml import etree as ET
 
 from packtools.sps.formats.crossref.abstract import abstracts
+from packtools.sps.formats.crossref.citations import citation_list
 from packtools.sps.formats.crossref.contributors import contributors
 from packtools.sps.formats.crossref.crossmark import crossmark
 from packtools.sps.formats.crossref.doi_data import add_doi_data
@@ -99,6 +100,7 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
     if crossmark_node is not None:
         # com crossmark, o ai:program vai em crossmark/custom_metadata
         add(crossmark_node, "custom_metadata").append(license_program)
+    citations = citation_list(xml_tree)
 
     for text in items:
         lang = text["lang"]
@@ -113,3 +115,5 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
         journal_article.append(deepcopy(crossmark_node if crossmark_node is not None else license_program))
         _add_relations(journal_article, text, items, titles)
         add_doi_data(journal_article, text["doi"], pid, lang)
+        if citations is not None:
+            journal_article.append(deepcopy(citations))
