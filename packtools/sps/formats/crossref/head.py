@@ -8,11 +8,13 @@ from packtools.sps.formats.crossref.utils import add
 NSMAP = {
     "ai": "http://www.crossref.org/AccessIndicators.xsd",
     "jats": "http://www.ncbi.nlm.nih.gov/JATS1",
+    "rel": "http://www.crossref.org/relations.xsd",
     "xsi": "http://www.w3.org/2001/XMLSchema-instance",
     "xml": "http://www.w3.org/XML/1998/namespace",
 }
-SCHEMA = "http://www.crossref.org/schema/4.4.0"
-SCHEMA_LOCATION = f"{SCHEMA} http://www.crossref.org/schemas/crossref4.4.0.xsd"
+VERSION = "5.5.0"
+SCHEMA = f"http://www.crossref.org/schema/{VERSION}"
+SCHEMA_LOCATION = f"{SCHEMA} https://data.crossref.org/schemas/crossref{VERSION}.xsd"
 
 
 def get_timestamp():
@@ -24,9 +26,9 @@ def get_doi_batch_id():
 
 
 def doi_batch():
-    """Raiz do depósito: <doi_batch>, com os namespaces e o schema 4.4.0."""
+    """Raiz do depósito: <doi_batch>, com os namespaces e o schema da Crossref."""
     root = ET.Element("doi_batch", nsmap=NSMAP)
-    root.set("version", "4.4.0")
+    root.set("version", VERSION)
     root.set("xmlns", SCHEMA)
     root.set(f"{{{NSMAP['xsi']}}}schemaLocation", SCHEMA_LOCATION)
     return root
