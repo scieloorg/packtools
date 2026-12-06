@@ -1,0 +1,137 @@
+from unittest import TestCase
+
+from lxml import etree as ET
+
+from packtools.sps.formats.crossref.journal_article import access_indicators, add_journal_articles, texts
+from packtools.sps.models.dates import ArticleDates
+
+AI = "{http://www.crossref.org/AccessIndicators.xsd}"
+REL = "{http://www.crossref.org/relations.xsd}"
+
+XML = (
+    '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">'
+    "<front><article-meta>"
+    '<article-id specific-use="scielo-v2" pub-id-type="publisher-id">S0103-21002017000400333</article-id>'
+    '<article-id pub-id-type="doi">10.1590/1982-0194201700050</article-id>'
+    "<title-group><article-title>Título em <italic>português</italic></article-title></title-group>"
+    "<contrib-group>"
+    '<contrib contrib-type="author"><name><surname>Silva</surname><given-names>Ana</given-names></name></contrib>'
+    "</contrib-group>"
+    '<pub-date date-type="pub" publication-format="electronic"><day>13</day><month>05</month><year>2018</year></pub-date>'
+    '<pub-date date-type="collection" publication-format="electronic"><year>2017</year></pub-date>'
+    "<fpage>333</fpage><lpage>342</lpage>"
+    "<permissions>"
+    '<license license-type="open-access" xlink:href="https://creativecommons.org/licenses/by/4.0/" xml:lang="pt">'
+    "<license-p>CC BY</license-p></license>"
+    "</permissions>"
+    "<abstract><p>Resumo.</p></abstract>"
+    "</article-meta></front>"
+    '<sub-article article-type="translation" id="s1" xml:lang="en">'
+    "<front-stub>"
+    '<article-id pub-id-type="doi">10.1590/1982-0194201700050.en</article-id>'
+    "<title-group><article-title>Title in English</article-title></title-group>"
+    "</front-stub>"
+    "</sub-article>"
+    '<sub-article article-type="translation" id="s2" xml:lang="es">'
+    "<front-stub><title-group><article-title>Título en español</article-title></title-group></front-stub>"
+    "</sub-article>"
+    '<sub-article article-type="reviewer-report" id="s3" xml:lang="pt"><front-stub/></sub-article>'
+    "</article>"
+)
+
+
+def tostring(node):
+    return ET.tostring(node, encoding="unicode")
+
+
+class TextsTest(TestCase):
+    def test_article_and_translations_with_doi(self):
+        self.assertEqual(
+            [("pt", "10.1590/1982-0194201700050"), ("en", "10.1590/1982-0194201700050.en")],
+            [(item["lang"], item["doi"]) for item in texts(ET.fromstring(XML))],
+        )
+
+
+class AccessIndicatorsTest(TestCase):
+    def test_access_indicators(self):
+        program = access_indicators(ET.fromstring(XML))
+        self.assertEqual("AccessIndicators", program.get("name"))
+        self.assertEqual(
+            [
+                (f"{AI}free_to_read", None, None),
+                (f"{AI}license_ref", "vor", "https://creativecommons.org/licenses/by/4.0/"),
+                (f"{AI}license_ref", "am", "https://creativecommons.org/licenses/by/4.0/"),
+                (f"{AI}license_ref", "tdm", "https://creativecommons.org/licenses/by/4.0/"),
+            ],
+            [(e.tag, e.get("applies_to"), e.text) for e in program],
+        )
+
+    def test_without_license(self):
+        program = access_indicators(ET.fromstring('<article><front><article-meta/></front></article>'))
+        self.assertEqual([f"{AI}free_to_read"], [e.tag for e in program])
+
+
+class AddJournalArticlesTest(TestCase):
+    def setUp(self):
+        xml_tree = ET.fromstring(XML)
+        self.journal = ET.Element("journal")
+        add_journal_articles(self.journal, xml_tree, ArticleDates(xml_tree))
+        self.pt, self.en = self.journal.findall("journal_article")
+
+    def test_one_journal_article_per_text_with_doi(self):
+        self.assertEqual(
+            [{"language": "pt", "publication_type": "full_text"}, {"language": "en", "publication_type": "full_text"}],
+            [dict(item.attrib) for item in self.journal],
+        )
+
+    def test_children_in_schema_order(self):
+        self.assertEqual(
+            [
+                "titles", "contributors", "{http://www.ncbi.nlm.nih.gov/JATS1}abstract",
+                "publication_date", "pages", "publisher_item", f"{AI}program", f"{REL}program", "doi_data",
+            ],
+            [child.tag for child in self.pt],
+        )
+
+    def test_titles(self):
+        self.assertEqual("<titles><title>Título em português</title></titles>", tostring(self.pt.find("titles")))
+        self.assertEqual(
+            "<titles><title>Title in English</title>"
+            '<original_language_title language="pt">Título em português</original_language_title>'
+            "</titles>",
+            tostring(self.en.find("titles")),
+        )
+
+    def test_publication_date_is_the_article_date(self):
+        self.assertEqual(
+            '<publication_date media_type="online"><month>05</month><day>13</day><year>2018</year></publication_date>',
+            tostring(self.en.find("publication_date")),
+        )
+
+    def test_pages_and_publisher_item_in_every_journal_article(self):
+        for journal_article in (self.pt, self.en):
+            self.assertEqual(
+                "<pages><first_page>333</first_page><last_page>342</last_page></pages>",
+                tostring(journal_article.find("pages")),
+            )
+            self.assertEqual(
+                '<publisher_item><identifier id_type="pii">S0103-21002017000400333</identifier></publisher_item>',
+                tostring(journal_article.find("publisher_item")),
+            )
+
+    def test_translation_relations(self):
+        def relation(journal_article):
+            item = journal_article.find(f"{REL}program/{REL}related_item")
+            node = item.find(f"{REL}intra_work_relation")
+            return item.findtext(f"{REL}description"), node.get("relationship-type"), node.text
+
+        self.assertEqual(
+            ("Title in English", "hasTranslation", "10.1590/1982-0194201700050.en"), relation(self.pt)
+        )
+        self.assertEqual(
+            ("Título em português", "isTranslationOf", "10.1590/1982-0194201700050"), relation(self.en)
+        )
+
+    def test_doi_data(self):
+        self.assertEqual("10.1590/1982-0194201700050.en", self.en.findtext("doi_data/doi"))
+        self.assertTrue(self.en.findtext("doi_data/resource").endswith("tlng=en"))
