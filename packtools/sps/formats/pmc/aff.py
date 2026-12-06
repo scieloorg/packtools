@@ -4,22 +4,15 @@ def xml_pmc_aff(xml_tree):
     institution[@content-type='original'], posto depois do label.
     aff sem institution original fica como está.
     """
-    affs = xml_tree.findall(".//aff")
-    for aff in affs:
+    for aff in xml_tree.findall(".//aff"):
         original = aff.find("./institution[@content-type='original']")
         if original is None:
             continue
-        aff_institution = original.text
-
-        for institution in aff.findall(".//institution"):
-            institution.getparent().remove(institution)
-
-        for node in aff.findall("./addr-line") + aff.findall("./country"):
-            aff.remove(node)
-
-        node_label = aff.find("./label")
-
-        if node_label is not None:
-            node_label.tail = aff_institution
+        text = original.text
+        for node in aff.xpath(".//institution | ./addr-line | ./country"):
+            node.getparent().remove(node)
+        label = aff.find("./label")
+        if label is None:
+            aff.text = text
         else:
-            aff.text = aff_institution
+            label.tail = text
