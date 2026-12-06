@@ -114,3 +114,13 @@ class AddAuthorListTest(unittest.TestCase):
             "<Article/>",
             author_list('<contrib-group><contrib contrib-type="author"><anonymous/></contrib></contrib-group>'),
         )
+
+    def test_suffix(self):
+        self.assertEqual(
+            "<Article><AuthorList><Author><FirstName>Antonio</FirstName><LastName>Pazin</LastName>"
+            "<Suffix>Filho</Suffix></Author></AuthorList></Article>",
+            author_list(
+                '<contrib-group><contrib contrib-type="author"><name><surname>Pazin</surname>'
+                "<given-names>Antonio</given-names><suffix>Filho</suffix></name></contrib></contrib-group>"
+            ),
+        )
