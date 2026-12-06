@@ -1,65 +1,23 @@
 from lxml import etree as ET
 
+from packtools.sps.formats.crossref.citations import xml_crossref_article_citations_pipe
+from packtools.sps.formats.crossref.crossmark import xml_crossref_crossmark_pipe
 from packtools.sps.formats.crossref.head import add_head, doi_batch
 from packtools.sps.formats.crossref.journal import add_journal_issue, add_journal_metadata
+from packtools.sps.formats.crossref.journal_article import add_journal_articles
 from packtools.sps.formats.crossref.utils import add
-from packtools.sps.formats.crossref.journal_article import (
-    xml_crossref_journal_article_pipe,
-    xml_crossref_article_titles_pipe,
-    xml_crossref_article_pubdate_pipe,
-    xml_crossref_pages_pipe,
-    xml_crossref_pid_pipe,
-    xml_crossref_elocation_pipe,
-    xml_crossref_permissions_pipe,
-    xml_crossref_program_related_item_pipe,
-)
-from packtools.sps.formats.crossref.contributors import (
-    xml_crossref_article_contributors_pipe,
-)
-from packtools.sps.formats.crossref.abstract import (
-    xml_crossref_article_abstract_pipe,
-)
-from packtools.sps.formats.crossref.doi_data import (
-    xml_crossref_doi_data_pipe,
-    xml_crossref_doi_pipe,
-    xml_crossref_resource_pipe,
-    xml_crossref_collection_pipe,
-)
-from packtools.sps.formats.crossref.crossmark import (
-    xml_crossref_crossmark_pipe,
-)
-from packtools.sps.formats.crossref.citations import (
-    xml_crossref_article_citations_pipe,
-)
 from packtools.sps.models import dates
 
 
 def pipeline_crossref(xml_tree, data, pretty_print=True):
+    """XML de depósito na Crossref (schema 5.5.0), como str."""
     xml_crossref = doi_batch()
     add_head(xml_crossref, data)
     journal = add(add(xml_crossref, "body"), "journal")
     article_dates = dates.ArticleDates(xml_tree)
     add_journal_metadata(journal, xml_tree)
     add_journal_issue(journal, xml_tree, article_dates)
-    xml_crossref_journal_article_pipe(xml_crossref, xml_tree)
-    xml_crossref_article_titles_pipe(xml_crossref, xml_tree)
-    xml_crossref_article_contributors_pipe(xml_crossref, xml_tree)
-    xml_crossref_article_abstract_pipe(xml_crossref, xml_tree)
-    xml_crossref_article_pubdate_pipe(xml_crossref, xml_tree)
-    xml_crossref_pages_pipe(xml_crossref, xml_tree)
-    xml_crossref_pid_pipe(xml_crossref, xml_tree)
-    xml_crossref_elocation_pipe(xml_crossref, xml_tree)
-    xml_crossref_permissions_pipe(xml_crossref, xml_tree)
-    xml_crossref_program_related_item_pipe(xml_crossref, xml_tree)
-    xml_crossref_doi_data_pipe(xml_crossref)
-    xml_crossref_doi_pipe(xml_crossref, xml_tree)
-    xml_crossref_resource_pipe(xml_crossref, xml_tree)
-    xml_crossref_collection_pipe(xml_crossref, xml_tree)
+    add_journal_articles(journal, xml_tree, article_dates)
     xml_crossref_crossmark_pipe(xml_crossref, xml_tree, data)
     xml_crossref_article_citations_pipe(xml_crossref, xml_tree)
-
-    xml_tree = ET.ElementTree(xml_crossref)
-    return ET.tostring(xml_tree, pretty_print=pretty_print, encoding="utf-8").decode(
-        "utf-8"
-    )
-
+    return ET.tostring(xml_crossref, pretty_print=pretty_print, encoding="utf-8").decode("utf-8")
