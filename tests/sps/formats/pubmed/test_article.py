@@ -93,6 +93,16 @@ class PagesTest(unittest.TestCase):
     def test_without_elocation_id(self):
         self.assertEqual("<Article/>", run(add_pages, "<front><article-meta/></front>"))
 
+    def test_fpage_and_lpage(self):
+        self.assertEqual(
+            '<Article><FirstPage LZero="save">206</FirstPage><LastPage>215</LastPage></Article>',
+            run(
+                add_pages,
+                "<front><article-meta><fpage>206</fpage><lpage>215</lpage>"
+                "<elocation-id>e1</elocation-id></article-meta></front>",
+            ),
+        )
+
 
 class ELocationIdTest(unittest.TestCase):
     def test_pii_and_doi(self):
