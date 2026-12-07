@@ -4,6 +4,7 @@ from lxml import etree
 
 from packtools.sps.validation.funding_group import (
     FundingGroupValidation,
+    award_id_numbers,
     looks_like_award_ids,
 )
 from packtools.sps.validation.xml_validations import validate_funding_data
@@ -42,6 +43,89 @@ class LooksLikeAwardIdsTest(unittest.TestCase):
 
     def test_doi_is_not_award_id(self):
         self.assertEqual([], looks_like_award_ids("https://doi.org/10.1590/123456", ["/", ".", "-"]))
+
+
+class SameFormTest(unittest.TestCase):
+    """O número do texto e o de <award-id> são comparados na mesma forma (#1498)."""
+
+    SPECIAL = ["/", ".", "-"]
+
+    def test_unicode_dashes_become_hyphen(self):
+        self.assertEqual(
+            ["2023/12231-90", "E-26/210.942/2024", "443302/2020-1"],
+            looks_like_award_ids(
+                "FAPESP (grant 2023/12231\u201390). FAPERJ (E\u201426/210.942/2024); CNPq 443302/2020\u20111",
+                self.SPECIAL,
+            ),
+        )
+
+    def test_semicolon_separates_contract_numbers(self):
+        expected = ["2012/50157-0", "2018/13076-9"]
+        self.assertEqual(expected, award_id_numbers("2012/50157-0;2018/13076-9", self.SPECIAL))
+        self.assertEqual(expected, looks_like_award_ids("FAPESP (2012/50157-0;2018/13076-9)", self.SPECIAL))
+
+    def test_comma_separates_only_two_contract_numbers(self):
+        expected = ["2012/50157-0", "2018/13076-9"]
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9,", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,,2018/13076-9", self.SPECIAL))
+        self.assertEqual(
+            expected, looks_like_award_ids("FAPESP (2012/50157-0,2018/13076-9), CNPq.", self.SPECIAL)
+        )
+        self.assertEqual(["1118/2024"], looks_like_award_ids("Edital 1,118/2024", self.SPECIAL))
+
+    def test_award_id_numbers(self):
+        for award_id, expected in (
+            ("2023/12231\u201390", ["2023/12231-90"]),
+            ("PQ 309102/2022-7", ["309102/2022-7"]),
+            ("#2012/50157-0 and 2018/13076-9", ["2012/50157-0", "2018/13076-9"]),
+            ("001", ["001"]),
+            ("1,118/2024", ["1118/2024"]),
+            ("", []),
+        ):
+            with self.subTest(award_id=award_id):
+                self.assertEqual(expected, award_id_numbers(award_id, self.SPECIAL))
+
+    def missing(self, award_id, text):
+        results = problems(
+            validate(
+                "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+                f"<award-id>{award_id}</award-id></award-group></funding-group>",
+                back=f'<fn-group><fn fn-type="financial-disclosure"><p>{text}</p></fn></fn-group>',
+            )
+        )
+        return [r for r in results if r["title"] == "award-id"]
+
+    def test_award_id_written_differently_from_text_is_not_missing(self):
+        for award_id, text in (
+            ("2023/12231\u201390", "FAPESP (grant 2023/12231\u201390)."),
+            ("2023/12231-90", "FAPESP (grant 2023/12231\u201390)."),
+            ("E\u201426/210.942/2024", "FAPERJ, E-26/210.942/2024."),
+            ("PQ 309102/2022-7", "CNPq (PQ 309102/2022-7)."),
+            ("2012/50157-0;2018/13076-9", "FAPESP (2012/50157-0 and 2018/13076-9)."),
+            ("NCS2022_013", "ANID (NCS2022_013)."),
+        ):
+            with self.subTest(award_id=award_id, text=text):
+                self.assertEqual([], self.missing(award_id, text))
+
+    def test_number_absent_from_award_id_is_still_reported(self):
+        results = self.missing("2023/12231\u201390", "FAPESP 2023/12231\u201390 and 2019/24215\u20132.")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
+        self.assertEqual(
+            'Line 5: <p> mentions "2019/24215-2", which looks like a contract number, but there is no '
+            "<award-id>2019/24215-2</award-id>",
+            result["message"],
+        )
+        self.assertEqual(
+            "If it is a contract number, add <award-group><funding-source>name of the funding "
+            "institution</funding-source><award-id>2019/24215-2</award-id></award-group> inside "
+            "<funding-group>. If it is not, no change is needed",
+            result["advice"],
+        )
 
 
 class FundingGroupTest(unittest.TestCase):
