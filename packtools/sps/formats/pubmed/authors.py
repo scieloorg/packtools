@@ -10,17 +10,24 @@ from packtools.sps.utils.xml_utils import get_node_without_subtag
 AUTHOR_TYPES = (None, "author")
 
 
-def get_aff_originals(xml_tree):
-    """{id: texto de institution[@content-type="original"]} de todos os <aff>,
-    com os espaços e quebras de linha normalizados.
+def get_affiliations(xml_tree):
+    """{id: (texto, [(Source, id)])} de todos os <aff>.
 
+    texto: o de institution[@content-type="original"], com os espaços e
+    quebras de linha normalizados; ids: os institution-id do <aff>, com
+    Source = institution-id-type em maiúsculas (ROR, ISNI...).
     Com id repetido (article e sub-article), fica o primeiro."""
-    originals = {}
+    affiliations = {}
     for node in xml_tree.xpath(".//aff[@id]"):
         original = node.find('institution[@content-type="original"]')
-        text = get_node_without_subtag(original) or ""
-        originals.setdefault(node.get("id"), " ".join(text.split()))
-    return originals
+        text = " ".join((get_node_without_subtag(original) or "").split())
+        ids = [
+            (item.get("institution-id-type").upper(), item.text.strip())
+            for item in node.iterfind(".//institution-id")
+            if item.get("institution-id-type") and item.text and item.text.strip()
+        ]
+        affiliations.setdefault(node.get("id"), (text, ids))
+    return affiliations
 
 
 def add_name(author, contrib):
@@ -42,16 +49,29 @@ def add_name(author, contrib):
     add_text(author, "Suffix", name.get("suffix"))
 
 
-def add_author(author_list, contrib, aff_originals):
+def add_affiliations(author, affiliations):
+    """Affiliation direto no autor, se é uma só e sem identificador; senão,
+    um <AffiliationInfo> (Affiliation, Identifier*) para cada.
+
+    affiliations: [(texto, [(Source, id)])]."""
+    if len(affiliations) == 1 and not affiliations[0][1]:
+        add_text(author, "Affiliation", affiliations[0][0])
+        return
+    for text, ids in affiliations:
+        info = ET.SubElement(author, "AffiliationInfo")
+        add_text(info, "Affiliation", text)
+        for source, value in ids:
+            add_text(info, "Identifier", value, Source=source)
+
+
+def add_author(author_list, contrib, affiliations):
+    """affiliations: get_affiliations."""
     author = ET.SubElement(author_list, "Author")
     add_name(author, contrib)
-    affiliations = [
-        aff_originals[xref["rid"]] for xref in contrib.get("contrib_xref") or [] if xref["rid"] in aff_originals
-    ]
-    for affiliation in affiliations:
-        # com mais de uma afiliação, cada uma vai num <AffiliationInfo>
-        parent = ET.SubElement(author, "AffiliationInfo") if len(affiliations) > 1 else author
-        add_text(parent, "Affiliation", affiliation)
+    add_affiliations(
+        author,
+        [affiliations[xref["rid"]] for xref in contrib.get("contrib_xref") or [] if xref["rid"] in affiliations],
+    )
     orcid = contrib.get("contrib_ids", {}).get("orcid")
     if orcid:
         add_text(author, "Identifier", "http://orcid.org/" + orcid, Source="orcid")
@@ -71,5 +91,5 @@ def add_author_list(article, xml_tree):
             continue
         if author_list is None:
             author_list = ET.SubElement(article, "AuthorList")
-            aff_originals = get_aff_originals(xml_tree)
-        add_author(author_list, contrib, aff_originals)
+            affiliations = get_affiliations(xml_tree)
+        add_author(author_list, contrib, affiliations)
