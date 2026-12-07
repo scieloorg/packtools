@@ -4,6 +4,7 @@ from packtools.sps.formats.pmc.aff import xml_pmc_aff
 from packtools.sps.formats.pmc.contrib import xml_pmc_contrib
 from packtools.sps.formats.pmc.data_availability import xml_pmc_data_availability
 from packtools.sps.formats.pmc.fn import xml_pmc_fn
+from packtools.sps.formats.pmc.ids import xml_pmc_ids
 from packtools.sps.formats.pmc.license import ALI, xml_pmc_license
 from packtools.sps.formats.pmc.ref import xml_pmc_ref
 from packtools.sps.formats.pmc.version import xml_pmc_version
@@ -17,6 +18,7 @@ def pipeline_pmc(xml_tree, pretty_print=True):
     xml_pmc_fn(root)
     xml_pmc_data_availability(root)
     xml_pmc_contrib(root)
+    xml_pmc_ids(root)
     if xml_pmc_license(root):
         # declara xmlns:ali uma vez, na raiz
         ET.cleanup_namespaces(root, top_nsmap={"ali": ALI}, keep_ns_prefixes=list(root.nsmap))
