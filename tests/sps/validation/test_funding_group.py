@@ -178,6 +178,21 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("CRITICAL", results[0]["response"])
         self.assertEqual("Line 3: <funding-group> does not have <funding-statement>", results[0]["message"])
         self.assertEqual(
+            "Add <funding-statement> inside <funding-group>. The text originally marked in a note or in "
+            "the acknowledgments that contains support, funding or a negative funding statement must be "
+            'replicated in <funding-statement>. Texts found: <fn fn-type="financial-disclosure">: "Apoio CNPq."',
+            results[0]["advice"],
+        )
+
+    def test_missing_funding_statement_without_funding_texts(self):
+        results = problems(
+            validate(
+                "<funding-group><award-group><funding-source>CNPq</funding-source>"
+                "</award-group></funding-group>",
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual(
             "Add <funding-statement>This study was funded by ...</funding-statement> inside <funding-group>",
             results[0]["advice"],
         )
@@ -197,12 +212,13 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("funding-statement", result["title"])
         self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
         self.assertEqual(
-            "Line 3: The text of <funding-statement> does not match any acknowledgment or funding note of the document",
+            "Line 3: <funding-statement> does not match the funding texts of the document",
             result["message"],
         )
         self.assertEqual(
-            "Check that <funding-statement> has the funding text of the document, for example: "
-            "<funding-statement>Financiado pela FAPESP processo 2022/12345-6</funding-statement>",
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            'Texts found: <fn fn-type="financial-disclosure">: "Financiado pela FAPESP processo 2022/12345-6"',
             result["advice"],
         )
 
@@ -228,6 +244,99 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("Line 3: <title> is not allowed in <funding-group>", results[1]["message"])
         self.assertEqual("Remove <title> from <funding-group>", results[1]["advice"])
         self.assertEqual("/article/front/article-meta/funding-group/title", results[1]["xpath"])
+
+
+class FundingStatementCombinedTextsTest(unittest.TestCase):
+    """<funding-statement> com o texto de <ack>, da nota ou dos dois juntos (#1499)."""
+
+    ACK = "The authors would like to thank the support of the Brazilian National Research Council."
+    FUNDING = (
+        "This study was supported by Fundação de Amparo à Pesquisa do Estado de São Paulo "
+        "(FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+    )
+    BACK = (
+        f"<ack><title>Acknowledgements</title><p>{ACK}</p></ack>"
+        '<fn-group><fn fn-type="financial-disclosure"><label>Funding:</label>'
+        f"<p>{FUNDING}</p></fn></fn-group>"
+    )
+    FOUND = f'<ack>: "{ACK}"; <fn fn-type="financial-disclosure">: "{FUNDING}"'
+
+    def statement_results(self, statement):
+        results = validate(
+            "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+            "<award-id>04/08142-0</award-id></award-group>"
+            f"<funding-statement>{statement}</funding-statement></funding-group>",
+            back=self.BACK,
+        )
+        return [r for r in results if r["title"] == "funding-statement"]
+
+    def test_ack_and_financial_disclosure_sps_example_8(self):
+        statement = (
+            f"{self.ACK}<bold>Funding:</bold>This study was supported in part by Coordenação de "
+            "Aperfeiçoamento de Pessoal de Nível Superior (Capes - Brasília,Brazil), Fundação de "
+            "Amparo à Pesquisa do Estado de São Paulo (FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+        )
+        (result,) = self.statement_results(statement)
+        self.assertEqual("OK", result["response"])
+        self.assertIsNone(result["advice"])
+
+    def test_financial_disclosure_and_ack(self):
+        (result,) = self.statement_results(f"{self.FUNDING}. {self.ACK}")
+        self.assertEqual("OK", result["response"])
+
+    def test_only_ack(self):
+        (result,) = self.statement_results(self.ACK)
+        self.assertEqual("OK", result["response"])
+
+    def test_unrelated_statement_lists_the_texts_found(self):
+        (result,) = self.statement_results("Outro texto completamente diferente")
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
+        self.assertEqual(
+            "Line 3: <funding-statement> does not match the funding texts of the document",
+            result["message"],
+        )
+        self.assertEqual(
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            f"Texts found: {self.FOUND}",
+            result["advice"],
+        )
+
+    def test_missing_statement_lists_the_texts_found(self):
+        (result,) = problems(
+            validate(
+                "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+                "<award-id>04/08142-0</award-id></award-group></funding-group>",
+                back=self.BACK,
+            )
+        )
+        self.assertEqual("/article/front/article-meta/funding-group", result["xpath"])
+        self.assertEqual(
+            "Add <funding-statement> inside <funding-group>. The text originally marked in a note or in "
+            "the acknowledgments that contains support, funding or a negative funding statement must be "
+            f"replicated in <funding-statement>. Texts found: {self.FOUND}",
+            result["advice"],
+        )
+
+    def test_texts_of_the_sub_article(self):
+        results = problems(
+            validate(
+                "",
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<front-stub><funding-group><award-group><funding-source>FAPESP</funding-source>"
+                    "<award-id>04/08142-0</award-id></award-group>"
+                    "<funding-statement>Outro texto</funding-statement></funding-group></front-stub>\n"
+                    f"<back><ack><p>{self.ACK}</p></ack></back></sub-article>"
+                ),
+            )
+        )
+        (result,) = [r for r in results if r["title"] == "funding-statement"]
+        self.assertEqual(("sub-article", "s1", "en"), (result["parent"], result["parent_id"], result["parent_lang"]))
+        self.assertEqual(7, result["line"])
+        self.assertTrue(result["advice"].endswith(f'Texts found: <ack>: "{self.ACK}"'))
 
 
 class AwardGroupTest(unittest.TestCase):
