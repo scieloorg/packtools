@@ -10,6 +10,7 @@ from packtools.sps.formats.pubmed.article import (
     add_pages,
     add_publication_type,
     add_vernacular_title,
+    get_title_nodes,
 )
 from packtools.sps.formats.pubmed.authors import add_author_list
 from packtools.sps.formats.pubmed.history import add_history
@@ -19,7 +20,6 @@ from packtools.sps.formats.pubmed.references import add_reference_list
 from packtools.sps.formats.pubmed.statements import add_coi_statement, add_copyright_information
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
 from packtools.sps.models.article_ids import ArticleIds
-from packtools.sps.models.article_titles import ArticleTitles
 from packtools.sps.models.dates import ArticleDates
 from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
 
@@ -35,7 +35,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     dates = ArticleDates(xml_tree)
     main = ArticleAndSubArticles(xml_tree)
     ids = ArticleIds(xml_tree).data
-    titles = ArticleTitles(xml_tree).article_title_dict
+    titles = get_title_nodes(xml_tree)
 
     article_set = ET.Element("ArticleSet")
     article = ET.SubElement(article_set, "Article")
