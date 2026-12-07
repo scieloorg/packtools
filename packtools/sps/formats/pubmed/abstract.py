@@ -26,11 +26,15 @@ def abstract_element(tag, abstract, **attribs):
 
 
 def add_abstracts(article, xml_tree):
+    """Abstract com o resumo principal e um OtherAbstract para cada um dos
+    demais (trans-abstract e resumos dos sub-articles) em outro idioma.
+
+    Fica de fora o resumo sem idioma (OtherAbstract/@Language é obrigatório)."""
     abstracts = get_abstracts(xml_tree)
     main = next(abstracts)
     if main is None:
         return
     article.append(abstract_element("Abstract", main["abstract"]))
     for item in abstracts:
-        if item["lang"] != main["lang"]:
+        if item["lang"] not in (main["lang"], None):
             article.append(abstract_element("OtherAbstract", item["abstract"], Language=item["lang"]))
