@@ -9,6 +9,7 @@ from packtools.sps.formats.pmc.ids import xml_pmc_ids
 from packtools.sps.formats.pmc.license import ALI, xml_pmc_license
 from packtools.sps.formats.pmc.pub_date import xml_pmc_pub_date
 from packtools.sps.formats.pmc.ref import xml_pmc_ref
+from packtools.sps.formats.pmc.related_article import xml_pmc_related_article
 from packtools.sps.formats.pmc.version import xml_pmc_version
 
 
@@ -21,6 +22,7 @@ def pipeline_pmc(xml_tree, pretty_print=True):
     xml_pmc_data_availability(root)
     xml_pmc_contrib(root)
     xml_pmc_article_type(root)
+    xml_pmc_related_article(root)
     xml_pmc_pub_date(root)
     xml_pmc_ids(root)
     if xml_pmc_license(root):
