@@ -6,7 +6,7 @@ from packtools.sps.formats.pmc import pipeline_pmc
 from packtools.sps.formats.pmc.version import DOCTYPE
 
 XML = (
-    '<article xmlns:xlink="http://www.w3.org/1999/xlink" dtd-version="1.1">'
+    '<article xmlns:xlink="http://www.w3.org/1999/xlink" dtd-version="1.1" article-type="rapid-communication">'
     '<front><article-meta>'
     '<contrib-group><contrib><contrib-id contrib-id-type="orcid">0000-0003-0843-6485</contrib-id></contrib></contrib-group>'
     '<aff id="aff1"><label>1</label>'
@@ -15,6 +15,7 @@ XML = (
     '<addr-line><named-content content-type="city">São Paulo</named-content></addr-line>'
     '<country country="BR">Brasil</country>'
     '</aff>'
+    '<pub-date pub-type="epub-ppub"><year>2020</year></pub-date>'
     '<permissions><license xlink:href="http://creativecommons.org/licenses/by/4.0/"><license-p>CC BY</license-p></license></permissions>'
     '</article-meta></front>'
     '<back><ref-list><ref id="B1">'
@@ -28,10 +29,11 @@ XML = (
 
 EXPECTED = (
     DOCTYPE + "\n"
-    '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ali="http://www.niso.org/schemas/ali/1.0/" dtd-version="1.3">'
+    '<article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:ali="http://www.niso.org/schemas/ali/1.0/" dtd-version="1.3" article-type="brief-report">'
     '<front><article-meta>'
     '<contrib-group><contrib><contrib-id contrib-id-type="orcid">http://orcid.org/0000-0003-0843-6485</contrib-id></contrib></contrib-group>'
     '<aff id="aff1"><label>1</label>Universidade X, São Paulo, Brasil</aff>'
+    '<pub-date date-type="collection" publication-format="electronic"><year>2020</year></pub-date>'
     '<permissions><ali:free_to_read/><license xlink:href="https://creativecommons.org/licenses/by/4.0/">'
     '<ali:license_ref>https://creativecommons.org/licenses/by/4.0/</ali:license_ref><license-p>CC BY</license-p></license></permissions>'
     '</article-meta></front>'
@@ -40,7 +42,7 @@ EXPECTED = (
     '<mixed-citation>Autor. Título. 2020.</mixed-citation>'
     '</citation-alternatives></ref></ref-list>'
     '<sec sec-type="data-availability"><title>Dados</title><p>Sob pedido.</p></sec>'
-    '<fn-group><fn fn-type="coi-statement"><p>Nenhum.</p></fn></fn-group></back>'
+    '<fn-group><fn fn-type="coi-statement" id="fn1"><p>Nenhum.</p></fn></fn-group></back>'
     '</article>'
 )
 
