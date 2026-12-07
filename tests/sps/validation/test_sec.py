@@ -132,35 +132,138 @@ class SecTypeTest(unittest.TestCase):
 
 
 class SecContentTest(unittest.TestCase):
-    def test_sec_without_p(self):
+    """Seções comuns: ao menos um <p> ou uma subseção <sec> (#1497)."""
+
+    def test_sec_without_p_or_subsection(self):
         results = problems(validate('<sec sec-type="results"><title>Results</title><fig id="f1"/></sec>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("sec content", results[0]["title"])
-        self.assertEqual("WARNING", results[0]["response"])
+        result = results[0]
+        self.assertEqual("sec content", result["title"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/body/sec", result["xpath"])
         self.assertEqual(
-            'Line 3: <sec sec-type="results"> has no paragraph (<p>)', results[0]["message"]
+            'Line 3: The section <sec sec-type="results"> has 0 paragraphs <p> and 0 subsections <sec>;'
+            " expected at least one paragraph or one subsection",
+            result["message"],
         )
         self.assertEqual(
-            "Mark the text of the section with <p> after <title>. Example: <p>Text of the section.</p>",
-            results[0]["advice"],
+            "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>",
+            result["advice"],
         )
+        self.assertEqual("at least one paragraph <p> or one subsection <sec>", result["expected_value"])
+        self.assertEqual("0 <p>, 0 <sec>", result["got_value"])
+
+    def test_sec_with_only_list(self):
+        results = problems(
+            validate(
+                "<sec><title>Highlights</title>"
+                '<list list-type="bullet"><list-item><p>Item.</p></list-item></list></sec>'
+            )
+        )
+        self.assertEqual(["sec content"], [r["title"] for r in results])
+
+    def test_sec_with_paragraph(self):
+        results = titled(validate("<sec><title>Intro</title><p>Text.</p></sec>"), "sec content")
+        self.assertEqual(1, len(results))
+        self.assertEqual("OK", results[0]["response"])
+        self.assertEqual(
+            "Line 3: Got 1 <p>, 0 <sec>, expected at least one paragraph <p> or one subsection <sec>",
+            results[0]["message"],
+        )
+        self.assertIsNone(results[0]["advice"])
 
     def test_sec_with_subsections_only(self):
         results = validate(
-            "<sec><title>Methods</title><sec><title>Sample</title><p>Text.</p></sec></sec>"
+            '<sec sec-type="methods"><title>Methodology</title>'
+            "<sec><title>Methodology in Science</title><p>Text.</p></sec></sec>"
         )
         self.assertEqual([], problems(results))
-        self.assertEqual(1, len(titled(results, "sec content")))
+        content = titled(results, "sec content")
+        self.assertEqual(
+            ["/article/body/sec", "/article/body/sec/sec"], [r["xpath"] for r in content]
+        )
+        self.assertEqual("0 <p>, 1 <sec>", content[0]["got_value"])
 
-    def test_supplementary_material_section_without_p(self):
+    def test_sec_with_only_supplementary_material_is_not_supplementary_section(self):
+        # <supplementary-material> fora de sec-type="supplementary-material"
+        # não substitui <p> nem <sec>
         results = validate(
             back=(
-                '<sec sec-type="supplementary-material"><title>Supplementary Material</title>'
+                "<sec><title>Appendix</title>"
                 '<supplementary-material id="suppl1"><label>PDF</label></supplementary-material>'
                 "</sec>"
             )
         )
+        self.assertEqual(["sec content"], [r["title"] for r in problems(results)])
+        self.assertEqual([], titled(results, "supplementary material sec content"))
+
+
+class SecSupplementaryMaterialContentTest(unittest.TestCase):
+    """<sec sec-type="supplementary-material">: um item para cada material (#1497)."""
+
+    def test_section_with_item_and_without_p(self):
+        results = validate(
+            back=(
+                '<sec sec-type="supplementary-material"><title>Supplementary Materials</title>'
+                '<supplementary-material id="suppl1"><label>PDF File</label></supplementary-material>'
+                "</sec>"
+            )
+        )
         self.assertEqual([], problems(results))
+        content = titled(results, "supplementary material sec content")
+        self.assertEqual(1, len(content))
+        self.assertEqual(
+            "Line 4: Got 1 <supplementary-material>, expected one <supplementary-material> for each supplementary item",
+            content[0]["message"],
+        )
+        self.assertEqual([], titled(results, "sec content"))
+
+    def test_item_inside_paragraph_is_counted(self):
+        results = validate(
+            back=(
+                '<sec sec-type="supplementary-material"><title>Supplementary Material</title>'
+                "<p>Supplementary material accompanies this paper.</p>"
+                '<p><supplementary-material id="suppl1"><label>Figure S1</label></supplementary-material></p>'
+                "</sec>"
+            )
+        )
+        self.assertEqual([], problems(results))
+        content = titled(results, "supplementary material sec content")
+        self.assertEqual("1 <supplementary-material>", content[0]["got_value"])
+
+    def test_section_with_only_paragraph(self):
+        results = problems(
+            validate(
+                back=(
+                    '<sec sec-type="supplementary-material"><title>Supplementary Material</title>'
+                    "<p>Available at https://www.scielo.br/.</p></sec>"
+                )
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("supplementary material sec content", result["title"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual("/article/back/sec", result["xpath"])
+        self.assertEqual(
+            'Line 4: The supplementary material section <sec sec-type="supplementary-material"> has 0'
+            " <supplementary-material>; expected one for each supplementary item",
+            result["message"],
+        )
+        self.assertEqual(
+            "Mark each supplementary item with <supplementary-material> inside this section",
+            result["advice"],
+        )
+        self.assertEqual("one <supplementary-material> for each supplementary item", result["expected_value"])
+        self.assertEqual("0 <supplementary-material>", result["got_value"])
+
+    def test_section_with_title_only(self):
+        results = problems(
+            validate(back='<sec sec-type="supplementary-material"><title>Supplementary Materials</title></sec>')
+        )
+        self.assertEqual(["supplementary material sec content"], [r["title"] for r in results])
 
 
 class SecInSubArticlesTest(unittest.TestCase):

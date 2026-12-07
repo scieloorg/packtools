@@ -134,29 +134,54 @@ def validate_sec_transcript_has_id(sec, rules):
     return None
 
 
-def validate_sec_has_paragraph(sec, rules):
+def validate_sec_supplementary_material_has_items(sec, rules):
     """
-    A seção deve ter ao menos um ``<p>``. Não se aplica a seção que só tem
-    subseções e a ``<sec sec-type="supplementary-material">`` com
-    ``<supplementary-material>``, que dispensa parágrafos.
+    ``<sec sec-type="supplementary-material">`` deve ter um
+    ``<supplementary-material>`` para cada item suplementar; um ``<p>`` sozinho
+    não basta. Conta também o item marcado dentro de um ``<p>`` da seção.
     """
-    if sec.find("sec") is not None:
+    if "supplementary-material" not in sec_types(sec):
         return None
-    if "supplementary-material" in sec_types(sec) and sec.find("supplementary-material") is not None:
+    count = len(sec.xpath("supplementary-material | p/supplementary-material"))
+    return result(
+        sec,
+        title="supplementary material sec content",
+        item="sec",
+        sub_item="supplementary-material",
+        validation_type="exist",
+        is_valid=count > 0,
+        error_level=rules["content_error_level"],
+        expected="one <supplementary-material> for each supplementary item",
+        obtained=f"{count} <supplementary-material>",
+        problem=N_("The supplementary material section {element} has {count} <supplementary-material>; expected one for each supplementary item"),
+        advice=N_("Mark each supplementary item with <supplementary-material> inside this section"),
+        params={"count": count},
+    )
+
+
+def validate_sec_has_paragraph_or_subsection(sec, rules):
+    """
+    As demais ``<sec>`` devem ter ao menos um parágrafo ``<p>`` ou uma
+    subseção ``<sec>``. A seção de material suplementar é validada por
+    ``validate_sec_supplementary_material_has_items``.
+    """
+    if "supplementary-material" in sec_types(sec):
         return None
-    count = len(sec.findall("p"))
+    paragraph_count = len(sec.findall("p"))
+    sub_sec_count = len(sec.findall("sec"))
     return result(
         sec,
         title="sec content",
         item="sec",
         sub_item="p",
         validation_type="exist",
-        is_valid=count > 0,
+        is_valid=paragraph_count > 0 or sub_sec_count > 0,
         error_level=rules["content_error_level"],
-        expected="<p>",
-        obtained=f"{count} paragraphs",
-        problem=N_("{element} has no paragraph (<p>)"),
-        advice=N_("Mark the text of the section with <p> after <title>. Example: <p>Text of the section.</p>"),
+        expected="at least one paragraph <p> or one subsection <sec>",
+        obtained=f"{paragraph_count} <p>, {sub_sec_count} <sec>",
+        problem=N_("The section {element} has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"),
+        advice=N_("Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"),
+        params={"paragraph_count": paragraph_count, "sub_sec_count": sub_sec_count},
     )
 
 
@@ -177,7 +202,8 @@ def validate_sec_has_title(sec, rules):
 def validate_sec(sec, rules):
     """
     Valida uma ``<sec>``: título, valores, formato e combinações de
-    ``@sec-type``, ``@id`` de transcrição e presença de parágrafo.
+    ``@sec-type``, ``@id`` de transcrição e conteúdo (parágrafo ou
+    subseção; itens da seção de material suplementar).
     """
     responses = (
         validate_sec_has_title(sec, rules),
@@ -185,7 +211,8 @@ def validate_sec(sec, rules):
         validate_sec_type_combined_format(sec, rules),
         validate_sec_type_non_combinable_is_alone(sec, rules),
         validate_sec_transcript_has_id(sec, rules),
-        validate_sec_has_paragraph(sec, rules),
+        validate_sec_supplementary_material_has_items(sec, rules),
+        validate_sec_has_paragraph_or_subsection(sec, rules),
     )
     yield from (response for response in responses if response)
 
