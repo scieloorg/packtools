@@ -10,6 +10,7 @@ class DoiBatchTest(TestCase):
     def test_doi_batch(self):
         expected = (
             '<doi_batch xmlns:ai="http://www.crossref.org/AccessIndicators.xsd" '
+            'xmlns:fr="http://www.crossref.org/fundref.xsd" '
             'xmlns:jats="http://www.ncbi.nlm.nih.gov/JATS1" '
             'xmlns:rel="http://www.crossref.org/relations.xsd" '
             'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="5.5.0" '
