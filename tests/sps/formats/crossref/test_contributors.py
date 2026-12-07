@@ -54,5 +54,47 @@ class ContributorsTest(TestCase):
             ET.tostring(contributors(ET.fromstring(XML)), encoding="unicode"),
         )
 
+    def test_suffix_roles_without_repetition_departments_and_anonymous(self):
+        xml_tree = ET.fromstring(
+            '<article xml:lang="pt"><front><article-meta>'
+            "<contrib-group>"
+            '<contrib contrib-type="author">'
+            "<name><surname>Lima</surname><given-names>José</given-names><suffix>Jr.</suffix></name>"
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">Concepção</role>'
+            '<role specific-use="reviewer">Revisor</role>'
+            "<role>Outro papel</role>"
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">Conceptualization</role>'
+            '<xref ref-type="aff" rid="aff1">1</xref>'
+            "</contrib>"
+            '<contrib contrib-type="reviewer"><anonymous/>'
+            '<role content-type="https://credit.niso.org/contributor-roles/validation/">Validação</role>'
+            "</contrib>"
+            "</contrib-group>"
+            '<aff id="aff1">'
+            '<institution content-type="orgname">Universidade</institution>'
+            '<institution content-type="orgdiv1">Faculdade</institution>'
+            '<institution content-type="orgdiv2">Departamento</institution>'
+            "</aff>"
+            "</article-meta></front></article>"
+        )
+        self.assertEqual(
+            "<contributors>"
+            '<person_name contributor_role="author" sequence="first">'
+            "<given_name>José</given_name><surname>Lima</surname><suffix>Jr.</suffix>"
+            '<role type="conceptualization" vocab="credit"/>'
+            '<role type="reviewer" vocab="crossref"/>'
+            "<affiliations><institution>"
+            "<institution_name>Universidade</institution_name>"
+            "<institution_department>Faculdade</institution_department>"
+            "<institution_department>Departamento</institution_department>"
+            "</institution></affiliations>"
+            "</person_name>"
+            '<anonymous contributor_role="reviewer" sequence="additional">'
+            '<role type="validation" vocab="credit"/>'
+            "</anonymous>"
+            "</contributors>",
+            ET.tostring(contributors(xml_tree), encoding="unicode"),
+        )
+
     def test_without_contributors(self):
         self.assertIsNone(contributors(ET.fromstring('<article xml:lang="pt"><front><article-meta/></front></article>')))
