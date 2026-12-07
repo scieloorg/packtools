@@ -679,6 +679,42 @@ class I18nTest(unittest.TestCase):
                 result = Context().run(validate)
                 self.assertEqual(advice, result["advice"])
 
+    def test_catalogs_translate_award_id_content(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group><award-group>"
+            "<funding-source>FAPESP</funding-source>"
+            "<award-id>2012/50157-0; 2018/13076-9</award-id><award-id/>"
+            "</award-group></funding-group></article-meta></front></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <award-id> tem 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato em um <award-id> próprio: 2012/50157-0, 2018/13076-9",
+                "Marque o número de contrato em <award-id> ou remova o elemento",
+            ),
+            "es": (
+                "Línea 1: <award-id> tiene 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato en su propio <award-id>: 2012/50157-0, 2018/13076-9",
+                "Marque el número de contrato en <award-id> o elimine el elemento",
+            ),
+        }
+        for locale, (message, advice, empty_advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "award-id content"
+                    ]
+
+                many, empty = Context().run(validate)
+                self.assertEqual(message, many["message"])
+                self.assertEqual(advice, many["advice"])
+                self.assertEqual(empty_advice, empty["advice"])
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
