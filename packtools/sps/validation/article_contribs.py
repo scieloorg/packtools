@@ -764,10 +764,27 @@ def validate_orcid_is_unique(xmltree, rules):
             )
 
 
+# Problema e orientação para @id/@rid de <contrib> do subartigo que repete
+# um valor do artigo principal. A unicidade é regra do @id, não do @rid.
+REPEATED_IN_SUB_ARTICLE = {
+    "id": (
+        N_("The @id of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"),
+        N_('Each @id must be unique in the XML. Use another value, for example "{example}"'),
+    ),
+    "rid": (
+        N_("The @rid of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"),
+        N_('Use another value, for example "{example}"'),
+    ),
+}
+
+
 def validate_sub_article_contrib_ids_are_unique(xmltree, rules):
     """
     ``@id`` e ``@rid`` de ``<contrib>`` de ``<sub-article>``/``<response>``
     não podem repetir os de ``<contrib>`` do artigo principal.
+
+    Vale para todo ``<contrib>`` (pessoa ou ``<collab>``) e todo tipo de
+    subartigo, não só para ``<collab>`` em tradução.
     """
     root = root_of(xmltree)
     in_article = {}
@@ -792,14 +809,13 @@ def validate_sub_article_contrib_ids_are_unique(xmltree, rules):
                     validation_type="uniqueness",
                     is_valid=False,
                     error_level=rules["subarticle_collab_id_error_level"],
-                    problem=N_('{element} uses {attribute}="{value}", which is already used by <contrib> of the main article (line {lines})'),
-                    advice=N_('Use in {document} a value different from the one of the main article. Example: {attribute}="{value}-{suffix}"'),
+                    problem=REPEATED_IN_SUB_ARTICLE[attribute][0],
+                    advice=REPEATED_IN_SUB_ARTICLE[attribute][1],
                     params={
-                        "attribute": attribute,
                         "value": value,
                         "lines": original.sourceline,
                         "document": start_tag(doc),
-                        "suffix": doc.get("id") or "s1",
+                        "example": f"{value}-{doc.get('id') or 's1'}",
                     },
                     expected=f"{attribute} different from the main article",
                     obtained=value,
