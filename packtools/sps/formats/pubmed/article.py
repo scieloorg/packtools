@@ -1,7 +1,9 @@
 """Dados do artigo: títulos, páginas, ELocationID, idiomas, tipo de publicação e ids."""
 from lxml import etree as ET
 
-from packtools.sps.formats.pubmed.utils import add_text
+from packtools.sps.formats.pubmed.utils import add_formatted_text, add_text
+
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 # (chave em ArticleIds.data, EIdType/IdType no PubMed)
 ID_TYPES = (("v2", "pii"), ("doi", "doi"))
@@ -26,13 +28,33 @@ PUBLICATION_TYPES = {
 }
 
 
+def get_title_nodes(xml_tree):
+    """{idioma: nó do título}: article-title, trans-title e títulos das traduções.
+
+    Mesma precedência de ArticleTitles.article_title_dict; lê os nós porque o
+    model entrega o título com as subtags como texto."""
+    root = xml_tree.getroot() if hasattr(xml_tree, "getroot") else xml_tree
+    parents = [
+        (root, root.find(".//article-meta//article-title")),
+        *((group, group.find("trans-title")) for group in root.xpath(".//article-meta//trans-title-group")),
+        *(
+            (sub_article, sub_article.find(".//front-stub//article-title"))
+            for sub_article in root.xpath(".//sub-article[@article-type='translation']")
+        ),
+    ]
+    nodes = {parent.get(XML_LANG): node for parent, node in parents if node is not None}
+    nodes.pop(None, None)
+    return nodes
+
+
 def add_article_title(article, titles):
-    """titles: ArticleTitles.article_title_dict."""
-    add_text(article, "ArticleTitle", titles.get("en", {}).get("text"))
+    """titles: get_title_nodes."""
+    add_formatted_text(article, "ArticleTitle", titles.get("en"))
 
 
 def add_vernacular_title(article, titles, main_lang):
-    add_text(article, "VernacularTitle", titles.get(main_lang, {}).get("text"))
+    """titles: get_title_nodes."""
+    add_formatted_text(article, "VernacularTitle", titles.get(main_lang))
 
 
 def add_pages(article, issue):
