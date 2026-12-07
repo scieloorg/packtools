@@ -43,7 +43,7 @@ HISTORY = (
 
 class CrossmarkTest(TestCase):
     def test_crossmark(self):
-        node = build(PUB_DATE + HISTORY + related("correction-forward", "10.1590/erratum"))
+        node = build(PUB_DATE + HISTORY + related("corrected-article", "10.1590/erratum"))
         self.assertEqual(
             "<crossmark>"
             "<crossmark_version>1</crossmark_version>"
@@ -96,6 +96,12 @@ class CrossmarkTest(TestCase):
     def test_none_without_mappable_related_article(self):
         self.assertIsNone(build(PUB_DATE))
         self.assertIsNone(build(PUB_DATE + related("commentary-article", "10.1590/c")))
+
+    def test_none_with_forward_related_article(self):
+        # correction-forward está no artigo corrigido e aponta a errata: não é atualização dele
+        for article_type in ("correction-forward", "retraction-forward", "partial-retraction-forward"):
+            with self.subTest(article_type):
+                self.assertIsNone(build(PUB_DATE + HISTORY + related(article_type, "10.1590/errata")))
 
     def test_none_without_date(self):
         self.assertIsNone(build(related("corrected-article", "10.1590/c")))
