@@ -650,6 +650,62 @@ class I18nTest(unittest.TestCase):
                 result = Context().run(validate)
                 self.assertEqual(adv_text, result["adv_text"])
 
+    def test_catalogs_translate_date_format_advice(self):
+        # #1511: a quantidade de dígitos vem antes da palavra "dígitos"
+        expected = {
+            "pt_BR": 'Complete <{tag} date-type="{date_type}"><{label}> com {number} dígitos',
+            "es": 'Complete <{tag} date-type="{date_type}"><{label}> con {number} dígitos',
+        }
+        msgid = 'Complete <{tag} date-type="{date_type}"><{label}> with {number}-digits'
+        for locale, msgstr in expected.items():
+            with self.subTest(locale=locale):
+                translation = gettext.translation(
+                    i18n.DOMAIN, i18n.LOCALE_DIR, languages=[locale]
+                )
+                self.assertEqual(msgstr, translation.gettext(msgid))
+
+    def test_catalogs_translate_date_part_format(self):
+        from packtools.sps.validation.dates import (
+            DEFAULT_RULES,
+            validate_date_parts_format_and_value,
+        )
+
+        xmltree = etree.fromstring(
+            '<article>\n<pub-date date-type="pub">'
+            "<day>5</day><month>01</month><year>2024</year></pub-date></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 2: O conteúdo "5" de <day> não segue o formato DD',
+                'Corrija "5" seguindo o formato DD. Exemplo: 15',
+            ),
+            "es": (
+                'Línea 2: El contenido "5" de <day> no sigue el formato DD',
+                'Corrija "5" siguiendo el formato DD. Ejemplo: 15',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(
+                        validate_date_parts_format_and_value(
+                            xmltree.find("pub-date"), DEFAULT_RULES
+                        )
+                    )
+
+                results = Context().run(validate)
+                self.assertEqual(
+                    ["year format", "month format", "day format"],
+                    [item["title"] for item in results],
+                )
+                day = results[2]
+                self.assertEqual("CRITICAL", day["response"])
+                self.assertEqual(message, day["message"])
+                self.assertEqual(advice, day["advice"])
+                self.assertEqual(2, day["line"])
+
     def test_spanish_catalog_translates_parameterized_validator_template(self):
         xmltree = etree.fromstring(
             """
