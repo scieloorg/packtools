@@ -15,6 +15,8 @@ Valida, em ``<article-meta>`` e no ``<front-stub>`` de cada
   devem estar em algum ``<award-id>``.
 """
 
+from itertools import permutations
+
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.similarity_utils import most_similar, similarity
@@ -39,13 +41,14 @@ DEFAULT_RULES = {
     "award_id_consistency_error_level": "WARNING",
 }
 
-# parágrafos em que o financiamento costuma ser declarado
+# onde o financiamento costuma ser declarado: a marca (citada na
+# orientação) e os parágrafos
 FUNDING_TEXT_KINDS = (
-    ".//back//ack//p",
-    './/fn[@fn-type="financial-disclosure"]/p',
-    './/fn[@fn-type="supported-by"]/p',
+    ("<ack>", ".//back//ack//p"),
+    ('<fn fn-type="supported-by">', './/fn[@fn-type="supported-by"]/p'),
+    ('<fn fn-type="financial-disclosure">', './/fn[@fn-type="financial-disclosure"]/p'),
 )
-FUNDING_TEXTS = " | ".join(FUNDING_TEXT_KINDS)
+FUNDING_TEXTS = " | ".join(xpath for _, xpath in FUNDING_TEXT_KINDS)
 
 
 # ---------------------------------------------------------------------------
@@ -213,38 +216,75 @@ def validate_award_id_consistent_with_funding_source(award_group, rules):
 # ---------------------------------------------------------------------------
 
 
+def funding_paragraphs(document):
+    """
+    Para cada tipo de texto de financiamento do documento (agradecimentos,
+    notas ``supported-by`` e ``financial-disclosure``), a marca e os
+    parágrafos, sem espaços extras.
+    """
+    kinds = []
+    for tag, xpath in FUNDING_TEXT_KINDS:
+        paragraphs = [node_text(node) for node in own(document, xpath)]
+        paragraphs = [text for text in paragraphs if text]
+        if paragraphs:
+            kinds.append((tag, paragraphs))
+    return kinds
+
+
 def funding_texts(document):
     """
-    Textos de financiamento do documento e das suas traduções, sem espaços
-    extras: cada parágrafo dos agradecimentos e das notas de financiamento
-    e, para cada um desses tipos, todos os parágrafos juntos.
+    Textos com que ``<funding-statement>`` é comparado, do documento e das
+    suas traduções: cada parágrafo dos agradecimentos e das notas de
+    financiamento; os parágrafos de cada tipo juntos; e a junção dos textos
+    de dois ou mais tipos do mesmo documento, em qualquer ordem (o SPS não
+    define a ordem; no máximo 12 junções por documento).
     """
     texts = []
     for doc in [document] + translations(document):
-        for xpath in FUNDING_TEXT_KINDS:
-            paragraphs = [node_text(node) for node in own(doc, xpath)]
-            paragraphs = [text for text in paragraphs if text]
+        joined = []
+        for _, paragraphs in funding_paragraphs(doc):
             texts.extend(paragraphs)
+            joined.append(" ".join(paragraphs))
             if len(paragraphs) > 1:
-                texts.append(" ".join(paragraphs))
+                texts.append(joined[-1])
+        for size in range(2, len(joined) + 1):
+            texts.extend(" ".join(items) for items in permutations(joined, size))
     return texts
+
+
+def found_funding_texts(document):
+    """
+    Os textos de financiamento do documento (ou, se ele não tem, da
+    primeira tradução que tem), cada um com a sua marca, para a orientação:
+    ``<ack>: "..."; <fn fn-type="financial-disclosure">: "..."``.
+    """
+    for doc in [document] + translations(document):
+        kinds = funding_paragraphs(doc)
+        if kinds:
+            return "; ".join(f'{tag}: "{" ".join(paragraphs)}"' for tag, paragraphs in kinds)
+    return None
 
 
 def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules):
     """
-    O texto de ``<funding-statement>`` deve corresponder ao das notas de
-    financiamento ou dos agradecimentos. Só se aplica quando há
-    ``<award-group>`` (uma declaração de que não houve financiamento não é
-    comparada) e ambos os textos existem.
+    O texto de ``<funding-statement>`` deve reproduzir o das notas de
+    financiamento ou dos agradecimentos: semelhança de pelo menos 0,8 com
+    um desses textos ou com a junção de dois ou mais deles, em qualquer
+    ordem. Só se aplica quando há ``<award-group>`` (uma declaração de que
+    não houve financiamento não é comparada) e ambos os textos existem. A
+    orientação não escolhe um texto: cita a regra do SPS e lista os textos
+    encontrados, cada um com a sua marca.
     """
     statement = funding_group.find("funding-statement")
     text = node_text(statement)
     if not text or funding_group.find("award-group") is None:
         return None
-    texts = funding_texts(document_of(funding_group))
+    document = document_of(funding_group)
+    texts = funding_texts(document)
     if not texts:
         return None
     _, matches = most_similar(similarity(texts, text, 0.8))
+    found = found_funding_texts(document)
     return result(
         statement,
         title="funding-statement",
@@ -252,21 +292,40 @@ def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules)
         validation_type="match",
         is_valid=bool(matches),
         error_level=rules["funding_statement_error_level"],
-        expected=matches[0] if matches else texts[0],
+        expected=matches[0] if matches else found,
         obtained=text,
-        problem=N_("The text of {element} does not match any acknowledgment or funding note of the document"),
-        advice=N_('Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>'),
-        params={"reference": texts[0]},
+        problem=N_("{element} does not match the funding texts of the document"),
+        advice=N_(
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            "Texts found: {texts}"
+        ),
+        params={"texts": found},
     )
 
 
 def validate_funding_group_has_funding_statement(funding_group, rules):
-    """``<funding-group>`` tem ``<funding-statement>``."""
+    """
+    ``<funding-group>`` tem ``<funding-statement>``. Se faltar e o documento
+    tem textos de financiamento, a orientação cita a regra do SPS e lista
+    esses textos.
+    """
+    found = found_funding_texts(document_of(funding_group))
     return checks.required_element(
         funding_group,
         "funding-statement",
         rules["funding_statement_error_level"],
         example="<funding-statement>This study was funded by ...</funding-statement>",
+        advice=(
+            N_(
+                "Add <funding-statement> inside {element}. The text originally marked in a note or in "
+                "the acknowledgments that contains support, funding or a negative funding statement "
+                "must be replicated in <funding-statement>. Texts found: {texts}"
+            )
+            if found
+            else None
+        ),
+        params={"texts": found} if found else None,
     )
 
 
