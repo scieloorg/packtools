@@ -1,4 +1,7 @@
-"""<AuthorList>: nome, afiliações e ORCID de cada autor do article."""
+"""<AuthorList> e <GroupList>: nome, afiliações e ORCID de cada autor do article.
+
+Os membros de um grupo (contrib-group[@content-type="collab-list"]) vão em
+GroupList; os demais autores, em AuthorList."""
 from lxml import etree as ET
 
 from packtools.sps.formats.pubmed.utils import add_text
@@ -8,6 +11,7 @@ from packtools.sps.utils.xml_utils import get_node_without_subtag
 
 # contrib-type dos autores; sem contrib-type, o contrib é tomado como autor
 AUTHOR_TYPES = (None, "author")
+COLLAB_LIST = "collab-list"
 # @equal-contrib do <contrib> -> Author/@EqualContrib
 EQUAL_CONTRIB = {"yes": "Y", "no": "N"}
 
@@ -66,34 +70,72 @@ def add_affiliations(author, affiliations):
             add_text(info, "Identifier", value, Source=source)
 
 
+def has_name(contrib):
+    """False para <anonymous/>, contrib sem nome ou só com prefix."""
+    name = contrib.get("contrib_name") or {}
+    return bool(name.get("surname") or name.get("given-names") or contrib.get("collab"))
+
+
+def add_person(parent, contrib, affiliations):
+    """Nome, afiliações e ORCID de contrib em parent (Author ou IndividualName).
+
+    affiliations: get_affiliations."""
+    add_name(parent, contrib)
+    add_affiliations(
+        parent,
+        [affiliations[xref["rid"]] for xref in contrib.get("contrib_xref") or [] if xref["rid"] in affiliations],
+    )
+    orcid = contrib.get("contrib_ids", {}).get("orcid")
+    if orcid:
+        add_text(parent, "Identifier", "http://orcid.org/" + orcid, Source="orcid")
+
+
 def add_author(author_list, contrib, affiliations, equal_contrib=None):
     """affiliations: get_affiliations; equal_contrib: @equal-contrib do <contrib>."""
     author = ET.SubElement(author_list, "Author")
     if equal_contrib in EQUAL_CONTRIB:
         author.set("EqualContrib", EQUAL_CONTRIB[equal_contrib])
-    add_name(author, contrib)
-    add_affiliations(
-        author,
-        [affiliations[xref["rid"]] for xref in contrib.get("contrib_xref") or [] if xref["rid"] in affiliations],
-    )
-    orcid = contrib.get("contrib_ids", {}).get("orcid")
-    if orcid:
-        add_text(author, "Identifier", "http://orcid.org/" + orcid, Source="orcid")
+    add_person(author, contrib, affiliations)
 
 
 def add_author_list(article, xml_tree):
-    """<AuthorList> com os contrib autores do article (sem os dos sub-articles)."""
+    """<AuthorList> com os contrib autores do article (sem os dos sub-articles
+    e sem os membros de grupo, que vão em GroupList)."""
     author_list = None
-    for node in xml_tree.xpath("./front/article-meta//contrib-group//contrib"):
+    for node in xml_tree.xpath(
+        f"./front/article-meta//contrib-group[not(@content-type='{COLLAB_LIST}')]//contrib"
+    ):
         contrib = contrib_data(node)
         if contrib.get("contrib_type") not in AUTHOR_TYPES:
             # tradutor, editor etc. não são autores
             continue
-        name = contrib.get("contrib_name") or {}
-        if not (name.get("surname") or name.get("given-names") or contrib.get("collab")):
-            # <anonymous/>, contrib sem nome ou só com prefix: não há o que declarar
+        if not has_name(contrib):
             continue
         if author_list is None:
             author_list = ET.SubElement(article, "AuthorList")
             affiliations = get_affiliations(xml_tree)
         add_author(author_list, contrib, affiliations, node.get("equal-contrib"))
+
+
+def add_group_list(article, xml_tree):
+    """<GroupList> com um <Group> por grupo de contrib-group[@content-type="collab-list"].
+
+    Cada membro aponta (@rid) para o contrib do grupo (@id); GroupName é o
+    <collab> desse contrib e cada membro com nome vira um IndividualName."""
+    collabs, members = {}, {}
+    for node in xml_tree.xpath("./front/article-meta//contrib-group//contrib"):
+        contrib = contrib_data(node)
+        if node.getparent().get("content-type") != COLLAB_LIST:
+            if node.get("id") and contrib.get("collab"):
+                collabs[node.get("id")] = contrib["collab"]
+        elif contrib.get("contrib_type") in AUTHOR_TYPES and has_name(contrib) and not contrib.get("collab"):
+            members.setdefault(node.get("rid"), []).append(contrib)
+    if not members:
+        return
+    affiliations = get_affiliations(xml_tree)
+    group_list = ET.SubElement(article, "GroupList")
+    for rid, contribs in members.items():
+        group = ET.SubElement(group_list, "Group")
+        add_text(group, "GroupName", collabs.get(rid))
+        for contrib in contribs:
+            add_person(ET.SubElement(group, "IndividualName"), contrib, affiliations)
