@@ -1,8 +1,9 @@
 import unittest
+from unittest.mock import Mock
 
 from lxml import etree as ET
 
-from packtools.sps.formats.pubmed.utils import add_formatted_text, add_pub_date, add_text
+from packtools.sps.formats.pubmed.utils import add_formatted_text, add_pub_date, add_text, epub_status
 
 
 def tostring(node):
@@ -44,6 +45,23 @@ class AddPubDateTest(unittest.TestCase):
             '<History><PubDate PubStatus="ecollection"><Year>2023</Year></PubDate></History>',
             tostring(parent),
         )
+
+    def test_season(self):
+        parent = ET.Element("Journal")
+        add_pub_date(parent, {"year": "2023", "season": "Jan-Mar"}, "ppublish")
+        self.assertEqual(
+            '<Journal><PubDate PubStatus="ppublish"><Year>2023</Year><Season>Jan-Mar</Season></PubDate></Journal>',
+            tostring(parent),
+        )
+
+
+class EpubStatusTest(unittest.TestCase):
+    def test_epublish_with_volume_or_issue(self):
+        self.assertEqual("epublish", epub_status(Mock(volume="10", issue=None)))
+        self.assertEqual("epublish", epub_status(Mock(volume=None, issue="2")))
+
+    def test_aheadofprint_without_volume_and_issue(self):
+        self.assertEqual("aheadofprint", epub_status(Mock(volume=None, issue=None)))
 
 
 class AddFormattedTextTest(unittest.TestCase):
