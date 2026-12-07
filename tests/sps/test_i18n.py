@@ -14,6 +14,7 @@ from packtools.sps.validation.permissions import validate_license_code_is_checke
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
+from packtools.sps.validation.funding_group import FundingGroupValidation
 
 
 class PrefixTranslations(gettext.NullTranslations):
@@ -966,6 +967,110 @@ class I18nTest(unittest.TestCase):
                     texts,
                     tuple((r["message"], r["advice"]) for r in results),
                 )
+
+    def test_catalogs_translate_funding_statement_mismatch(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "<funding-statement>Texto diferente</funding-statement>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <funding-statement> não corresponde aos textos de financiamento do documento",
+                "O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, "
+                "financiamento ou declaração negativa de financiamento deve ser replicado em "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+            "es": (
+                "Línea 1: <funding-statement> no corresponde a los textos de financiamiento del documento",
+                "El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, "
+                "financiamiento o declaración negativa de financiamiento debe replicarse en "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "funding-statement"
+                    ][0]
+
+                result = Context().run(validate)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_missing_funding_statement_with_texts(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": "Adicione <funding-statement> dentro de <funding-group>. O texto originalmente marcado em "
+            "nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa "
+            'de financiamento deve ser replicado em <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            "es": "Agregue <funding-statement> dentro de <funding-group>. El texto originalmente marcado en "
+            "nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa "
+            'de financiamiento debe replicarse en <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+        }
+        for locale, advice in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "<funding-statement>"
+                    ][0]
+
+                result = Context().run(validate)
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_award_id_content(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group><award-group>"
+            "<funding-source>FAPESP</funding-source>"
+            "<award-id>2012/50157-0; 2018/13076-9</award-id><award-id/>"
+            "</award-group></funding-group></article-meta></front></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <award-id> tem 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato em um <award-id> próprio: 2012/50157-0, 2018/13076-9",
+                "Marque o número de contrato em <award-id> ou remova o elemento",
+            ),
+            "es": (
+                "Línea 1: <award-id> tiene 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato en su propio <award-id>: 2012/50157-0, 2018/13076-9",
+                "Marque el número de contrato en <award-id> o elimine el elemento",
+            ),
+        }
+        for locale, (message, advice, empty_advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "award-id content"
+                    ]
+
+                many, empty = Context().run(validate)
+                self.assertEqual(message, many["message"])
+                self.assertEqual(advice, many["advice"])
+                self.assertEqual(empty_advice, empty["advice"])
 
 
 if __name__ == "__main__":

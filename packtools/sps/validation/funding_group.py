@@ -10,10 +10,14 @@ Valida, em ``<article-meta>`` e no ``<front-stub>`` de cada
 - ``<label>`` e ``<title>`` não são permitidos em ``<funding-group>``;
 - ``<funding-source>`` em cada ``<award-group>`` e quantidades coerentes de
   ``<award-id>`` e ``<funding-source>``;
+- cada ``<award-id>`` preenchido e com um só número de contrato;
 - números que parecem de contrato nos agradecimentos, nas notas
   ``financial-disclosure``/``supported-by`` e em ``<funding-statement>``
   devem estar em algum ``<award-id>``.
 """
+
+import re
+from itertools import permutations
 
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
@@ -37,20 +41,62 @@ DEFAULT_RULES = {
     "label_absence_error_level": "ERROR",
     "title_absence_error_level": "ERROR",
     "award_id_consistency_error_level": "WARNING",
+    "award_id_content_error_level": "WARNING",
 }
 
-# parágrafos em que o financiamento costuma ser declarado
+# onde o financiamento costuma ser declarado: a marca (citada na
+# orientação) e os parágrafos
 FUNDING_TEXT_KINDS = (
-    ".//back//ack//p",
-    './/fn[@fn-type="financial-disclosure"]/p',
-    './/fn[@fn-type="supported-by"]/p',
+    ("<ack>", ".//back//ack//p"),
+    ('<fn fn-type="supported-by">', './/fn[@fn-type="supported-by"]/p'),
+    ('<fn fn-type="financial-disclosure">', './/fn[@fn-type="financial-disclosure"]/p'),
 )
-FUNDING_TEXTS = " | ".join(FUNDING_TEXT_KINDS)
+FUNDING_TEXTS = " | ".join(xpath for _, xpath in FUNDING_TEXT_KINDS)
 
 
 # ---------------------------------------------------------------------------
 # números de contrato
 # ---------------------------------------------------------------------------
+
+
+# traços tipográficos tratados como hífen
+UNICODE_DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+_DASHES_TO_HYPHEN = str.maketrans({dash: "-" for dash in UNICODE_DASHES})
+
+
+def normalize_dashes(text):
+    """Troca os traços tipográficos (– — ‐ ‑ − ...) por hífen."""
+    return (text or "").translate(_DASHES_TO_HYPHEN)
+
+
+def _has_digit(text):
+    return any(c.isdigit() for c in text)
+
+
+def _looks_like_contract_number(word):
+    return len(word) >= 5 and _has_digit(word) and "doi.org" not in word
+
+
+def _clean_contract_number(word, special_chars):
+    """Mantém letras, dígitos e ``special_chars`` (exceto no início e no fim)."""
+    chars = [c for c in word if c.isalnum() or c in special_chars]
+    return "".join(chars).strip("".join(special_chars))
+
+
+def split_award_id_words(text):
+    """
+    Palavras de ``text``, com os traços tipográficos trocados por hífen.
+    ``;`` separa palavras; ``,`` separa só quando há número de contrato dos
+    dois lados (``1,118/2024`` é um número só).
+    """
+    words = []
+    for word in normalize_dashes(text).replace(";", " ").split():
+        parts = [part for part in word.split(",") if part]
+        if len(parts) > 1 and all(_looks_like_contract_number(part) for part in parts):
+            words.extend(parts)
+        else:
+            words.append(word)
+    return words
 
 
 def looks_like_award_ids(text, special_chars):
@@ -60,24 +106,46 @@ def looks_like_award_ids(text, special_chars):
     dígitos e ``special_chars`` (exceto no início e no fim).
     """
     items = []
-    for word in (text or "").split():
-        if len(word) < 5 or not any(c.isdigit() for c in word) or "doi.org" in word:
+    for word in split_award_id_words(text):
+        if not _looks_like_contract_number(word):
             continue
-        chars = [c for c in word if c.isalnum() or c in special_chars]
-        number = "".join(chars).strip("".join(special_chars))
+        number = _clean_contract_number(word, special_chars)
         if number:
             items.append(number)
     return items
 
 
+def award_id_numbers(award_id, special_chars):
+    """
+    Números de contrato de um ``<award-id>``, na mesma forma de
+    ``looks_like_award_ids``, para que o número citado no texto e o marcado
+    em ``<award-id>`` sejam comparados igualmente.
+    """
+    numbers = []
+    for word in split_award_id_words(award_id):
+        number = _clean_contract_number(word, special_chars) if _has_digit(word) else ""
+        if number:
+            numbers.append(number)
+    return numbers
+
+
 def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     """
     Números que parecem de contrato nos textos de financiamento devem estar
-    em algum ``<award-id>``. Um resultado por número, apontando o primeiro
-    parágrafo que o cita (os demais em ``related``).
+    em algum ``<award-id>``. O número do texto e o de ``<award-id>`` são
+    comparados na mesma forma (``award_id_numbers``): traços tipográficos
+    viram hífen e ``<award-id>`` com texto além do número
+    (``PQ 309102/2022-7``) ou com mais de um número também conta. Um
+    resultado por número, apontando o primeiro parágrafo que o cita (os
+    demais em ``related``).
     """
     root = root_of(xmltree)
-    award_ids = {node_text(node) for node in root.xpath(".//funding-group/award-group/award-id")}
+    award_ids = set()
+    for node in root.xpath(".//funding-group/award-group/award-id"):
+        text = node_text(node)
+        if text:
+            award_ids.add(text)
+            award_ids.update(award_id_numbers(text, rules["special_chars_award_id"]))
     paragraphs = root.xpath(f"{FUNDING_TEXTS} | .//funding-group/funding-statement")
     missing = {}
     for node in paragraphs:
@@ -107,6 +175,60 @@ def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
 # ---------------------------------------------------------------------------
 # <award-group>
 # ---------------------------------------------------------------------------
+
+
+# o que pode separar dois números de contrato num mesmo <award-id>
+AWARD_ID_SEPARATORS = re.compile(r"[\s;,#&]+")
+AWARD_ID_SEPARATOR_WORDS = {"", "and", "e", "y"}
+
+
+def are_clearly_separated_numbers(award_id, numbers):
+    """
+    ``True`` se cada número aparece sem alteração em ``award_id`` e o que
+    sobra são só separadores (espaço, ``;``, ``,``, ``#``, ``&``, "and",
+    "e", "y").
+    """
+    remainder = normalize_dashes(award_id)
+    for number in sorted(numbers, key=len, reverse=True):
+        if number not in remainder:
+            return False
+        remainder = remainder.replace(number, " ")
+    words = AWARD_ID_SEPARATORS.split(remainder.lower())
+    return all(word in AWARD_ID_SEPARATOR_WORDS for word in words)
+
+
+def validate_award_id_has_one_contract_number(award_id, rules):
+    """
+    ``<award-id>`` preenchido e com um só número de contrato. Só aponta os
+    casos que não dependem do formato do identificador: vazio, ou com dois
+    ou mais números claramente separados (``2012/50157-0; 2018/13076-9``).
+    Identificadores em outros formatos (``NCS2022_013``, ``1,118/2024``,
+    ``PQ 309102/2022-7``, ``Finance Code 001``) não são apontados, porque o
+    formato depende da agência e o SPS não define uma máscara.
+    """
+    text = node_text(award_id) or ""
+    numbers = award_id_numbers(text, rules["special_chars_award_id"])
+    many = len(numbers) > 1 and are_clearly_separated_numbers(text, numbers)
+    if not text:
+        problem = N_("{element} is empty")
+        advice = N_("Mark the contract number in <award-id> or remove the element")
+    else:
+        problem = N_("{element} has {count} contract numbers: {numbers}")
+        advice = N_("Mark each contract number in its own <award-id>: {numbers}")
+    return result(
+        award_id,
+        title="award-id content",
+        item="award-group",
+        sub_item="award-id",
+        validation_type="format",
+        is_valid=bool(text) and not many,
+        error_level=rules["award_id_content_error_level"],
+        expected="one contract number in <award-id>",
+        obtained=text,
+        problem=problem,
+        advice=advice,
+        params={"count": len(numbers), "numbers": ", ".join(numbers)},
+    )
 
 
 def validate_award_group_has_funding_source(award_group, rules):
@@ -151,38 +273,75 @@ def validate_award_id_consistent_with_funding_source(award_group, rules):
 # ---------------------------------------------------------------------------
 
 
+def funding_paragraphs(document):
+    """
+    Para cada tipo de texto de financiamento do documento (agradecimentos,
+    notas ``supported-by`` e ``financial-disclosure``), a marca e os
+    parágrafos, sem espaços extras.
+    """
+    kinds = []
+    for tag, xpath in FUNDING_TEXT_KINDS:
+        paragraphs = [node_text(node) for node in own(document, xpath)]
+        paragraphs = [text for text in paragraphs if text]
+        if paragraphs:
+            kinds.append((tag, paragraphs))
+    return kinds
+
+
 def funding_texts(document):
     """
-    Textos de financiamento do documento e das suas traduções, sem espaços
-    extras: cada parágrafo dos agradecimentos e das notas de financiamento
-    e, para cada um desses tipos, todos os parágrafos juntos.
+    Textos com que ``<funding-statement>`` é comparado, do documento e das
+    suas traduções: cada parágrafo dos agradecimentos e das notas de
+    financiamento; os parágrafos de cada tipo juntos; e a junção dos textos
+    de dois ou mais tipos do mesmo documento, em qualquer ordem (o SPS não
+    define a ordem; no máximo 12 junções por documento).
     """
     texts = []
     for doc in [document] + translations(document):
-        for xpath in FUNDING_TEXT_KINDS:
-            paragraphs = [node_text(node) for node in own(doc, xpath)]
-            paragraphs = [text for text in paragraphs if text]
+        joined = []
+        for _, paragraphs in funding_paragraphs(doc):
             texts.extend(paragraphs)
+            joined.append(" ".join(paragraphs))
             if len(paragraphs) > 1:
-                texts.append(" ".join(paragraphs))
+                texts.append(joined[-1])
+        for size in range(2, len(joined) + 1):
+            texts.extend(" ".join(items) for items in permutations(joined, size))
     return texts
+
+
+def found_funding_texts(document):
+    """
+    Os textos de financiamento do documento (ou, se ele não tem, da
+    primeira tradução que tem), cada um com a sua marca, para a orientação:
+    ``<ack>: "..."; <fn fn-type="financial-disclosure">: "..."``.
+    """
+    for doc in [document] + translations(document):
+        kinds = funding_paragraphs(doc)
+        if kinds:
+            return "; ".join(f'{tag}: "{" ".join(paragraphs)}"' for tag, paragraphs in kinds)
+    return None
 
 
 def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules):
     """
-    O texto de ``<funding-statement>`` deve corresponder ao das notas de
-    financiamento ou dos agradecimentos. Só se aplica quando há
-    ``<award-group>`` (uma declaração de que não houve financiamento não é
-    comparada) e ambos os textos existem.
+    O texto de ``<funding-statement>`` deve reproduzir o das notas de
+    financiamento ou dos agradecimentos: semelhança de pelo menos 0,8 com
+    um desses textos ou com a junção de dois ou mais deles, em qualquer
+    ordem. Só se aplica quando há ``<award-group>`` (uma declaração de que
+    não houve financiamento não é comparada) e ambos os textos existem. A
+    orientação não escolhe um texto: cita a regra do SPS e lista os textos
+    encontrados, cada um com a sua marca.
     """
     statement = funding_group.find("funding-statement")
     text = node_text(statement)
     if not text or funding_group.find("award-group") is None:
         return None
-    texts = funding_texts(document_of(funding_group))
+    document = document_of(funding_group)
+    texts = funding_texts(document)
     if not texts:
         return None
     _, matches = most_similar(similarity(texts, text, 0.8))
+    found = found_funding_texts(document)
     return result(
         statement,
         title="funding-statement",
@@ -190,21 +349,40 @@ def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules)
         validation_type="match",
         is_valid=bool(matches),
         error_level=rules["funding_statement_error_level"],
-        expected=matches[0] if matches else texts[0],
+        expected=matches[0] if matches else found,
         obtained=text,
-        problem=N_("The text of {element} does not match any acknowledgment or funding note of the document"),
-        advice=N_('Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>'),
-        params={"reference": texts[0]},
+        problem=N_("{element} does not match the funding texts of the document"),
+        advice=N_(
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            "Texts found: {texts}"
+        ),
+        params={"texts": found},
     )
 
 
 def validate_funding_group_has_funding_statement(funding_group, rules):
-    """``<funding-group>`` tem ``<funding-statement>``."""
+    """
+    ``<funding-group>`` tem ``<funding-statement>``. Se faltar e o documento
+    tem textos de financiamento, a orientação cita a regra do SPS e lista
+    esses textos.
+    """
+    found = found_funding_texts(document_of(funding_group))
     return checks.required_element(
         funding_group,
         "funding-statement",
         rules["funding_statement_error_level"],
         example="<funding-statement>This study was funded by ...</funding-statement>",
+        advice=(
+            N_(
+                "Add <funding-statement> inside {element}. The text originally marked in a note or in "
+                "the acknowledgments that contains support, funding or a negative funding statement "
+                "must be replicated in <funding-statement>. Texts found: {texts}"
+            )
+            if found
+            else None
+        ),
+        params={"texts": found} if found else None,
     )
 
 
@@ -269,3 +447,5 @@ class FundingGroupValidation:
         for award_group in funding_group.findall("award-group"):
             yield validate_award_group_has_funding_source(award_group, rules)
             yield validate_award_id_consistent_with_funding_source(award_group, rules)
+            for award_id in award_group.findall("award-id"):
+                yield validate_award_id_has_one_contract_number(award_id, rules)

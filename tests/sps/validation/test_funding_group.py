@@ -4,6 +4,7 @@ from lxml import etree
 
 from packtools.sps.validation.funding_group import (
     FundingGroupValidation,
+    award_id_numbers,
     looks_like_award_ids,
 )
 from packtools.sps.validation.xml_validations import validate_funding_data
@@ -44,6 +45,89 @@ class LooksLikeAwardIdsTest(unittest.TestCase):
         self.assertEqual([], looks_like_award_ids("https://doi.org/10.1590/123456", ["/", ".", "-"]))
 
 
+class SameFormTest(unittest.TestCase):
+    """O número do texto e o de <award-id> são comparados na mesma forma (#1498)."""
+
+    SPECIAL = ["/", ".", "-"]
+
+    def test_unicode_dashes_become_hyphen(self):
+        self.assertEqual(
+            ["2023/12231-90", "E-26/210.942/2024", "443302/2020-1"],
+            looks_like_award_ids(
+                "FAPESP (grant 2023/12231\u201390). FAPERJ (E\u201426/210.942/2024); CNPq 443302/2020\u20111",
+                self.SPECIAL,
+            ),
+        )
+
+    def test_semicolon_separates_contract_numbers(self):
+        expected = ["2012/50157-0", "2018/13076-9"]
+        self.assertEqual(expected, award_id_numbers("2012/50157-0;2018/13076-9", self.SPECIAL))
+        self.assertEqual(expected, looks_like_award_ids("FAPESP (2012/50157-0;2018/13076-9)", self.SPECIAL))
+
+    def test_comma_separates_only_two_contract_numbers(self):
+        expected = ["2012/50157-0", "2018/13076-9"]
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9,", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,,2018/13076-9", self.SPECIAL))
+        self.assertEqual(
+            expected, looks_like_award_ids("FAPESP (2012/50157-0,2018/13076-9), CNPq.", self.SPECIAL)
+        )
+        self.assertEqual(["1118/2024"], looks_like_award_ids("Edital 1,118/2024", self.SPECIAL))
+
+    def test_award_id_numbers(self):
+        for award_id, expected in (
+            ("2023/12231\u201390", ["2023/12231-90"]),
+            ("PQ 309102/2022-7", ["309102/2022-7"]),
+            ("#2012/50157-0 and 2018/13076-9", ["2012/50157-0", "2018/13076-9"]),
+            ("001", ["001"]),
+            ("1,118/2024", ["1118/2024"]),
+            ("", []),
+        ):
+            with self.subTest(award_id=award_id):
+                self.assertEqual(expected, award_id_numbers(award_id, self.SPECIAL))
+
+    def missing(self, award_id, text):
+        results = problems(
+            validate(
+                "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+                f"<award-id>{award_id}</award-id></award-group></funding-group>",
+                back=f'<fn-group><fn fn-type="financial-disclosure"><p>{text}</p></fn></fn-group>',
+            )
+        )
+        return [r for r in results if r["title"] == "award-id"]
+
+    def test_award_id_written_differently_from_text_is_not_missing(self):
+        for award_id, text in (
+            ("2023/12231\u201390", "FAPESP (grant 2023/12231\u201390)."),
+            ("2023/12231-90", "FAPESP (grant 2023/12231\u201390)."),
+            ("E\u201426/210.942/2024", "FAPERJ, E-26/210.942/2024."),
+            ("PQ 309102/2022-7", "CNPq (PQ 309102/2022-7)."),
+            ("2012/50157-0;2018/13076-9", "FAPESP (2012/50157-0 and 2018/13076-9)."),
+            ("NCS2022_013", "ANID (NCS2022_013)."),
+        ):
+            with self.subTest(award_id=award_id, text=text):
+                self.assertEqual([], self.missing(award_id, text))
+
+    def test_number_absent_from_award_id_is_still_reported(self):
+        results = self.missing("2023/12231\u201390", "FAPESP 2023/12231\u201390 and 2019/24215\u20132.")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
+        self.assertEqual(
+            'Line 5: <p> mentions "2019/24215-2", which looks like a contract number, but there is no '
+            "<award-id>2019/24215-2</award-id>",
+            result["message"],
+        )
+        self.assertEqual(
+            "If it is a contract number, add <award-group><funding-source>name of the funding "
+            "institution</funding-source><award-id>2019/24215-2</award-id></award-group> inside "
+            "<funding-group>. If it is not, no change is needed",
+            result["advice"],
+        )
+
+
 class FundingGroupTest(unittest.TestCase):
     def test_valid(self):
         results = validate(FUNDING)
@@ -54,6 +138,7 @@ class FundingGroupTest(unittest.TestCase):
                 "<funding-statement>",
                 "<funding-source>",
                 "award-id and funding-source consistency",
+                "award-id content",
             ],
             [r["title"] for r in results],
         )
@@ -94,6 +179,21 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("CRITICAL", results[0]["response"])
         self.assertEqual("Line 3: <funding-group> does not have <funding-statement>", results[0]["message"])
         self.assertEqual(
+            "Add <funding-statement> inside <funding-group>. The text originally marked in a note or in "
+            "the acknowledgments that contains support, funding or a negative funding statement must be "
+            'replicated in <funding-statement>. Texts found: <fn fn-type="financial-disclosure">: "Apoio CNPq."',
+            results[0]["advice"],
+        )
+
+    def test_missing_funding_statement_without_funding_texts(self):
+        results = problems(
+            validate(
+                "<funding-group><award-group><funding-source>CNPq</funding-source>"
+                "</award-group></funding-group>",
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual(
             "Add <funding-statement>This study was funded by ...</funding-statement> inside <funding-group>",
             results[0]["advice"],
         )
@@ -113,12 +213,13 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("funding-statement", result["title"])
         self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
         self.assertEqual(
-            "Line 3: The text of <funding-statement> does not match any acknowledgment or funding note of the document",
+            "Line 3: <funding-statement> does not match the funding texts of the document",
             result["message"],
         )
         self.assertEqual(
-            "Check that <funding-statement> has the funding text of the document, for example: "
-            "<funding-statement>Financiado pela FAPESP processo 2022/12345-6</funding-statement>",
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            'Texts found: <fn fn-type="financial-disclosure">: "Financiado pela FAPESP processo 2022/12345-6"',
             result["advice"],
         )
 
@@ -144,6 +245,99 @@ class FundingGroupTest(unittest.TestCase):
         self.assertEqual("Line 3: <title> is not allowed in <funding-group>", results[1]["message"])
         self.assertEqual("Remove <title> from <funding-group>", results[1]["advice"])
         self.assertEqual("/article/front/article-meta/funding-group/title", results[1]["xpath"])
+
+
+class FundingStatementCombinedTextsTest(unittest.TestCase):
+    """<funding-statement> com o texto de <ack>, da nota ou dos dois juntos (#1499)."""
+
+    ACK = "The authors would like to thank the support of the Brazilian National Research Council."
+    FUNDING = (
+        "This study was supported by Fundação de Amparo à Pesquisa do Estado de São Paulo "
+        "(FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+    )
+    BACK = (
+        f"<ack><title>Acknowledgements</title><p>{ACK}</p></ack>"
+        '<fn-group><fn fn-type="financial-disclosure"><label>Funding:</label>'
+        f"<p>{FUNDING}</p></fn></fn-group>"
+    )
+    FOUND = f'<ack>: "{ACK}"; <fn fn-type="financial-disclosure">: "{FUNDING}"'
+
+    def statement_results(self, statement):
+        results = validate(
+            "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+            "<award-id>04/08142-0</award-id></award-group>"
+            f"<funding-statement>{statement}</funding-statement></funding-group>",
+            back=self.BACK,
+        )
+        return [r for r in results if r["title"] == "funding-statement"]
+
+    def test_ack_and_financial_disclosure_sps_example_8(self):
+        statement = (
+            f"{self.ACK}<bold>Funding:</bold>This study was supported in part by Coordenação de "
+            "Aperfeiçoamento de Pessoal de Nível Superior (Capes - Brasília,Brazil), Fundação de "
+            "Amparo à Pesquisa do Estado de São Paulo (FAPESP - Grant no. 04/08142-0; São Paulo, Brazil)"
+        )
+        (result,) = self.statement_results(statement)
+        self.assertEqual("OK", result["response"])
+        self.assertIsNone(result["advice"])
+
+    def test_financial_disclosure_and_ack(self):
+        (result,) = self.statement_results(f"{self.FUNDING}. {self.ACK}")
+        self.assertEqual("OK", result["response"])
+
+    def test_only_ack(self):
+        (result,) = self.statement_results(self.ACK)
+        self.assertEqual("OK", result["response"])
+
+    def test_unrelated_statement_lists_the_texts_found(self):
+        (result,) = self.statement_results("Outro texto completamente diferente")
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
+        self.assertEqual(
+            "Line 3: <funding-statement> does not match the funding texts of the document",
+            result["message"],
+        )
+        self.assertEqual(
+            "The text originally marked in a note or in the acknowledgments that contains support, "
+            "funding or a negative funding statement must be replicated in <funding-statement>. "
+            f"Texts found: {self.FOUND}",
+            result["advice"],
+        )
+
+    def test_missing_statement_lists_the_texts_found(self):
+        (result,) = problems(
+            validate(
+                "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+                "<award-id>04/08142-0</award-id></award-group></funding-group>",
+                back=self.BACK,
+            )
+        )
+        self.assertEqual("/article/front/article-meta/funding-group", result["xpath"])
+        self.assertEqual(
+            "Add <funding-statement> inside <funding-group>. The text originally marked in a note or in "
+            "the acknowledgments that contains support, funding or a negative funding statement must be "
+            f"replicated in <funding-statement>. Texts found: {self.FOUND}",
+            result["advice"],
+        )
+
+    def test_texts_of_the_sub_article(self):
+        results = problems(
+            validate(
+                "",
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<front-stub><funding-group><award-group><funding-source>FAPESP</funding-source>"
+                    "<award-id>04/08142-0</award-id></award-group>"
+                    "<funding-statement>Outro texto</funding-statement></funding-group></front-stub>\n"
+                    f"<back><ack><p>{self.ACK}</p></ack></back></sub-article>"
+                ),
+            )
+        )
+        (result,) = [r for r in results if r["title"] == "funding-statement"]
+        self.assertEqual(("sub-article", "s1", "en"), (result["parent"], result["parent_id"], result["parent_lang"]))
+        self.assertEqual(7, result["line"])
+        self.assertTrue(result["advice"].endswith(f'Texts found: <ack>: "{self.ACK}"'))
 
 
 class AwardGroupTest(unittest.TestCase):
@@ -183,6 +377,106 @@ class AwardGroupTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         self.assertEqual("WARNING", results[0]["response"])
         self.assertEqual("Line 3: <award-group> has 2 <award-id> and 3 <funding-source>", results[0]["message"])
+
+
+class AwardIdContentTest(unittest.TestCase):
+    """<award-id> preenchido e com um só número de contrato (#1509)."""
+
+    def results(self, *award_ids, rules=None):
+        ids = "".join(f"<award-id>{a}</award-id>" for a in award_ids)
+        results = validate(
+            f"<funding-group><award-group><funding-source>CNPq</funding-source>{ids}</award-group>"
+            "</funding-group>",
+            rules=rules,
+        )
+        return [r for r in results if r["title"] == "award-id content"]
+
+    def test_contract_numbers_are_valid(self):
+        results = self.results("04/08142-0", "2023/12231\u201390", "001", " 141256/2021-4 ")
+        self.assertEqual(["OK"] * 4, [r["response"] for r in results])
+        self.assertIsNone(results[0]["advice"])
+
+    def test_identifiers_in_other_formats_are_not_reported(self):
+        award_ids = (
+            "NCS2022_013",
+            "01-2020_PIBIC",
+            "1,118/2024",
+            "#2025/11112-1",
+            "PQ 309102/2022-7",
+            "NSTC 112-2313-B-005-051-MY3",
+            "Finance Code 001",
+            "PIBIC",
+        )
+        results = self.results(*award_ids)
+        self.assertEqual(["OK"] * len(award_ids), [r["response"] for r in results])
+
+    def test_ambiguous_numbers_are_not_reported(self):
+        for award_id in ("1,118/2024;2018/13076-9", "Finance Code 001 (2024)", "62.0042/01 0 QEQ"):
+            with self.subTest(award_id=award_id):
+                (result,) = self.results(award_id)
+                self.assertEqual("OK", result["response"])
+
+    def test_two_numbers_in_one_award_id(self):
+        (result,) = self.results("#2012/50157-0 and 2018/13076-9")
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/front/article-meta/funding-group/award-group/award-id", result["xpath"])
+        self.assertEqual(
+            "Line 3: <award-id> has 2 contract numbers: 2012/50157-0, 2018/13076-9", result["message"]
+        )
+        self.assertEqual(
+            "Mark each contract number in its own <award-id>: 2012/50157-0, 2018/13076-9", result["advice"]
+        )
+
+    def test_numbers_clearly_separated(self):
+        for award_id, numbers in (
+            ("2012/50157-0;2018/13076-9", "2012/50157-0, 2018/13076-9"),
+            ("2012/50157-0,2018/13076-9,", "2012/50157-0, 2018/13076-9"),
+            ("140100/2020-2, 310048/2022 and 165186/2015-1", "140100/2020-2, 310048/2022, 165186/2015-1"),
+        ):
+            with self.subTest(award_id=award_id):
+                (result,) = self.results(award_id)
+                self.assertEqual("WARNING", result["response"])
+                self.assertEqual(
+                    f"Mark each contract number in its own <award-id>: {numbers}", result["advice"]
+                )
+
+    def test_empty_award_id(self):
+        (result,) = self.results("")
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("Line 3: <award-id> is empty", result["message"])
+        self.assertEqual("Mark the contract number in <award-id> or remove the element", result["advice"])
+
+    def test_error_level_is_configurable(self):
+        (result,) = self.results(
+            "2012/50157-0; 2018/13076-9", rules={"award_id_content_error_level": "ERROR"}
+        )
+        self.assertEqual("ERROR", result["response"])
+
+    def test_award_id_in_translation_reports_the_sub_article(self):
+        results = validate(
+            "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+            "<award-id>2012/50157-0</award-id></award-group></funding-group>",
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                "<front-stub><funding-group><award-group><funding-source>FAPESP</funding-source>"
+                "<award-id>2012/50157-0; 2018/13076-9</award-id></award-group></funding-group></front-stub>\n"
+                "</sub-article>"
+            ),
+        )
+        main, translation = [r for r in results if r["title"] == "award-id content"]
+        self.assertEqual(("article", None, "pt", "OK"), (main["parent"], main["parent_id"], main["parent_lang"], main["response"]))
+        self.assertEqual(
+            ("sub-article", "s1", "en", "translation", "WARNING", 7),
+            (
+                translation["parent"],
+                translation["parent_id"],
+                translation["parent_lang"],
+                translation["parent_article_type"],
+                translation["response"],
+                translation["line"],
+            ),
+        )
 
 
 class AwardIdMentionedTest(unittest.TestCase):
@@ -296,6 +590,16 @@ class OrchestratorTest(unittest.TestCase):
         results = problems(validate_funding_data(xml, rules))
         self.assertEqual(["CRITICAL"], [r["response"] for r in results])
         self.assertEqual({"funding_group_uniqueness_error_level": "CRITICAL"}, rules["funding_data_rules"])
+
+    def test_validate_funding_data_uses_award_id_content_error_level(self):
+        xml = etree.fromstring(
+            "<article><front><article-meta>"
+            f"{FUNDING.replace('2022/12345-6</award-id>', '2022/12345-6; 2018/13076-9</award-id>')}"
+            "</article-meta></front></article>"
+        )
+        rules = {"funding_data_rules": {"award_id_content_error_level": "ERROR"}}
+        results = [r for r in validate_funding_data(xml, rules) if r["title"] == "award-id content"]
+        self.assertEqual(["ERROR"], [r["response"] for r in results])
 
 
 if __name__ == "__main__":

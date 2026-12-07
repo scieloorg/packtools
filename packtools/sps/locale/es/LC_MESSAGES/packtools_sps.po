@@ -3319,13 +3319,32 @@ msgstr "Cuando los contratos son de instituciones diferentes, ponga cada <fundin
 
 #: packtools/sps/validation/funding_group.py
 #, python-brace-format
-msgid "The text of {element} does not match any acknowledgment or funding note of the document"
-msgstr "El texto de {element} no corresponde a ningún agradecimiento o nota de financiación del documento"
+msgid "{element} does not match the funding texts of the document"
+msgstr "{element} no corresponde a los textos de financiamiento del documento"
 
 #: packtools/sps/validation/funding_group.py
 #, python-brace-format
-msgid "Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>"
-msgstr "Verifique si <funding-statement> tiene el texto de financiación del documento, por ejemplo: <funding-statement>{reference}</funding-statement>"
+msgid "The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Add <funding-statement> inside {element}. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "Agregue <funding-statement> dentro de {element}. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {count} contract numbers: {numbers}"
+msgstr "{element} tiene {count} números de contrato: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato en su propio <award-id>: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+msgid "Mark the contract number in <award-id> or remove the element"
+msgstr "Marque el número de contrato en <award-id> o elimine el elemento"
 
 #: packtools/sps/validation/aff.py
 #, python-brace-format
