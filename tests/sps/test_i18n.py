@@ -1072,6 +1072,54 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(advice, many["advice"])
                 self.assertEqual(empty_advice, empty["advice"])
 
+    def test_catalogs_translate_file_name_message_and_advice(self):
+        from packtools.sps.validation.file_name import (
+            XMLFileNameValidation,
+            validate_package_file_names,
+        )
+
+        xmltree = etree.fromstring(
+            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'article-type="research-article" xml:lang="en">'
+            '<body><graphic xlink:href="pasta.errada/gf_1.jpg"/></body></article>'
+        )
+        element = '<graphic xlink:href="pasta.errada/gf_1.jpg">'
+        expected = {
+            "pt_BR": (
+                'Linha 1: O nome de pasta "pasta.errada" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                f'Renomeie "pasta.errada" usando apenas letras sem acento, números e hífen, no pacote e em @xlink:href de {element}. Não permitidos: "."',
+                'Linha 1: O nome de arquivo "gf_1.jpg" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                f'Renomeie "gf_1.jpg" usando apenas letras sem acento, números e hífen, no pacote e em @xlink:href de {element}. Não permitidos: "_"',
+                'O nome de arquivo "a_b.zip" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                'Renomeie "a_b.zip" usando apenas letras sem acento, números e hífen. Não permitidos: "_"',
+            ),
+            "es": (
+                'Línea 1: El nombre de carpeta "pasta.errada" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                f'Cambie el nombre de "pasta.errada" usando solo letras sin tilde, números y guion, en el paquete y en @xlink:href de {element}. No permitidos: "."',
+                'Línea 1: El nombre de archivo "gf_1.jpg" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                f'Cambie el nombre de "gf_1.jpg" usando solo letras sin tilde, números y guion, en el paquete y en @xlink:href de {element}. No permitidos: "_"',
+                'El nombre de archivo "a_b.zip" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                'Cambie el nombre de "a_b.zip" usando solo letras sin tilde, números y guion. No permitidos: "_"',
+            ),
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    folder, file = XMLFileNameValidation(xmltree).validate()
+                    package = next(validate_package_file_names(["a_b.zip"]))
+                    return (
+                        folder["message"],
+                        folder["advice"],
+                        file["message"],
+                        file["advice"],
+                        package["message"],
+                        package["advice"],
+                    )
+
+                self.assertEqual(texts, Context().run(validate))
+
 
 if __name__ == "__main__":
     unittest.main()

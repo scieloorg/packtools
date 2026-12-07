@@ -166,6 +166,10 @@ def validate_xml_content(xmltree, rules):
         "items": xml_validations.validate_graphics(xmltree, params),
     }
     yield {
+        "group": "file name",
+        "items": xml_validations.validate_file_names(xmltree, params),
+    }
+    yield {
         "group": "response",
         "items": xml_validations.validate_response(xmltree, params),
     }

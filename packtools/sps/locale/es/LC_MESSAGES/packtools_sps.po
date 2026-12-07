@@ -3888,3 +3888,23 @@ msgstr "{element} no tiene <related-article> de los tipos {types}, pero los docu
 #, python-brace-format
 msgid "Add inside {element} a <related-article> with @related-article-type equal to one of: {types}"
 msgstr "Agregue dentro de {element} un <related-article> con @related-article-type igual a uno de estos: {types}"
+
+#: packtools/sps/validation/file_name.py
+#, python-brace-format
+msgid "The file name \"{file_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
+msgstr "El nombre de archivo \"{file_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales"
+
+#: packtools/sps/validation/file_name.py
+#, python-brace-format
+msgid "The folder name \"{folder_name}\" does not follow SPS: underscores, dots, en dashes, em dashes, accents, spaces and special characters are not allowed"
+msgstr "El nombre de carpeta \"{folder_name}\" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales"
+
+#: packtools/sps/validation/file_name.py
+#, python-brace-format
+msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens, in the package and in @xlink:href of {element}. Not allowed: {characters}"
+msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion, en el paquete y en @xlink:href de {element}. No permitidos: {characters}"
+
+#: packtools/sps/validation/file_name.py
+#, python-brace-format
+msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
+msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion. No permitidos: {characters}"
