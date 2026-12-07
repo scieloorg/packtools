@@ -57,3 +57,11 @@ class PmcRefTest(unittest.TestCase):
         ):
             with self.subTest(xml=xml):
                 self.assertEqual(convert(xml), xml)
+
+    def test_person_group_text_without_names_is_kept(self):
+        xml = (
+            '<ref id="B1"><element-citation publication-type="book">'
+            '<person-group person-group-type="editor">Gorenstein C, Andrade LHSG</person-group>'
+            '<source>Escalas</source></element-citation></ref>'
+        )
+        self.assertEqual(convert(xml), xml)
