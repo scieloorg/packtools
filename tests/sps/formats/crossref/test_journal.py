@@ -98,3 +98,23 @@ class AddJournalIssueTest(TestCase):
             "</journal_issue>",
             journal_issue(COLLECTION_DATE),
         )
+
+    def test_add_journal_issue_with_supplement(self):
+        self.assertEqual(
+            "<journal_issue>"
+            '<publication_date media_type="online"><year>2021</year></publication_date>'
+            "<journal_volume><volume>56</volume></journal_volume>"
+            "<issue>4</issue>"
+            "<special_numbering>suppl 1</special_numbering>"
+            "</journal_issue>",
+            journal_issue(COLLECTION_DATE + "<volume>56</volume><issue>4 suppl 1</issue>"),
+        )
+
+    def test_add_journal_issue_with_supplement_without_number(self):
+        self.assertEqual(
+            "<journal_issue>"
+            '<publication_date media_type="online"><year>2021</year></publication_date>'
+            "<special_numbering>suppl</special_numbering>"
+            "</journal_issue>",
+            journal_issue(COLLECTION_DATE + "<issue>suppl</issue>"),
+        )
