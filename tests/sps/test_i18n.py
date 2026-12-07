@@ -11,6 +11,7 @@ from lxml import etree
 
 from packtools.sps import i18n
 from packtools.sps.validation.article_license import ArticleLicenseValidation
+from packtools.sps.validation.funding_group import FundingGroupValidation
 from packtools.sps.validation.journal_meta import (
     ISSNFormatValidation,
     JournalMetaPresenceValidation,
@@ -609,6 +610,74 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(msg_text, result["msg_text"])
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual({"obtained": "by"}, result["msg_params"])
+
+    def test_catalogs_translate_funding_statement_mismatch(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "<funding-statement>Texto diferente</funding-statement>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <funding-statement> não corresponde aos textos de financiamento do documento",
+                "O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, "
+                "financiamento ou declaração negativa de financiamento deve ser replicado em "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+            "es": (
+                "Línea 1: <funding-statement> no corresponde a los textos de financiamiento del documento",
+                "El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, "
+                "financiamiento o declaración negativa de financiamiento debe replicarse en "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "funding-statement"
+                    ][0]
+
+                result = Context().run(validate)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_missing_funding_statement_with_texts(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": "Adicione <funding-statement> dentro de <funding-group>. O texto originalmente marcado em "
+            "nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa "
+            'de financiamento deve ser replicado em <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            "es": "Agregue <funding-statement> dentro de <funding-group>. El texto originalmente marcado en "
+            "nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa "
+            'de financiamiento debe replicarse en <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+        }
+        for locale, advice in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "<funding-statement>"
+                    ][0]
+
+                result = Context().run(validate)
+                self.assertEqual(advice, result["advice"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
