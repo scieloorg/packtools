@@ -7,13 +7,15 @@ from packtools.sps.utils.xml_utils import get_node_without_subtag
 
 
 def get_aff_originals(xml_tree):
-    """{id: texto de institution[@content-type="original"]} de todos os <aff>.
+    """{id: texto de institution[@content-type="original"]} de todos os <aff>,
+    com os espaços e quebras de linha normalizados.
 
     Com id repetido (article e sub-article), fica o primeiro."""
     originals = {}
     for node in xml_tree.xpath(".//aff[@id]"):
         original = node.find('institution[@content-type="original"]')
-        originals.setdefault(node.get("id"), get_node_without_subtag(original) or "")
+        text = get_node_without_subtag(original) or ""
+        originals.setdefault(node.get("id"), " ".join(text.split()))
     return originals
 
 
