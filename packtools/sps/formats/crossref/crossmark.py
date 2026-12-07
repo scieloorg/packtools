@@ -4,20 +4,18 @@ from packtools.sps.formats.crossref.utils import add
 
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 
-# related-article-type (JATS) -> tipo de atualização do Crossmark
+# related-article-type (JATS) -> tipo de atualização do Crossmark.
+# Só os tipos usados no documento que atualiza (errata, retratação...) e aponta o
+# atualizado; os *-forward ficam no atualizado e apontam a errata, e o Crossmark
+# não tem como registrar essa direção em <updates>.
 UPDATE_TYPES = {
     "addendum": "addendum",
     "corrected-article": "correction",
-    "correction-forward": "correction",
     "expression-of-concern": "expression_of_concern",
-    "expression-of-concern-forward": "expression_of_concern",
     "partial-retraction": "partial_retraction",
-    "partial-retraction-forward": "partial_retraction",
     "retracted-article": "retraction",
-    "retraction-forward": "retraction",
     "updated-article": "new_version",
     "withdrawn-article": "withdrawal",
-    "withdrawal-forward": "withdrawal",
 }
 
 # tipo de atualização -> date-type de <history> com a data da atualização
