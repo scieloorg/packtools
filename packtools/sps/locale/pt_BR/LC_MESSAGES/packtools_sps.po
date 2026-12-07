@@ -2111,10 +2111,15 @@ msgstr "Quando os contratos são de instituições diferentes, coloque cada <fun
 
 #: packtools/sps/validation/funding_group.py
 #, python-brace-format
-msgid "The text of {element} does not match any acknowledgment or funding note of the document"
-msgstr "O texto de {element} não corresponde a nenhum agradecimento ou nota de financiamento do documento"
+msgid "{element} does not match the funding texts of the document"
+msgstr "{element} não corresponde aos textos de financiamento do documento"
 
 #: packtools/sps/validation/funding_group.py
 #, python-brace-format
-msgid "Check that <funding-statement> has the funding text of the document, for example: <funding-statement>{reference}</funding-statement>"
-msgstr "Verifique se <funding-statement> tem o texto de financiamento do documento, por exemplo: <funding-statement>{reference}</funding-statement>"
+msgid "The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa de financiamento deve ser replicado em <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Add <funding-statement> inside {element}. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "Adicione <funding-statement> dentro de {element}. O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa de financiamento deve ser replicado em <funding-statement>. Textos encontrados: {texts}"
