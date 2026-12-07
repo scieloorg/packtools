@@ -138,6 +138,7 @@ class FundingGroupTest(unittest.TestCase):
                 "<funding-statement>",
                 "<funding-source>",
                 "award-id and funding-source consistency",
+                "award-id content",
             ],
             [r["title"] for r in results],
         )
@@ -378,6 +379,106 @@ class AwardGroupTest(unittest.TestCase):
         self.assertEqual("Line 3: <award-group> has 2 <award-id> and 3 <funding-source>", results[0]["message"])
 
 
+class AwardIdContentTest(unittest.TestCase):
+    """<award-id> preenchido e com um só número de contrato (#1509)."""
+
+    def results(self, *award_ids, rules=None):
+        ids = "".join(f"<award-id>{a}</award-id>" for a in award_ids)
+        results = validate(
+            f"<funding-group><award-group><funding-source>CNPq</funding-source>{ids}</award-group>"
+            "</funding-group>",
+            rules=rules,
+        )
+        return [r for r in results if r["title"] == "award-id content"]
+
+    def test_contract_numbers_are_valid(self):
+        results = self.results("04/08142-0", "2023/12231\u201390", "001", " 141256/2021-4 ")
+        self.assertEqual(["OK"] * 4, [r["response"] for r in results])
+        self.assertIsNone(results[0]["advice"])
+
+    def test_identifiers_in_other_formats_are_not_reported(self):
+        award_ids = (
+            "NCS2022_013",
+            "01-2020_PIBIC",
+            "1,118/2024",
+            "#2025/11112-1",
+            "PQ 309102/2022-7",
+            "NSTC 112-2313-B-005-051-MY3",
+            "Finance Code 001",
+            "PIBIC",
+        )
+        results = self.results(*award_ids)
+        self.assertEqual(["OK"] * len(award_ids), [r["response"] for r in results])
+
+    def test_ambiguous_numbers_are_not_reported(self):
+        for award_id in ("1,118/2024;2018/13076-9", "Finance Code 001 (2024)", "62.0042/01 0 QEQ"):
+            with self.subTest(award_id=award_id):
+                (result,) = self.results(award_id)
+                self.assertEqual("OK", result["response"])
+
+    def test_two_numbers_in_one_award_id(self):
+        (result,) = self.results("#2012/50157-0 and 2018/13076-9")
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/front/article-meta/funding-group/award-group/award-id", result["xpath"])
+        self.assertEqual(
+            "Line 3: <award-id> has 2 contract numbers: 2012/50157-0, 2018/13076-9", result["message"]
+        )
+        self.assertEqual(
+            "Mark each contract number in its own <award-id>: 2012/50157-0, 2018/13076-9", result["advice"]
+        )
+
+    def test_numbers_clearly_separated(self):
+        for award_id, numbers in (
+            ("2012/50157-0;2018/13076-9", "2012/50157-0, 2018/13076-9"),
+            ("2012/50157-0,2018/13076-9,", "2012/50157-0, 2018/13076-9"),
+            ("140100/2020-2, 310048/2022 and 165186/2015-1", "140100/2020-2, 310048/2022, 165186/2015-1"),
+        ):
+            with self.subTest(award_id=award_id):
+                (result,) = self.results(award_id)
+                self.assertEqual("WARNING", result["response"])
+                self.assertEqual(
+                    f"Mark each contract number in its own <award-id>: {numbers}", result["advice"]
+                )
+
+    def test_empty_award_id(self):
+        (result,) = self.results("")
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("Line 3: <award-id> is empty", result["message"])
+        self.assertEqual("Mark the contract number in <award-id> or remove the element", result["advice"])
+
+    def test_error_level_is_configurable(self):
+        (result,) = self.results(
+            "2012/50157-0; 2018/13076-9", rules={"award_id_content_error_level": "ERROR"}
+        )
+        self.assertEqual("ERROR", result["response"])
+
+    def test_award_id_in_translation_reports_the_sub_article(self):
+        results = validate(
+            "<funding-group><award-group><funding-source>FAPESP</funding-source>"
+            "<award-id>2012/50157-0</award-id></award-group></funding-group>",
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                "<front-stub><funding-group><award-group><funding-source>FAPESP</funding-source>"
+                "<award-id>2012/50157-0; 2018/13076-9</award-id></award-group></funding-group></front-stub>\n"
+                "</sub-article>"
+            ),
+        )
+        main, translation = [r for r in results if r["title"] == "award-id content"]
+        self.assertEqual(("article", None, "pt", "OK"), (main["parent"], main["parent_id"], main["parent_lang"], main["response"]))
+        self.assertEqual(
+            ("sub-article", "s1", "en", "translation", "WARNING", 7),
+            (
+                translation["parent"],
+                translation["parent_id"],
+                translation["parent_lang"],
+                translation["parent_article_type"],
+                translation["response"],
+                translation["line"],
+            ),
+        )
+
+
 class AwardIdMentionedTest(unittest.TestCase):
     def test_number_in_ack_without_award_id(self):
         results = problems(validate("", back="<ack><p>Project funded by grant 123.456-7</p></ack>"))
@@ -489,6 +590,16 @@ class OrchestratorTest(unittest.TestCase):
         results = problems(validate_funding_data(xml, rules))
         self.assertEqual(["CRITICAL"], [r["response"] for r in results])
         self.assertEqual({"funding_group_uniqueness_error_level": "CRITICAL"}, rules["funding_data_rules"])
+
+    def test_validate_funding_data_uses_award_id_content_error_level(self):
+        xml = etree.fromstring(
+            "<article><front><article-meta>"
+            f"{FUNDING.replace('2022/12345-6</award-id>', '2022/12345-6; 2018/13076-9</award-id>')}"
+            "</article-meta></front></article>"
+        )
+        rules = {"funding_data_rules": {"award_id_content_error_level": "ERROR"}}
+        results = [r for r in validate_funding_data(xml, rules) if r["title"] == "award-id content"]
+        self.assertEqual(["ERROR"], [r["response"] for r in results])
 
 
 if __name__ == "__main__":
