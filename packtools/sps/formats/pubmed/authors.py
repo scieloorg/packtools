@@ -1,9 +1,13 @@
-"""<AuthorList>: nome, afiliações e ORCID de cada contrib do article."""
+"""<AuthorList>: nome, afiliações e ORCID de cada autor do article."""
 from lxml import etree as ET
 
 from packtools.sps.formats.pubmed.utils import add_text
-from packtools.sps.models.article_contribs import XMLContribs
+from packtools.sps.models.article_contribs import contrib_data
 from packtools.sps.utils.xml_utils import get_node_without_subtag
+
+
+# contrib-type dos autores; sem contrib-type, o contrib é tomado como autor
+AUTHOR_TYPES = (None, "author")
 
 
 def get_aff_originals(xml_tree):
@@ -42,7 +46,7 @@ def add_author(author_list, contrib, aff_originals):
     author = ET.SubElement(author_list, "Author")
     add_name(author, contrib)
     affiliations = [
-        aff_originals[aff["id"]] for aff in contrib.get("affs") or [] if aff["id"] in aff_originals
+        aff_originals[xref["rid"]] for xref in contrib.get("contrib_xref") or [] if xref["rid"] in aff_originals
     ]
     for affiliation in affiliations:
         # com mais de uma afiliação, cada uma vai num <AffiliationInfo>
@@ -54,8 +58,13 @@ def add_author(author_list, contrib, aff_originals):
 
 
 def add_author_list(article, xml_tree):
+    """<AuthorList> com os contrib autores do article (sem os dos sub-articles)."""
     author_list = None
-    for contrib in XMLContribs(xml_tree).contribs:
+    for node in xml_tree.xpath("./front/article-meta//contrib-group//contrib"):
+        contrib = contrib_data(node)
+        if contrib.get("contrib_type") not in AUTHOR_TYPES:
+            # tradutor, editor etc. não são autores
+            continue
         if not contrib.get("contrib_name") and not contrib.get("collab"):
             # <anonymous/> ou contrib sem nome: não há o que declarar
             continue
