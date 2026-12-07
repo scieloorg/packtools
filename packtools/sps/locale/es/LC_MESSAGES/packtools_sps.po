@@ -2122,12 +2122,21 @@ msgstr "{element} es una transcripción y no tiene el atributo {attribute}, que 
 
 #: packtools/sps/validation/sec.py
 #, python-brace-format
-msgid "{element} has no paragraph (<p>)"
-msgstr "{element} no tiene párrafo (<p>)"
+msgid "The supplementary material section {element} has {count} <supplementary-material>; expected one for each supplementary item"
+msgstr "La sección de material suplementario {element} tiene {count} <supplementary-material>; se esperaba uno por cada ítem suplementario"
 
 #: packtools/sps/validation/sec.py
-msgid "Mark the text of the section with <p> after <title>. Example: <p>Text of the section.</p>"
-msgstr "Marque el texto de la sección con <p> después de <title>. Ejemplo: <p>Texto de la sección.</p>"
+msgid "Mark each supplementary item with <supplementary-material> inside this section"
+msgstr "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "The section {element} has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"
+msgstr "La sección {element} tiene {paragraph_count} párrafos <p> y {sub_sec_count} subsecciones <sec>; se esperaba al menos un párrafo o una subsección"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"
+msgstr "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>"
 
 #: packtools/sps/validation/sec.py
 #, python-brace-format
