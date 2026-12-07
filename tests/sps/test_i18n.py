@@ -610,6 +610,61 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual({"obtained": "by"}, result["msg_params"])
 
+    def test_catalogs_translate_repeated_contrib_id_in_sub_article(self):
+        """#1515: @id/@rid de <contrib> do subartigo que repete o do artigo."""
+        from packtools.sps.validation.article_contribs import (
+            validate_sub_article_contrib_ids_are_unique,
+        )
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article">'
+            "<front><article-meta><contrib-group>"
+            '<contrib id="c1" rid="x1"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></article-meta></front>"
+            '<sub-article article-type="reviewer-report" id="s1"><front-stub><contrib-group>'
+            '<contrib id="c1" rid="x1"><name><surname>Souza</surname></name></contrib>'
+            "</contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        expected = {
+            "pt_BR": (
+                (
+                    'Linha 1: O @id de <contrib id="c1" rid="x1"> em <sub-article article-type="reviewer-report" id="s1"> repete um valor já usado no artigo principal (linha 1): c1',
+                    'Cada @id deve ser único no XML. Use outro valor, por exemplo "c1-s1"',
+                ),
+                (
+                    'Linha 1: O @rid de <contrib id="c1" rid="x1"> em <sub-article article-type="reviewer-report" id="s1"> repete um valor já usado no artigo principal (linha 1): x1',
+                    'Use outro valor, por exemplo "x1-s1"',
+                ),
+            ),
+            "es": (
+                (
+                    'Línea 1: El @id de <contrib id="c1" rid="x1"> en <sub-article article-type="reviewer-report" id="s1"> repite un valor ya usado en el artículo principal (línea 1): c1',
+                    'Cada @id debe ser único en el XML. Use otro valor, por ejemplo "c1-s1"',
+                ),
+                (
+                    'Línea 1: El @rid de <contrib id="c1" rid="x1"> en <sub-article article-type="reviewer-report" id="s1"> repite un valor ya usado en el artículo principal (línea 1): x1',
+                    'Use otro valor, por ejemplo "x1-s1"',
+                ),
+            ),
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(
+                        validate_sub_article_contrib_ids_are_unique(
+                            xmltree, {"subarticle_collab_id_error_level": "ERROR"}
+                        )
+                    )
+
+                results = Context().run(validate)
+                self.assertEqual(
+                    texts,
+                    tuple((r["message"], r["advice"]) for r in results),
+                )
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
