@@ -14,7 +14,7 @@ def ref(ref_id, mixed_citation, pub_ids=""):
 
 
 def reference_list(back):
-    xml_tree = ET.fromstring(f'<article article-type="research-article" xml:lang="en"><back>{back}</back></article>')
+    xml_tree = ET.fromstring(f'<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en"><back>{back}</back></article>')
     xml_pubmed = ET.Element("Article")
     add_reference_list(xml_pubmed, xml_tree)
     return ET.tostring(xml_pubmed, encoding="unicode")
@@ -86,4 +86,37 @@ class AddReferenceListTest(unittest.TestCase):
                 + ref("B2", "2. Ref.", '<pub-id pub-id-type="art-access-id">e104321</pub-id>')
                 + "</ref-list>"
             ),
+        )
+
+
+DOI_LINK = '<ext-link ext-link-type="uri" xlink:href="https://doi.org/10.5212/PraxEduc.v.14n3.001">link</ext-link>'
+
+
+class CitationDoiTest(unittest.TestCase):
+    def test_doi_from_ext_link(self):
+        self.assertEqual(
+            "<Article><ReferenceList><Reference><Citation>Artiles 2019</Citation>"
+            '<ArticleIdList><ArticleId IdType="doi">10.5212/PraxEduc.v.14n3.001</ArticleId></ArticleIdList>'
+            "</Reference></ReferenceList></Article>",
+            reference_list(f"<ref-list>{ref('B1', 'Artiles 2019', DOI_LINK)}</ref-list>"),
+        )
+
+    def test_pub_id_doi_wins(self):
+        self.assertEqual(
+            "<Article><ReferenceList><Reference><Citation>Artiles 2019</Citation>"
+            '<ArticleIdList><ArticleId IdType="doi">10.1/x</ArticleId></ArticleIdList>'
+            "</Reference></ReferenceList></Article>",
+            reference_list(
+                "<ref-list>"
+                + ref("B1", "Artiles 2019", DOI_LINK + '<pub-id pub-id-type="doi">10.1/x</pub-id>')
+                + "</ref-list>"
+            ),
+        )
+
+    def test_other_link_is_not_doi(self):
+        link = '<ext-link ext-link-type="uri" xlink:href="https://www.scielo.br/x">link</ext-link>'
+        self.assertEqual(
+            "<Article><ReferenceList><Reference><Citation>Artiles 2019</Citation>"
+            "</Reference></ReferenceList></Article>",
+            reference_list(f"<ref-list>{ref('B1', 'Artiles 2019', link)}</ref-list>"),
         )
