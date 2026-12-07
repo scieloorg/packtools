@@ -610,6 +610,55 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual({"obtained": "by"}, result["msg_params"])
 
+    def test_catalogs_translate_reference_source_and_title_advice(self):
+        # #1519 / #1512: sem partes em inglês interpoladas na orientação
+        from packtools.sps.validation.references import ReferencesValidation
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>\n'
+            '<ref id="B12"><mixed-citation>Silva J. 2010.</mixed-citation>\n'
+            '<element-citation publication-type="journal"><year>2010</year>'
+            "</element-citation></ref></ref-list></back></article>"
+        )
+        params = {"publication_type_requires": {"journal": ["source", "article-title"]}}
+        ec = '<element-citation publication-type="journal">'
+        levels = {"reference source": "CRITICAL", "reference article-title": "ERROR"}
+        expected = {
+            ("pt_BR", "reference source"): (
+                f"Linha 3: {ec} não tem <source>",
+                f"Acrescente <source> dentro de {ec}",
+            ),
+            ("pt_BR", "reference article-title"): (
+                f"Linha 3: {ec} não tem <article-title>",
+                f"Acrescente <article-title> dentro de {ec}",
+            ),
+            ("es", "reference source"): (
+                f"Línea 3: {ec} no tiene <source>",
+                f"Agregue <source> dentro de {ec}",
+            ),
+            ("es", "reference article-title"): (
+                f"Línea 3: {ec} no tiene <article-title>",
+                f"Agregue <article-title> dentro de {ec}",
+            ),
+        }
+        for (locale, title), (message, advice) in expected.items():
+            with self.subTest(locale=locale, title=title):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree, params).validate()
+                        if item["title"] == title
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(1, len(results))
+                self.assertEqual(levels[title], results[0]["response"])
+                self.assertEqual(3, results[0]["line"])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
