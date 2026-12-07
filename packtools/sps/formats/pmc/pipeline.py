@@ -11,6 +11,7 @@ from packtools.sps.formats.pmc.license import ALI, xml_pmc_license
 from packtools.sps.formats.pmc.pub_date import xml_pmc_pub_date
 from packtools.sps.formats.pmc.ref import xml_pmc_ref
 from packtools.sps.formats.pmc.related_article import xml_pmc_related_article
+from packtools.sps.formats.pmc.supplementary import xml_pmc_supplementary
 from packtools.sps.formats.pmc.version import xml_pmc_version
 
 
@@ -26,6 +27,7 @@ def pipeline_pmc(xml_tree, pretty_print=True):
     xml_pmc_related_article(root)
     xml_pmc_pub_date(root)
     xml_pmc_funding(root)
+    xml_pmc_supplementary(root)
     xml_pmc_ids(root)
     if xml_pmc_license(root):
         # declara xmlns:ali uma vez, na raiz
