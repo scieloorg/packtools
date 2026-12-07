@@ -741,7 +741,7 @@ msgstr "Utilice <fn fn-type=\"conflict\"> para JATS < 1,3 y <fn fn-type=\"coi-st
 #: packtools/sps/validation/dates.py:81
 #, python-brace-format
 msgid "Complete <{tag} date-type=\"{date_type}\"><{label}> with {number}-digits"
-msgstr "Complete <{tag} date-type=\"{date_type}\"><{label}> con dígitos {number}"
+msgstr "Complete <{tag} date-type=\"{date_type}\"><{label}> con {number} dígitos"
 
 #: packtools/sps/validation/dates.py:117
 #, python-brace-format
