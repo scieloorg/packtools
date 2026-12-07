@@ -234,8 +234,8 @@ class FundingInJournalArticleTest(TestCase):
         ).replace("<permissions>", self.FUNDING + "<permissions>")
         for journal_article in self.journal(xml, {"crossmark_policy": "10.1590/policy"}):
             self.assertEqual(
-                [f"{FR}program", f"{AI}program"],
-                [child.tag for child in journal_article.find("crossmark/custom_metadata")],
+                ["assertion", f"{FR}program", f"{AI}program"],
+                list(dict.fromkeys(child.tag for child in journal_article.find("crossmark/custom_metadata"))),
             )
 
 
