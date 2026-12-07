@@ -4,6 +4,7 @@ from packtools.sps.formats.pmc.aff import xml_pmc_aff
 from packtools.sps.formats.pmc.article_type import xml_pmc_article_type
 from packtools.sps.formats.pmc.contrib import xml_pmc_contrib
 from packtools.sps.formats.pmc.data_availability import xml_pmc_data_availability
+from packtools.sps.formats.pmc.floats import xml_pmc_floats
 from packtools.sps.formats.pmc.fn import xml_pmc_fn
 from packtools.sps.formats.pmc.funding import xml_pmc_funding
 from packtools.sps.formats.pmc.ids import xml_pmc_ids
@@ -28,6 +29,7 @@ def pipeline_pmc(xml_tree, pretty_print=True):
     xml_pmc_pub_date(root)
     xml_pmc_funding(root)
     xml_pmc_supplementary(root)
+    xml_pmc_floats(root)
     xml_pmc_ids(root)
     if xml_pmc_license(root):
         # declara xmlns:ali uma vez, na raiz
