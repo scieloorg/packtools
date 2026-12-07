@@ -49,7 +49,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     add_author_list(article, xml_tree)
     add_publication_type(article, main.main_article_type)
     add_article_id_list(article, ids)
-    add_history(article, dates)
+    add_history(article, dates, issue)
     add_abstracts(article, xml_tree)
     add_copyright_information(article, xml_tree)
     add_coi_statement(article, xml_tree)
