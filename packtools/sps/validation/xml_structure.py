@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 from packtools import XMLValidator, etree, XML
 from packtools.domain import SchematronValidator, PyValidator
+from packtools.exceptions import XMLDoctypeError
 from packtools.sps import i18n
 
 
@@ -76,7 +77,19 @@ class StructureValidator:
                 fp.write(self.xml_with_pre.tostring())
             # saved optimised
             with open(target, "rb") as fp:
-                self.xml_validator = XMLValidator.parse(XML(fp))
+                tree = XML(fp, load_dtd=False)
+
+        catalog = etree.parse(XML_CATALOG)
+        dtd_paths = catalog.xpath(
+            "/cat:catalog/cat:public[@publicId=$public_id]/@uri",
+            namespaces={"cat": "urn:oasis:names:tc:entity:xmlns:xml:catalog"},
+            public_id=tree.docinfo.public_id or "",
+        )
+        if not dtd_paths:
+            raise XMLDoctypeError("Unknown DOCTYPE public id: {}".format(tree.docinfo.public_id))
+
+        dtd = etree.DTD(os.path.join(os.path.dirname(XML_CATALOG), dtd_paths[0]))
+        self.xml_validator = XMLValidator.parse(tree, dtd=dtd)
 
     def validate_doctype(self, VERSIONS=None):
         VERSIONS = VERSIONS or self.VERSIONS or DEFAULT_VERSIONS
