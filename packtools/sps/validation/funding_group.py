@@ -53,6 +53,46 @@ FUNDING_TEXTS = " | ".join(FUNDING_TEXT_KINDS)
 # ---------------------------------------------------------------------------
 
 
+# traços tipográficos tratados como hífen
+UNICODE_DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
+_DASHES_TO_HYPHEN = str.maketrans({dash: "-" for dash in UNICODE_DASHES})
+
+
+def normalize_dashes(text):
+    """Troca os traços tipográficos (– — ‐ ‑ − ...) por hífen."""
+    return (text or "").translate(_DASHES_TO_HYPHEN)
+
+
+def _has_digit(text):
+    return any(c.isdigit() for c in text)
+
+
+def _looks_like_contract_number(word):
+    return len(word) >= 5 and _has_digit(word) and "doi.org" not in word
+
+
+def _clean_contract_number(word, special_chars):
+    """Mantém letras, dígitos e ``special_chars`` (exceto no início e no fim)."""
+    chars = [c for c in word if c.isalnum() or c in special_chars]
+    return "".join(chars).strip("".join(special_chars))
+
+
+def split_award_id_words(text):
+    """
+    Palavras de ``text``, com os traços tipográficos trocados por hífen.
+    ``;`` separa palavras; ``,`` separa só quando há número de contrato dos
+    dois lados (``1,118/2024`` é um número só).
+    """
+    words = []
+    for word in normalize_dashes(text).replace(";", " ").split():
+        parts = [part for part in word.split(",") if part]
+        if len(parts) > 1 and all(_looks_like_contract_number(part) for part in parts):
+            words.extend(parts)
+        else:
+            words.append(word)
+    return words
+
+
 def looks_like_award_ids(text, special_chars):
     """
     Retorna as palavras de ``text`` que parecem números de contrato: com
@@ -60,24 +100,46 @@ def looks_like_award_ids(text, special_chars):
     dígitos e ``special_chars`` (exceto no início e no fim).
     """
     items = []
-    for word in (text or "").split():
-        if len(word) < 5 or not any(c.isdigit() for c in word) or "doi.org" in word:
+    for word in split_award_id_words(text):
+        if not _looks_like_contract_number(word):
             continue
-        chars = [c for c in word if c.isalnum() or c in special_chars]
-        number = "".join(chars).strip("".join(special_chars))
+        number = _clean_contract_number(word, special_chars)
         if number:
             items.append(number)
     return items
 
 
+def award_id_numbers(award_id, special_chars):
+    """
+    Números de contrato de um ``<award-id>``, na mesma forma de
+    ``looks_like_award_ids``, para que o número citado no texto e o marcado
+    em ``<award-id>`` sejam comparados igualmente.
+    """
+    numbers = []
+    for word in split_award_id_words(award_id):
+        number = _clean_contract_number(word, special_chars) if _has_digit(word) else ""
+        if number:
+            numbers.append(number)
+    return numbers
+
+
 def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     """
     Números que parecem de contrato nos textos de financiamento devem estar
-    em algum ``<award-id>``. Um resultado por número, apontando o primeiro
-    parágrafo que o cita (os demais em ``related``).
+    em algum ``<award-id>``. O número do texto e o de ``<award-id>`` são
+    comparados na mesma forma (``award_id_numbers``): traços tipográficos
+    viram hífen e ``<award-id>`` com texto além do número
+    (``PQ 309102/2022-7``) ou com mais de um número também conta. Um
+    resultado por número, apontando o primeiro parágrafo que o cita (os
+    demais em ``related``).
     """
     root = root_of(xmltree)
-    award_ids = {node_text(node) for node in root.xpath(".//funding-group/award-group/award-id")}
+    award_ids = set()
+    for node in root.xpath(".//funding-group/award-group/award-id"):
+        text = node_text(node)
+        if text:
+            award_ids.add(text)
+            award_ids.update(award_id_numbers(text, rules["special_chars_award_id"]))
     paragraphs = root.xpath(f"{FUNDING_TEXTS} | .//funding-group/funding-statement")
     missing = {}
     for node in paragraphs:
