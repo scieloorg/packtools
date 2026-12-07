@@ -7,6 +7,7 @@ from packtools.sps.formats.crossref.utils import add
 
 NSMAP = {
     "ai": "http://www.crossref.org/AccessIndicators.xsd",
+    "fr": "http://www.crossref.org/fundref.xsd",
     "jats": "http://www.ncbi.nlm.nih.gov/JATS1",
     "rel": "http://www.crossref.org/relations.xsd",
     "xsi": "http://www.w3.org/2001/XMLSchema-instance",

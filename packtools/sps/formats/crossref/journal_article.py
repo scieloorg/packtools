@@ -7,6 +7,7 @@ from packtools.sps.formats.crossref.citations import citation_list
 from packtools.sps.formats.crossref.contributors import contributors
 from packtools.sps.formats.crossref.crossmark import crossmark
 from packtools.sps.formats.crossref.doi_data import add_doi_data
+from packtools.sps.formats.crossref.funding import funding
 from packtools.sps.formats.crossref.utils import add, add_date, add_text
 from packtools.sps.models import (
     article_and_subarticles,
@@ -111,11 +112,12 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
     }
     elocation_id = issue.elocation_id
     ids = article_ids.ArticleIds(xml_tree)
-    license_program = access_indicators(xml_tree)
+    programs = [node for node in (funding(xml_tree), access_indicators(xml_tree)) if node is not None]
     crossmark_node = crossmark(xml_tree, article_dates, (data or {}).get("crossmark_policy"))
     if crossmark_node is not None:
-        # com crossmark, o ai:program vai em crossmark/custom_metadata
-        add(crossmark_node, "custom_metadata").append(license_program)
+        # com crossmark, fr:program e ai:program vão em crossmark/custom_metadata
+        add(crossmark_node, "custom_metadata").extend(programs)
+        programs = [crossmark_node]
     citations = citation_list(xml_tree)
 
     for text in items:
@@ -129,7 +131,8 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
         add_date(journal_article, "acceptance_date", accepted)
         _add_pages(journal_article, pages)
         _add_publisher_item(journal_article, elocation_id, ids)
-        journal_article.append(deepcopy(crossmark_node if crossmark_node is not None else license_program))
+        for node in programs:
+            journal_article.append(deepcopy(node))
         _add_relations(journal_article, text, items, titles)
         add_doi_data(journal_article, text["doi"], ids.v2, lang, data, ids.v3)
         if citations is not None:

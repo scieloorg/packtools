@@ -7,6 +7,7 @@ from packtools.sps.models.dates import ArticleDates
 
 AI = "{http://www.crossref.org/AccessIndicators.xsd}"
 REL = "{http://www.crossref.org/relations.xsd}"
+FR = "{http://www.crossref.org/fundref.xsd}"
 
 XML = (
     '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">'
@@ -204,3 +205,35 @@ class CitationListInJournalArticleTest(TestCase):
         add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), {})
         for journal_article in journal:
             self.assertEqual(["doi_data", "citation_list"], [child.tag for child in journal_article][-2:])
+
+
+class FundingInJournalArticleTest(TestCase):
+    FUNDING = (
+        "<funding-group><award-group>"
+        "<funding-source>CNPq</funding-source><award-id>124647/2010-3</award-id>"
+        "</award-group></funding-group>"
+    )
+
+    def journal(self, xml, data):
+        xml_tree = ET.fromstring(xml)
+        journal = ET.Element("journal")
+        add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), data)
+        return journal
+
+    def test_fundref_before_access_indicators(self):
+        for journal_article in self.journal(XML.replace("<permissions>", self.FUNDING + "<permissions>"), {}):
+            tags = [child.tag for child in journal_article]
+            start = tags.index("publisher_item")
+            self.assertEqual(["publisher_item", f"{FR}program", f"{AI}program"], tags[start:start + 3])
+
+    def test_fundref_inside_crossmark(self):
+        xml = XML.replace(
+            "<fpage>",
+            '<related-article related-article-type="corrected-article" '
+            'xlink:href="10.1590/errata" ext-link-type="doi"/><fpage>',
+        ).replace("<permissions>", self.FUNDING + "<permissions>")
+        for journal_article in self.journal(xml, {"crossmark_policy": "10.1590/policy"}):
+            self.assertEqual(
+                [f"{FR}program", f"{AI}program"],
+                [child.tag for child in journal_article.find("crossmark/custom_metadata")],
+            )
