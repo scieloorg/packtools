@@ -27,26 +27,35 @@ def texts(xml_tree):
     return [main] + [item for item in others if item["article_type"] == "translation" and item["doi"]]
 
 
+def _title(titles, lang):
+    return (titles.get(lang) or {}).get("plain_text")
+
+
 def _add_titles(journal_article, lang, titles, main_lang):
+    """Um <titles> com o título do texto (e o original, se for tradução) e um para cada outro idioma."""
     node = add(journal_article, "titles")
-    add(node, "title", (titles.get(lang) or {}).get("plain_text"))
+    add(node, "title", _title(titles, lang))
     if lang != main_lang:
-        original = (titles.get(main_lang) or {}).get("plain_text")
-        add_text(node, "original_language_title", original, language=main_lang)
+        add_text(node, "original_language_title", _title(titles, main_lang), language=main_lang)
+    for other in titles:
+        if other not in (lang, main_lang) and _title(titles, other):
+            add(add(journal_article, "titles"), "title", _title(titles, other))
 
 
-def _add_pages(journal_article, issue):
-    if issue.get("fpage"):
-        pages = add(journal_article, "pages")
-        add(pages, "first_page", issue["fpage"])
-        add_text(pages, "last_page", issue.get("lpage"))
+def _add_pages(journal_article, pages):
+    if pages["fpage"]:
+        node = add(journal_article, "pages")
+        add(node, "first_page", pages["fpage"])
+        add_text(node, "last_page", pages["lpage"])
+        add_text(node, "other_pages", pages["page_range"])
 
 
-def _add_publisher_item(journal_article, issue, pid):
-    if issue.get("elocation_id") or pid:
+def _add_publisher_item(journal_article, elocation_id, ids):
+    if elocation_id or ids.v2 or ids.v3:
         publisher_item = add(journal_article, "publisher_item")
-        add_text(publisher_item, "item_number", issue.get("elocation_id"), item_number_type="article_number")
-        add_text(publisher_item, "identifier", pid, id_type="pii")
+        add_text(publisher_item, "item_number", elocation_id, item_number_type="article_number")
+        add_text(publisher_item, "identifier", ids.v2, id_type="pii")
+        add_text(publisher_item, "identifier", ids.v3, id_type="other")
 
 
 def access_indicators(xml_tree):
@@ -93,8 +102,15 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
     authors = contributors(xml_tree)
     abstract_nodes = abstracts(xml_tree)
     pub_date = article_dates.epub_date_model or article_dates.collection_date_model
-    issue = front_articlemeta_issue.ArticleMetaIssue(xml_tree).data
-    pid = article_ids.ArticleIds(xml_tree).v2
+    accepted = next((date for date in article_dates.history_date_models if date.type == "accepted"), None)
+    issue = front_articlemeta_issue.ArticleMetaIssue(xml_tree)
+    pages = {
+        "fpage": issue.fpage,
+        "lpage": issue.lpage,
+        "page_range": xml_tree.findtext("front/article-meta/page-range"),
+    }
+    elocation_id = issue.elocation_id
+    ids = article_ids.ArticleIds(xml_tree)
     license_program = access_indicators(xml_tree)
     crossmark_node = crossmark(xml_tree, article_dates, (data or {}).get("crossmark_policy"))
     if crossmark_node is not None:
@@ -110,10 +126,11 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
             if node is not None:
                 journal_article.append(deepcopy(node))
         add_date(journal_article, "publication_date", pub_date, media_type="online")
-        _add_pages(journal_article, issue)
-        _add_publisher_item(journal_article, issue, pid)
+        add_date(journal_article, "acceptance_date", accepted)
+        _add_pages(journal_article, pages)
+        _add_publisher_item(journal_article, elocation_id, ids)
         journal_article.append(deepcopy(crossmark_node if crossmark_node is not None else license_program))
         _add_relations(journal_article, text, items, titles)
-        add_doi_data(journal_article, text["doi"], pid, lang)
+        add_doi_data(journal_article, text["doi"], ids.v2, lang, data, ids.v3)
         if citations is not None:
             journal_article.append(deepcopy(citations))

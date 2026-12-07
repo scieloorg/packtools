@@ -12,6 +12,7 @@ XML = (
     '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">'
     "<front><article-meta>"
     '<article-id specific-use="scielo-v2" pub-id-type="publisher-id">S0103-21002017000400333</article-id>'
+    '<article-id specific-use="scielo-v3" pub-id-type="publisher-id">ZDnTXy9ZRKhSDdtF6BXvVxR</article-id>'
     '<article-id pub-id-type="doi">10.1590/1982-0194201700050</article-id>'
     "<title-group><article-title>Título em <italic>português</italic></article-title></title-group>"
     "<contrib-group>"
@@ -19,7 +20,11 @@ XML = (
     "</contrib-group>"
     '<pub-date date-type="pub" publication-format="electronic"><day>13</day><month>05</month><year>2018</year></pub-date>'
     '<pub-date date-type="collection" publication-format="electronic"><year>2017</year></pub-date>'
-    "<fpage>333</fpage><lpage>342</lpage>"
+    "<fpage>333</fpage><lpage>342</lpage><page-range>333-338, 340-342</page-range>"
+    "<history>"
+    '<date date-type="received"><day>02</day><month>01</month><year>2017</year></date>'
+    '<date date-type="accepted"><day>20</day><month>3</month><year>2017</year></date>'
+    "</history>"
     "<permissions>"
     '<license license-type="open-access" xlink:href="https://creativecommons.org/licenses/by/4.0/" xml:lang="pt">'
     "<license-p>CC BY</license-p></license>"
@@ -87,8 +92,8 @@ class AddJournalArticlesTest(TestCase):
     def test_children_in_schema_order(self):
         self.assertEqual(
             [
-                "titles", "contributors", "{http://www.ncbi.nlm.nih.gov/JATS1}abstract",
-                "publication_date", "pages", "publisher_item", f"{AI}program", f"{REL}program", "doi_data",
+                "titles", "titles", "titles", "contributors", "{http://www.ncbi.nlm.nih.gov/JATS1}abstract",
+                "publication_date", "acceptance_date", "pages", "publisher_item", f"{AI}program", f"{REL}program", "doi_data",
             ],
             [child.tag for child in self.pt],
         )
@@ -102,6 +107,22 @@ class AddJournalArticlesTest(TestCase):
             tostring(self.en.find("titles")),
         )
 
+    def test_titles_in_other_languages(self):
+        self.assertEqual(
+            ["<titles><title>Title in English</title></titles>", "<titles><title>Título en español</title></titles>"],
+            [tostring(node) for node in self.pt.findall("titles")[1:]],
+        )
+        self.assertEqual(
+            ["<titles><title>Título en español</title></titles>"],
+            [tostring(node) for node in self.en.findall("titles")[1:]],
+        )
+
+    def test_acceptance_date(self):
+        self.assertEqual(
+            "<acceptance_date><month>03</month><day>20</day><year>2017</year></acceptance_date>",
+            tostring(self.en.find("acceptance_date")),
+        )
+
     def test_publication_date_is_the_article_date(self):
         self.assertEqual(
             '<publication_date media_type="online"><month>05</month><day>13</day><year>2018</year></publication_date>',
@@ -111,11 +132,15 @@ class AddJournalArticlesTest(TestCase):
     def test_pages_and_publisher_item_in_every_journal_article(self):
         for journal_article in (self.pt, self.en):
             self.assertEqual(
-                "<pages><first_page>333</first_page><last_page>342</last_page></pages>",
+                "<pages><first_page>333</first_page><last_page>342</last_page>"
+                "<other_pages>333-338, 340-342</other_pages></pages>",
                 tostring(journal_article.find("pages")),
             )
             self.assertEqual(
-                '<publisher_item><identifier id_type="pii">S0103-21002017000400333</identifier></publisher_item>',
+                "<publisher_item>"
+                '<identifier id_type="pii">S0103-21002017000400333</identifier>'
+                '<identifier id_type="other">ZDnTXy9ZRKhSDdtF6BXvVxR</identifier>'
+                "</publisher_item>",
                 tostring(journal_article.find("publisher_item")),
             )
 
@@ -135,6 +160,16 @@ class AddJournalArticlesTest(TestCase):
     def test_doi_data(self):
         self.assertEqual("10.1590/1982-0194201700050.en", self.en.findtext("doi_data/doi"))
         self.assertTrue(self.en.findtext("doi_data/resource").endswith("tlng=en"))
+
+    def test_doi_data_urls_from_data(self):
+        xml_tree = ET.fromstring(XML)
+        journal = ET.Element("journal")
+        data = {"resource_url": "https://www.scielo.br/j/ape/a/{pid_v3}/?lang={lang}"}
+        add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), data)
+        self.assertEqual(
+            ["https://www.scielo.br/j/ape/a/ZDnTXy9ZRKhSDdtF6BXvVxR/?lang=pt", "https://www.scielo.br/j/ape/a/ZDnTXy9ZRKhSDdtF6BXvVxR/?lang=en"],
+            [item.findtext("doi_data/resource") for item in journal],
+        )
 
 
 class CrossmarkInJournalArticleTest(TestCase):
