@@ -2123,3 +2123,17 @@ msgstr "El texto originalmente marcado en nota o agradecimiento que contenga la 
 #, python-brace-format
 msgid "Add <funding-statement> inside {element}. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
 msgstr "Agregue <funding-statement> dentro de {element}. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {count} contract numbers: {numbers}"
+msgstr "{element} tiene {count} números de contrato: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato en su propio <award-id>: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+msgid "Mark the contract number in <award-id> or remove the element"
+msgstr "Marque el número de contrato en <award-id> o elimine el elemento"
