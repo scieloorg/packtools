@@ -32,6 +32,10 @@ def updates(node):
     return [(u.get("type"), u.get("date"), u.text) for u in node.find("updates")]
 
 
+def tags(node):
+    return [child.tag for child in node]
+
+
 PUB_DATE = '<pub-date date-type="pub"><day>5</day><month>9</month><year>2023</year></pub-date>'
 HISTORY = (
     "<history>"
@@ -49,6 +53,10 @@ class CrossmarkTest(TestCase):
             "<crossmark_version>1</crossmark_version>"
             f"<crossmark_policy>{POLICY}</crossmark_policy>"
             '<updates><update type="correction" date="2025-07-10">10.1590/erratum</update></updates>'
+            "<custom_metadata>"
+            '<assertion name="published" label="Published" group_name="publication_history" '
+            'group_label="Publication History" order="0">2023-09-05</assertion>'
+            "</custom_metadata>"
             "</crossmark>",
             ET.tostring(node, encoding="unicode"),
         )
@@ -93,15 +101,45 @@ class CrossmarkTest(TestCase):
     def test_none_without_policy(self):
         self.assertIsNone(build(PUB_DATE + related("corrected-article", "10.1590/c"), policy=None))
 
-    def test_none_without_mappable_related_article(self):
-        self.assertIsNone(build(PUB_DATE))
-        self.assertIsNone(build(PUB_DATE + related("commentary-article", "10.1590/c")))
+    def test_without_mappable_related_article(self):
+        for article_meta in (PUB_DATE, PUB_DATE + related("commentary-article", "10.1590/c")):
+            with self.subTest(article_meta):
+                self.assertEqual(["crossmark_version", "crossmark_policy", "custom_metadata"], tags(build(article_meta)))
 
-    def test_none_with_forward_related_article(self):
+    def test_without_updates_from_forward_related_article(self):
         # correction-forward está no artigo corrigido e aponta a errata: não é atualização dele
         for article_type in ("correction-forward", "retraction-forward", "partial-retraction-forward"):
             with self.subTest(article_type):
-                self.assertIsNone(build(PUB_DATE + HISTORY + related(article_type, "10.1590/errata")))
+                node = build(PUB_DATE + HISTORY + related(article_type, "10.1590/errata"))
+                self.assertIsNone(node.find("updates"))
 
-    def test_none_without_date(self):
-        self.assertIsNone(build(related("corrected-article", "10.1590/c")))
+    def test_without_date(self):
+        self.assertEqual(
+            ["crossmark_version", "crossmark_policy"], tags(build(related("corrected-article", "10.1590/c")))
+        )
+
+    def test_publication_history(self):
+        node = build(
+            PUB_DATE
+            + "<history>"
+            '<date date-type="received"><day>2</day><month>1</month><year>2023</year></date>'
+            '<date date-type="rev-recd"><month>3</month><year>2023</year></date>'
+            '<date date-type="accepted"><day>20</day><month>06</month><year>2023</year></date>'
+            "</history>"
+        )
+        self.assertEqual(
+            [
+                ("received", "Received", "0", "2023-01-02"),
+                ("revised", "Revised", "1", "2023-03"),
+                ("accepted", "Accepted", "2", "2023-06-20"),
+                ("published", "Published", "3", "2023-09-05"),
+            ],
+            [
+                (item.get("name"), item.get("label"), item.get("order"), item.text)
+                for item in node.findall("custom_metadata/assertion")
+            ],
+        )
+        self.assertEqual(
+            {("publication_history", "Publication History")},
+            {(item.get("group_name"), item.get("group_label")) for item in node.iter("assertion")},
+        )
