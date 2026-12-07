@@ -1,13 +1,17 @@
 # PMC: element-citation sem pontuação; a mesma citação em dois formatos vai em
 # citation-alternatives. https://pmc.ncbi.nlm.nih.gov/tagging-guidelines/article/tags/#el-citation-alternatives
+import re
+
 from lxml import etree as ET
+
+PUNCTUATION = re.compile(r"^[^\w]*[^\w\s][^\w]*$")
 
 
 def xml_pmc_ref(xml_tree):
     """
     Em cada ref com um element-citation e um mixed-citation, põe os dois em
-    citation-alternatives. Tira do element-citation o texto solto (pontuação)
-    entre os elementos.
+    citation-alternatives. Tira do element-citation a pontuação solta entre
+    os elementos; texto com letras ou números fica.
     """
     for ref in xml_tree.findall(".//ref"):
         element_citations = ref.findall("element-citation")
@@ -20,10 +24,10 @@ def xml_pmc_ref(xml_tree):
 
 def remove_loose_text(element_citation):
     for node in (element_citation, *element_citation.iter("person-group")):
-        if node.text and node.text.strip():
+        if node.text and PUNCTUATION.match(node.text):
             node.text = None
         for child in node:
-            if child.tail and child.tail.strip():
+            if child.tail and PUNCTUATION.match(child.tail):
                 child.tail = None
 
 
