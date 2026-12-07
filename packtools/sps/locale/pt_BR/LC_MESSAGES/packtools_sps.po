@@ -3625,13 +3625,23 @@ msgstr "Cada pessoa tem o seu próprio ORCID. Confirme com os autores o ORCID co
 
 #: packtools/sps/validation/article_contribs.py
 #, python-brace-format
-msgid "{element} uses {attribute}=\"{value}\", which is already used by <contrib> of the main article (line {lines})"
-msgstr "{element} usa {attribute}=\"{value}\", que já é usado por <contrib> do artigo principal (linha {lines})"
+msgid "The @id of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"
+msgstr "O @id de {element} em {document} repete um valor já usado no artigo principal (linha {lines}): {value}"
 
 #: packtools/sps/validation/article_contribs.py
 #, python-brace-format
-msgid "Use in {document} a value different from the one of the main article. Example: {attribute}=\"{value}-{suffix}\""
-msgstr "Use em {document} um valor diferente do usado no artigo principal. Exemplo: {attribute}=\"{value}-{suffix}\""
+msgid "Each @id must be unique in the XML. Use another value, for example \"{example}\""
+msgstr "Cada @id deve ser único no XML. Use outro valor, por exemplo \"{example}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The @rid of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"
+msgstr "O @rid de {element} em {document} repete um valor já usado no artigo principal (linha {lines}): {value}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use another value, for example \"{example}\""
+msgstr "Use outro valor, por exemplo \"{example}\""
 
 #: packtools/sps/validation/references.py
 #, python-brace-format

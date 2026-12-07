@@ -511,15 +511,60 @@ class SubArticleIdTest(unittest.TestCase):
             "/article/front/article-meta/contrib-group/contrib",
             result[0]["related"][0]["xpath"],
         )
+        self.assertEqual(6, result[0]["line"])
         self.assertEqual(
-            'Line 6: <contrib contrib-type="author" id="c1"> uses id="c1", which is already '
-            "used by <contrib> of the main article (line 3)",
+            'Line 6: The @id of <contrib contrib-type="author" id="c1"> in '
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="en"> repeats '
+            "a value already used in the main article (line 3): c1",
             result[0]["message"],
         )
         self.assertEqual(
-            'Use in <sub-article article-type="reviewer-report" id="s1" xml:lang="en"> a '
-            'value different from the one of the main article. Example: id="c1-s1"',
+            'Each @id must be unique in the XML. Use another value, for example "c1-s1"',
             result[0]["advice"],
+        )
+
+    def test_repeated_rid_of_collab_in_translation(self):
+        """#1515: a orientação de @rid também fala de <contrib>, sem a frase da unicidade."""
+        collab = '<collab>Grupo de Pesquisa</collab>'
+        sub = (
+            '<sub-article article-type="translation" id="s1" xml:lang="pt">'
+            "<front-stub><contrib-group>"
+            + contrib(name=collab, orcid=None, attrs=' rid="collab"')
+            + "</contrib-group></front-stub></sub-article>"
+        )
+        xml = article(
+            [contrib(name=collab, orcid=None, attrs=' rid="collab"')], sub_articles=sub
+        )
+        result = problems(validate(xml), "contrib @rid uniqueness in sub-article")
+        self.assertEqual(1, len(result))
+        self.assertEqual("ERROR", result[0]["response"])
+        self.assertEqual(6, result[0]["line"])
+        self.assertEqual(
+            'Line 6: The @rid of <contrib contrib-type="author" rid="collab"> in '
+            '<sub-article article-type="translation" id="s1" xml:lang="pt"> repeats '
+            "a value already used in the main article (line 3): collab",
+            result[0]["message"],
+        )
+        self.assertEqual(
+            'Use another value, for example "collab-s1"',
+            result[0]["advice"],
+        )
+
+    def test_repeated_id_and_rid_of_same_contrib(self):
+        sub = (
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="en">'
+            "<front-stub><contrib-group>"
+            + contrib(attrs=' id="c1" rid="x1"', role='<role specific-use="reviewer"/>')
+            + "</contrib-group></front-stub></sub-article>"
+        )
+        xml = article([contrib(attrs=' id="c1" rid="x1"')], sub_articles=sub)
+        result = [r for r in problems(validate(xml)) if "uniqueness in sub-article" in r["title"]]
+        self.assertEqual(
+            [
+                'Each @id must be unique in the XML. Use another value, for example "c1-s1"',
+                'Use another value, for example "x1-s1"',
+            ],
+            [r["advice"] for r in result],
         )
 
 
