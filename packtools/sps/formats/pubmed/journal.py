@@ -1,7 +1,7 @@
 """<Journal>: editora, título abreviado, ISSN, volume, número e data de publicação."""
 from lxml import etree as ET
 
-from packtools.sps.formats.pubmed.utils import add_pub_date, add_text
+from packtools.sps.formats.pubmed.utils import add_pub_date, add_text, epub_status
 from packtools.sps.models.journal_meta import ISSN, JournalID, Publisher, Title
 
 
@@ -18,8 +18,6 @@ def add_journal(article, xml_tree, issue, dates):
     add_text(journal, "Issue", issue.issue)
     # PubDate é obrigatório: na falta da data de publicação (epub), a do fascículo
     if dates.article_date is not None:
-        # sem volume nem número, o artigo ainda não está num fascículo
-        status = "epublish" if issue.volume or issue.issue else "aheadofprint"
-        add_pub_date(journal, dates.article_date, status)
+        add_pub_date(journal, dates.article_date, epub_status(issue))
     elif dates.collection_date is not None:
         add_pub_date(journal, dates.collection_date, "ppublish")
