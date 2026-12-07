@@ -5,7 +5,6 @@ from lxml import etree as ET
 from packtools.sps.formats.pubmed import article
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
 from packtools.sps.models.article_ids import ArticleIds
-from packtools.sps.models.article_titles import ArticleTitles
 from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
 
 TITLES = (
@@ -28,11 +27,11 @@ IDS = (
 
 
 def add_article_title(xml_pubmed, xml_tree):
-    article.add_article_title(xml_pubmed, ArticleTitles(xml_tree).article_title_dict)
+    article.add_article_title(xml_pubmed, article.get_title_nodes(xml_tree))
 
 
 def add_vernacular_title(xml_pubmed, xml_tree):
-    titles = ArticleTitles(xml_tree).article_title_dict
+    titles = article.get_title_nodes(xml_tree)
     article.add_vernacular_title(xml_pubmed, titles, ArticleAndSubArticles(xml_tree).main_lang)
 
 
@@ -81,6 +80,32 @@ class TitleTest(unittest.TestCase):
 
     def test_without_vernacular_title(self):
         self.assertEqual("<Article/>", run(add_vernacular_title, ""))
+
+    def test_title_keeps_formatting(self):
+        content = TITLES.replace("Spontaneous Coronary", "<italic>Spontaneous</italic> Coronary")
+        self.assertEqual(
+            "<Article><ArticleTitle><i>Spontaneous</i> Coronary Artery Dissection</ArticleTitle></Article>",
+            run(add_article_title, content),
+        )
+
+
+class GetTitleNodesTest(unittest.TestCase):
+    def test_titles_by_language(self):
+        xml_tree = ET.fromstring(
+            '<article xml:lang="pt"><front><article-meta><title-group>'
+            "<article-title>Título</article-title>"
+            '<trans-title-group xml:lang="es"><trans-title>Título es</trans-title></trans-title-group>'
+            "</title-group></article-meta></front>"
+            '<sub-article article-type="translation" xml:lang="en"><front-stub><title-group>'
+            "<article-title>Title</article-title></title-group></front-stub></sub-article>"
+            "</article>"
+        )
+        nodes = article.get_title_nodes(xml_tree)
+        self.assertEqual({"pt": "Título", "es": "Título es", "en": "Title"}, {k: v.text for k, v in nodes.items()})
+
+    def test_title_without_language_is_skipped(self):
+        xml_tree = ET.fromstring("<article><front><article-meta><title-group><article-title>T</article-title></title-group></article-meta></front></article>")
+        self.assertEqual({}, article.get_title_nodes(xml_tree))
 
 
 class PagesTest(unittest.TestCase):
