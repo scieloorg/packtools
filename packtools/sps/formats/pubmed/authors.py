@@ -7,14 +7,13 @@ from packtools.sps.utils.xml_utils import get_node_without_subtag
 
 
 def get_aff_originals(xml_tree):
-    """{id: texto de institution[@content-type="original"]} dos <aff> filhos
-    do primeiro article-meta, front-stub e contrib-group."""
+    """{id: texto de institution[@content-type="original"]} de todos os <aff>.
+
+    Com id repetido (article e sub-article), fica o primeiro."""
     originals = {}
-    for xpath in (".//article-meta", ".//front-stub", ".//contrib-group"):
-        parent = xml_tree.find(xpath)
-        for node in [] if parent is None else parent.findall("aff"):
-            original = node.find('institution[@content-type="original"]')
-            originals[node.get("id")] = get_node_without_subtag(original) or ""
+    for node in xml_tree.xpath(".//aff[@id]"):
+        original = node.find('institution[@content-type="original"]')
+        originals.setdefault(node.get("id"), get_node_without_subtag(original) or "")
     return originals
 
 
@@ -40,7 +39,9 @@ def add_name(author, contrib):
 def add_author(author_list, contrib, aff_originals):
     author = ET.SubElement(author_list, "Author")
     add_name(author, contrib)
-    affiliations = [aff_originals[aff["id"]] for aff in contrib.get("affs") or []]
+    affiliations = [
+        aff_originals[aff["id"]] for aff in contrib.get("affs") or [] if aff["id"] in aff_originals
+    ]
     for affiliation in affiliations:
         # com mais de uma afiliação, cada uma vai num <AffiliationInfo>
         parent = ET.SubElement(author, "AffiliationInfo") if len(affiliations) > 1 else author
