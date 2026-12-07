@@ -11,6 +11,7 @@
         "funding_source_in_award_group_error_level": "CRITICAL",
         "label_absence_error_level": "ERROR",
         "title_absence_error_level": "ERROR",
-        "award_id_consistency_error_level": "WARNING"
+        "award_id_consistency_error_level": "WARNING",
+        "award_id_content_error_level": "WARNING"
     }
 }
