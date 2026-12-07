@@ -10,11 +10,13 @@ Valida, em ``<article-meta>`` e no ``<front-stub>`` de cada
 - ``<label>`` e ``<title>`` não são permitidos em ``<funding-group>``;
 - ``<funding-source>`` em cada ``<award-group>`` e quantidades coerentes de
   ``<award-id>`` e ``<funding-source>``;
+- cada ``<award-id>`` preenchido e com um só número de contrato;
 - números que parecem de contrato nos agradecimentos, nas notas
   ``financial-disclosure``/``supported-by`` e em ``<funding-statement>``
   devem estar em algum ``<award-id>``.
 """
 
+import re
 from itertools import permutations
 
 from packtools.sps.validation import checks
@@ -39,6 +41,7 @@ DEFAULT_RULES = {
     "label_absence_error_level": "ERROR",
     "title_absence_error_level": "ERROR",
     "award_id_consistency_error_level": "WARNING",
+    "award_id_content_error_level": "WARNING",
 }
 
 # onde o financiamento costuma ser declarado: a marca (citada na
@@ -172,6 +175,60 @@ def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
 # ---------------------------------------------------------------------------
 # <award-group>
 # ---------------------------------------------------------------------------
+
+
+# o que pode separar dois números de contrato num mesmo <award-id>
+AWARD_ID_SEPARATORS = re.compile(r"[\s;,#&]+")
+AWARD_ID_SEPARATOR_WORDS = {"", "and", "e", "y"}
+
+
+def are_clearly_separated_numbers(award_id, numbers):
+    """
+    ``True`` se cada número aparece sem alteração em ``award_id`` e o que
+    sobra são só separadores (espaço, ``;``, ``,``, ``#``, ``&``, "and",
+    "e", "y").
+    """
+    remainder = normalize_dashes(award_id)
+    for number in sorted(numbers, key=len, reverse=True):
+        if number not in remainder:
+            return False
+        remainder = remainder.replace(number, " ")
+    words = AWARD_ID_SEPARATORS.split(remainder.lower())
+    return all(word in AWARD_ID_SEPARATOR_WORDS for word in words)
+
+
+def validate_award_id_has_one_contract_number(award_id, rules):
+    """
+    ``<award-id>`` preenchido e com um só número de contrato. Só aponta os
+    casos que não dependem do formato do identificador: vazio, ou com dois
+    ou mais números claramente separados (``2012/50157-0; 2018/13076-9``).
+    Identificadores em outros formatos (``NCS2022_013``, ``1,118/2024``,
+    ``PQ 309102/2022-7``, ``Finance Code 001``) não são apontados, porque o
+    formato depende da agência e o SPS não define uma máscara.
+    """
+    text = node_text(award_id) or ""
+    numbers = award_id_numbers(text, rules["special_chars_award_id"])
+    many = len(numbers) > 1 and are_clearly_separated_numbers(text, numbers)
+    if not text:
+        problem = N_("{element} is empty")
+        advice = N_("Mark the contract number in <award-id> or remove the element")
+    else:
+        problem = N_("{element} has {count} contract numbers: {numbers}")
+        advice = N_("Mark each contract number in its own <award-id>: {numbers}")
+    return result(
+        award_id,
+        title="award-id content",
+        item="award-group",
+        sub_item="award-id",
+        validation_type="format",
+        is_valid=bool(text) and not many,
+        error_level=rules["award_id_content_error_level"],
+        expected="one contract number in <award-id>",
+        obtained=text,
+        problem=problem,
+        advice=advice,
+        params={"count": len(numbers), "numbers": ", ".join(numbers)},
+    )
 
 
 def validate_award_group_has_funding_source(award_group, rules):
@@ -390,3 +447,5 @@ class FundingGroupValidation:
         for award_group in funding_group.findall("award-group"):
             yield validate_award_group_has_funding_source(award_group, rules)
             yield validate_award_id_consistent_with_funding_source(award_group, rules)
+            for award_id in award_group.findall("award-id"):
+                yield validate_award_id_has_one_contract_number(award_id, rules)
