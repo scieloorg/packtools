@@ -8,6 +8,10 @@ REF = (
     '<ref id="B{n}"><label>{label}</label><mixed-citation>Ref.</mixed-citation>'
     '<element-citation publication-type="journal">{content}</element-citation></ref>'
 )
+BOOK = (
+    '<ref id="B1"><mixed-citation>Ref.</mixed-citation>'
+    '<element-citation publication-type="book">{content}</element-citation></ref>'
+)
 
 
 def article(refs):
@@ -44,6 +48,35 @@ class CitationListTest(TestCase):
             "</citation>"
             "</citation_list>",
             ET.tostring(citation_list(article(refs)), encoding="unicode"),
+        )
+
+    def test_book_source_is_volume_title(self):
+        refs = BOOK.format(
+            content=(
+                '<person-group person-group-type="author"><name><surname>Matos</surname></name></person-group>'
+                "<source>Introdução à Fitoquímica Experimental</source><year>2009</year>"
+            )
+        )
+        self.assertEqual(
+            "<citation_list>"
+            '<citation key="ref1">'
+            "<author>Matos</author>"
+            "<cYear>2009</cYear>"
+            "<volume_title>Introdução à Fitoquímica Experimental</volume_title>"
+            "</citation>"
+            "</citation_list>",
+            ET.tostring(citation_list(article(refs)), encoding="unicode"),
+        )
+
+    def test_collab_author(self):
+        refs = BOOK.format(
+            content=(
+                '<person-group person-group-type="author"><collab>Clinical and Laboratory Standards Institute</collab>'
+                "</person-group><source>Reference Method</source>"
+            )
+        )
+        self.assertEqual(
+            "Clinical and Laboratory Standards Institute", citation_list(article(refs))[0].findtext("author")
         )
 
     def test_keys_are_unique_even_with_repeated_labels(self):
