@@ -304,6 +304,36 @@ class RefTest(unittest.TestCase):
         )
         self.assertEqual([], results)
 
+    def test_missing_source_and_article_title_advice(self):
+        # #1519 / #1512: a orientação é uma frase inteira, sem partes
+        # interpoladas em inglês ("reference source", "article title")
+        results = validate_one(
+            element_citation='<element-citation publication-type="journal">'
+            '<person-group person-group-type="author"><name><surname>Silva</surname>'
+            "<given-names>J</given-names></name></person-group>"
+            "<year>2010</year></element-citation>",
+            mixed="Silva J. 2010.",
+        )
+        self.assertEqual(
+            [
+                (
+                    "reference source",
+                    "CRITICAL",
+                    3,
+                    'Line 3: <element-citation publication-type="journal"> does not have <source>',
+                    'Add <source> inside <element-citation publication-type="journal">',
+                ),
+                (
+                    "reference article-title",
+                    "ERROR",
+                    3,
+                    'Line 3: <element-citation publication-type="journal"> does not have <article-title>',
+                    'Add <article-title> inside <element-citation publication-type="journal">',
+                ),
+            ],
+            [(r["title"], r["response"], r["line"], r["message"], r["advice"]) for r in results],
+        )
+
 
 class YearTest(unittest.TestCase):
     def _ec(self, year):
