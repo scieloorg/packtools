@@ -234,6 +234,32 @@ class FundingInJournalArticleTest(TestCase):
         ).replace("<permissions>", self.FUNDING + "<permissions>")
         for journal_article in self.journal(xml, {"crossmark_policy": "10.1590/policy"}):
             self.assertEqual(
-                [f"{FR}program", f"{AI}program"],
-                [child.tag for child in journal_article.find("crossmark/custom_metadata")],
+                ["assertion", f"{FR}program", f"{AI}program"],
+                list(dict.fromkeys(child.tag for child in journal_article.find("crossmark/custom_metadata"))),
             )
+
+
+class RelatedArticlesInJournalArticleTest(TestCase):
+    def test_related_items_only_in_the_main_journal_article(self):
+        xml = XML.replace(
+            "<fpage>",
+            '<related-article related-article-type="preprint" '
+            'xlink:href="10.1590/preprint" ext-link-type="doi"/><fpage>',
+        )
+        xml_tree = ET.fromstring(xml)
+        journal = ET.Element("journal")
+        add_journal_articles(journal, xml_tree, ArticleDates(xml_tree), {})
+        pt, en = journal
+
+        def relations(journal_article):
+            return [
+                (node.get("relationship-type"), node.text)
+                for node in journal_article.findall(f"{REL}program/{REL}related_item/*")
+                if node.tag != f"{REL}description"
+            ]
+
+        self.assertEqual(
+            [("hasTranslation", "10.1590/1982-0194201700050.en"), ("hasPreprint", "10.1590/preprint")],
+            relations(pt),
+        )
+        self.assertEqual([("isTranslationOf", "10.1590/1982-0194201700050")], relations(en))

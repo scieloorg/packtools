@@ -8,6 +8,7 @@ from packtools.sps.formats.crossref.contributors import contributors
 from packtools.sps.formats.crossref.crossmark import crossmark
 from packtools.sps.formats.crossref.doi_data import add_doi_data
 from packtools.sps.formats.crossref.funding import funding
+from packtools.sps.formats.crossref.relations import REL, add_related_item, related_items
 from packtools.sps.formats.crossref.utils import add, add_date, add_text
 from packtools.sps.models import (
     article_and_subarticles,
@@ -18,7 +19,6 @@ from packtools.sps.models import (
 )
 
 AI = "{http://www.crossref.org/AccessIndicators.xsd}"
-REL = "{http://www.crossref.org/relations.xsd}"
 
 
 def texts(xml_tree):
@@ -70,29 +70,25 @@ def access_indicators(xml_tree):
     return program
 
 
-def _add_relations(journal_article, text, texts, titles):
-    related = [item for item in texts if item is not text and item["doi"]]
-    if not related:
-        return
-    program = add(journal_article, f"{REL}program")
+def _add_relations(journal_article, text, texts, titles, related):
+    """<rel:program>: traduções (hasTranslation, isTranslationOf) e, no artigo, os documentos relacionados."""
+    program = ET.Element(f"{REL}program")
     main = texts[0]
-    for item in related:
+    for item in texts:
+        if item is text or not item["doi"]:
+            continue
         if text is main:
             relation = "hasTranslation"
         elif item is main:
             relation = "isTranslationOf"
         else:
             continue
-        related_item = add(program, f"{REL}related_item")
-        add_text(related_item, f"{REL}description", (titles.get(item["lang"]) or {}).get("plain_text"))
-        add(
-            related_item,
-            f"{REL}intra_work_relation",
-            item["doi"],
-            **{"relationship-type": relation, "identifier-type": "doi"},
-        )
-    if not len(program):
-        journal_article.remove(program)
+        add_related_item(program, "intra_work_relation", relation, "doi", item["doi"], _title(titles, item["lang"]))
+    if text is main:
+        for item in related:
+            add_related_item(program, *item)
+    if len(program):
+        journal_article.append(program)
 
 
 def add_journal_articles(journal, xml_tree, article_dates, data):
@@ -116,8 +112,12 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
     crossmark_node = crossmark(xml_tree, article_dates, (data or {}).get("crossmark_policy"))
     if crossmark_node is not None:
         # com crossmark, fr:program e ai:program vão em crossmark/custom_metadata
-        add(crossmark_node, "custom_metadata").extend(programs)
+        metadata = crossmark_node.find("custom_metadata")
+        if metadata is None:
+            metadata = add(crossmark_node, "custom_metadata")
+        metadata.extend(programs)
         programs = [crossmark_node]
+    related = related_items(xml_tree)
     citations = citation_list(xml_tree)
 
     for text in items:
@@ -133,7 +133,7 @@ def add_journal_articles(journal, xml_tree, article_dates, data):
         _add_publisher_item(journal_article, elocation_id, ids)
         for node in programs:
             journal_article.append(deepcopy(node))
-        _add_relations(journal_article, text, items, titles)
+        _add_relations(journal_article, text, items, titles, related)
         add_doi_data(journal_article, text["doi"], ids.v2, lang, data, ids.v3)
         if citations is not None:
             journal_article.append(deepcopy(citations))
