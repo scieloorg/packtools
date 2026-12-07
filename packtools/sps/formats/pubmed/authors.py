@@ -65,8 +65,9 @@ def add_author_list(article, xml_tree):
         if contrib.get("contrib_type") not in AUTHOR_TYPES:
             # tradutor, editor etc. não são autores
             continue
-        if not contrib.get("contrib_name") and not contrib.get("collab"):
-            # <anonymous/> ou contrib sem nome: não há o que declarar
+        name = contrib.get("contrib_name") or {}
+        if not (name.get("surname") or name.get("given-names") or contrib.get("collab")):
+            # <anonymous/>, contrib sem nome ou só com prefix: não há o que declarar
             continue
         if author_list is None:
             author_list = ET.SubElement(article, "AuthorList")
