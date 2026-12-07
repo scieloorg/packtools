@@ -45,3 +45,11 @@ def add_pub_date(parent, date, status):
     for part in DATE_PARTS:
         if date.get(part):
             ET.SubElement(pub_date, part.capitalize()).text = date[part]
+
+
+def epub_status(issue):
+    """PubStatus da data de publicação do artigo (pub-date pub).
+
+    Sem volume nem número, o artigo ainda não está num fascículo: aheadofprint.
+    issue: ArticleMetaIssue."""
+    return "epublish" if issue.volume or issue.issue else "aheadofprint"
