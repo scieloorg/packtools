@@ -8,6 +8,8 @@ from packtools.sps.utils.xml_utils import get_node_without_subtag
 
 # contrib-type dos autores; sem contrib-type, o contrib é tomado como autor
 AUTHOR_TYPES = (None, "author")
+# @equal-contrib do <contrib> -> Author/@EqualContrib
+EQUAL_CONTRIB = {"yes": "Y", "no": "N"}
 
 
 def get_affiliations(xml_tree):
@@ -64,9 +66,11 @@ def add_affiliations(author, affiliations):
             add_text(info, "Identifier", value, Source=source)
 
 
-def add_author(author_list, contrib, affiliations):
-    """affiliations: get_affiliations."""
+def add_author(author_list, contrib, affiliations, equal_contrib=None):
+    """affiliations: get_affiliations; equal_contrib: @equal-contrib do <contrib>."""
     author = ET.SubElement(author_list, "Author")
+    if equal_contrib in EQUAL_CONTRIB:
+        author.set("EqualContrib", EQUAL_CONTRIB[equal_contrib])
     add_name(author, contrib)
     add_affiliations(
         author,
@@ -92,4 +96,4 @@ def add_author_list(article, xml_tree):
         if author_list is None:
             author_list = ET.SubElement(article, "AuthorList")
             affiliations = get_affiliations(xml_tree)
-        add_author(author_list, contrib, affiliations)
+        add_author(author_list, contrib, affiliations, node.get("equal-contrib"))
