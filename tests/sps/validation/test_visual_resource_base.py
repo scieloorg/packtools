@@ -1,83 +1,56 @@
 import unittest
-from packtools.sps.validation.visual_resource_base import VisualResourceBaseValidation
+
+from lxml import etree
+
+from packtools.sps.validation.visual_resource_base import extension, validate_xlink_href_file_extension
+
+RULES = {"xlink_href_error_level": "ERROR", "valid_extension": ["jpg", "png"]}
 
 
-class TestVisualResourceBaseValidation(unittest.TestCase):
-    def setUp(self):
-        self.params = {
-            "media_attributes_error_level": "CRITICAL",
-            "xlink_href_error_level": "WARNING",
-            "valid_extension": ["jpg", "mp4", "png"]
-        }
+def node(xml):
+    return etree.fromstring(
+        f'<p xmlns:xlink="http://www.w3.org/1999/xlink">\n{xml}</p>'
+    )[0]
 
-    def test_validate_id_missing_on_non_inline(self):
-        data = {"tag": "media", "xml": "<media></media>", "id": None}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_id()
-        self.assertEqual(result["response"], self.params["media_attributes_error_level"])
-        self.assertIsNone(result["got_value"])
-        self.assertEqual(result["advice"], 'Add id="" to <media></media>')
+
+class ExtensionTest(unittest.TestCase):
+    def test_extension(self):
+        self.assertEqual("jpg", extension("dir/a.JPG"))
+        self.assertEqual("", extension("a"))
+        self.assertEqual("", extension(None))
+
+
+class XlinkHrefTest(unittest.TestCase):
+    def test_missing(self):
+        response = validate_xlink_href_file_extension(node("<graphic/>"), RULES, example='<graphic xlink:href="a.jpg"/>')
+        self.assertEqual("ERROR", response["response"])
+        self.assertEqual(2, response["line"])
+        self.assertEqual("Line 2: <graphic> does not have the attribute @xlink:href", response["message"])
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            result["advice"],
+            'Add the attribute @xlink:href to <graphic>. Example: <graphic xlink:href="a.jpg"/>',
+            response["advice"],
         )
 
-    def test_validate_id_present_on_non_inline(self):
-        data = {"tag": "media", "xml": "<media></media>", "id": "media1"}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_id()
-        self.assertEqual(result["response"], "OK")
+    def test_extension_is_case_insensitive(self):
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a.JPG"/>'), RULES, example="x")
+        self.assertEqual("OK", response["response"])
 
-    def test_validate_id_ignored_on_inline(self):
-        data = {"tag": "inline-media", "xml": "<inline-media></inline-media>", "id": None}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_id()
-        self.assertTrue(result["response"])
-        self.assertIsNone(result["expected_value"])
-        self.assertIsNone(result["advice"])
-
-    def test_validate_xlink_href_valid_extension(self):
-        data = {"tag": "media", "xlink_href": "video.mp4", "xml": "<media></media>", "id": "m1"}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_xlink_href()
-        self.assertEqual(result["response"], "OK")
-        self.assertEqual(result["got_value"], "video.mp4")
-
-    def test_validate_xlink_href_invalid_extension(self):
-        data = {"tag": "media", "xlink_href": "video.txt", "xml": "<media></media>", "id": "m1"}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_xlink_href()
-        self.assertEqual(result["response"], "WARNING")
-        self.assertEqual(result["expected_value"], "File name with extension")
+    def test_extension_not_accepted(self):
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a.gif"/>'), RULES, example='<graphic xlink:href="a.jpg"/>')
+        self.assertEqual("ERROR", response["response"])
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            result["advice"],
+            'Line 2: In <graphic xlink:href="a.gif">, the file "a.gif" does not have an accepted extension',
+            response["message"],
+        )
+        self.assertEqual(
+            "Use a file with one of the accepted extensions (jpg, png) and write its name "
+            'with the extension in @xlink:href. Example: <graphic xlink:href="a.jpg"/>',
+            response["advice"],
         )
 
-    def test_validate_integration_yields_only_id_and_xlink_href(self):
-        data = {
-            "tag": "media",
-            "xml": "<media></media>",
-            "id": "m1",
-            "xlink_href": "video.mp4"
-        }
-
-        validator = VisualResourceBaseValidation(data, self.params)
-        results = list(validator.validate())
-
-        # Only validate_id and validate_xlink_href are yielded; accessibility
-        # is intentionally excluded to avoid duplicated validation entries.
-        # XMLAccessibilityDataValidation handles it separately in the orchestrator.
-        self.assertEqual(len(results), 2)
-
-    def test_validate_xlink_href_missing(self):
-        data = {"tag": "media", "xlink_href": None, "xml": "<media></media>", "id": "m1"}
-        validator = VisualResourceBaseValidation(data, self.params)
-        result = validator.validate_xlink_href()
-        # Missing xlink:href must produce an error entry instead of being
-        # silently swallowed by a TypeError from os.path.splitext(None).
-        self.assertEqual(result["response"], self.params["xlink_href_error_level"])
-        self.assertIsNone(result["got_value"])
+    def test_without_extension(self):
+        response = validate_xlink_href_file_extension(node('<graphic xlink:href="a"/>'), RULES, example="x")
+        self.assertEqual("ERROR", response["response"])
 
 
 if __name__ == "__main__":
