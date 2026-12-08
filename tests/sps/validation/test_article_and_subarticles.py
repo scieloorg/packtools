@@ -1,7 +1,11 @@
 import unittest
 
+from contextvars import Context
+
 from lxml import etree
 
+from packtools.sps import i18n
+from packtools.sps.validation import xml_validations
 from packtools.sps.validation.article_and_subarticles import (
     ArticleIdValidation,
     ArticleLangValidation,
@@ -9,6 +13,7 @@ from packtools.sps.validation.article_and_subarticles import (
     JATSAndDTDVersionValidation,
     sps_version_number,
 )
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
 def tree(attribs='article-type="research-article" xml:lang="en"', meta="", sub_articles=""):
@@ -206,7 +211,7 @@ class ArticleIdValidationTest(unittest.TestCase):
                 self.assertEqual(["OK"], [r["response"] for r in self.validate(value)])
 
     def test_invalid(self):
-        for value in ("0", "-1", "100000", "abc", "000001"):
+        for value in ("0", "-1", "100000", "abc", "000001", "1²", "١٢"):
             with self.subTest(value=value):
                 results = self.validate(value)
                 self.assertEqual(["ERROR"], [r["response"] for r in results])
@@ -215,15 +220,73 @@ class ArticleIdValidationTest(unittest.TestCase):
         result = self.validate("abc")[0]
         self.assertEqual("/article/front/article-meta/article-id", result["xpath"])
         self.assertEqual(
-            'Line 2: The content "abc" of <article-id pub-id-type="other"> does not follow '
-            "the format a number from 1 to 99999, with up to 5 digits",
+            'Line 2: The content "abc" of <article-id pub-id-type="other"> is not a number '
+            "from 1 to 99999, with up to 5 digits",
             result["message"],
         )
         self.assertEqual(
-            'Correct "abc" following the format a number from 1 to 99999, with up to 5 digits. '
+            'Correct "abc" with a number from 1 to 99999, with up to 5 digits. '
             'Example: <article-id pub-id-type="other">00012</article-id>',
             result["advice"],
         )
+
+    def test_message_is_translated(self):
+        # caso da revisão do #1586: a descrição do formato também é traduzida
+        cases = (
+            (
+                "pt_BR",
+                'Linha 2: O conteúdo "abc" de <article-id pub-id-type="other"> não é um '
+                "número de 1 a 99999, com até 5 dígitos",
+                'Corrija "abc" com um número de 1 a 99999, com até 5 dígitos. '
+                'Exemplo: <article-id pub-id-type="other">00012</article-id>',
+            ),
+            (
+                "es",
+                'Línea 2: El contenido "abc" de <article-id pub-id-type="other"> no es un '
+                "número de 1 a 99999, con hasta 5 dígitos",
+                'Corrija "abc" con un número de 1 a 99999, con hasta 5 dígitos. '
+                'Ejemplo: <article-id pub-id-type="other">00012</article-id>',
+            ),
+        )
+        for locale, message, advice in cases:
+            with self.subTest(locale=locale):
+                def run():
+                    i18n.set_locale(locale)
+                    return self.validate("abc")[0]
+
+                result = Context().run(run)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
+    def test_superscript_digit_is_format_error_and_doi_is_validated(self):
+        # caso da revisão do #1586: "1²" (isdigit aceita "²", int não)
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">\n'
+            "  <front>\n"
+            "    <article-meta>\n"
+            '      <article-id pub-id-type="other">1²</article-id>\n'
+            '      <article-id pub-id-type="doi">10.1590/0103-5053.20140192</article-id>\n'
+            "    </article-meta>\n"
+            "  </front>\n"
+            "</article>"
+        )
+        results = list(xml_validations.validate_article_ids(xmltree, get_default_rules()))
+        order = results[0]
+        self.assertEqual("table of contents article order", order["title"])
+        self.assertEqual("CRITICAL", order["response"])
+        self.assertEqual(4, order["line"])
+        self.assertEqual(
+            'Line 4: The content "1²" of <article-id pub-id-type="other"> is not a number '
+            "from 1 to 99999, with up to 5 digits",
+            order["message"],
+        )
+        self.assertEqual(
+            'Correct "1²" with a number from 1 to 99999, with up to 5 digits. '
+            'Example: <article-id pub-id-type="other">00012</article-id>',
+            order["advice"],
+        )
+        # o grupo segue para as checagens de DOI
+        self.assertIn("DOI", [r["title"] for r in results[1:]])
 
     def test_absent(self):
         self.assertEqual([], list(ArticleIdValidation(tree(), None).validate_article_id_other()))
