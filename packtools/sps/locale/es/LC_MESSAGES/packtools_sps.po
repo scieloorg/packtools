@@ -2149,3 +2149,153 @@ msgstr "{element} tiene {obtained} <aff>, pero el documento traducido tiene {exp
 #, python-brace-format
 msgid "Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"
 msgstr "Cada <aff> del documento traducido (líneas {lines}) debe tener su traducción en {element}, en el mismo orden"
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", but the journal is registered with \"{expected}\""
+msgstr "{element} tiene \"{value}\", pero la revista está registrada con \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with \"{expected}\""
+msgstr "Sustituya \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Correct \"{value}\": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X"
+msgstr "Corrija \"{value}\": el ISSN tiene 4 dígitos, un guion y 4 caracteres más (dígitos, o X como el último), por ejemplo 1234-567X"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Keep only one <issn pub-type=\"{value}\">. Use pub-type=\"epub\" for the electronic ISSN and pub-type=\"ppub\" for the print ISSN"
+msgstr "Mantenga solo un <issn pub-type=\"{value}\">. Use pub-type=\"epub\" para el ISSN electrónico y pub-type=\"ppub\" para el ISSN impreso"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <journal-id journal-id-type=\"nlm-ta\">, but the journal is registered with the NLM title \"{expected}\""
+msgstr "{element} no tiene <journal-id journal-id-type=\"nlm-ta\">, pero la revista está registrada con el título NLM \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> inside {element}"
+msgstr "Agregue <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> dentro de {element}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not a publisher registered for the journal ({registered})"
+msgstr "{element} tiene \"{value}\", que no es una editorial registrada para la revista ({registered})"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the publisher name exactly as registered: {registered}"
+msgstr "Sustituya \"{value}\" por el nombre de la editorial exactamente como está registrado: {registered}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have the publisher \"{expected}\", registered for the journal"
+msgstr "{element} no tiene la editorial \"{expected}\", registrada para la revista"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <publisher-name>{expected}</publisher-name> inside {element}"
+msgstr "Agregue <publisher-name>{expected}</publisher-name> dentro de {element}"
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with the language of the response. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element} con el idioma de la respuesta. Ejemplo: {example}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"
+msgstr "Agregue <front-stub> dentro de {element}, con los metadatos de la respuesta (título, autores, afiliaciones)"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <body> inside {element}, with the text of the response"
+msgstr "Agregue <body> dentro de {element}, con el texto de la respuesta"
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} is not the address of an accepted Creative Commons license"
+msgstr "La dirección \"{url}\" de {element} no es la dirección de una licencia Creative Commons aceptada"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Replace it with the address of the license adopted by the journal. Example: {example}"
+msgstr "Sustitúyala por la dirección de la licencia adoptada por la revista. Ejemplo: {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} is in the language \"{lang}\", but its address \"{url}\" points to the license text in another language"
+msgstr "{element} está en el idioma \"{lang}\", pero su dirección \"{url}\" apunta al texto de la licencia en otro idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Use the address ending with \"{deed}\" (example: {example}) or remove the language suffix from the address"
+msgstr "Use la dirección terminada en \"{deed}\" (ejemplo: {example}) o quite de la dirección el sufijo de idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} indicates the license \"{code}\", but the journal license is \"{expected}\""
+msgstr "La dirección \"{url}\" de {element} indica la licencia \"{code}\", pero la licencia de la revista es \"{expected}\""
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check which license applies to the document. If it is the journal license, replace the address with {example}"
+msgstr "Verifique qué licencia se aplica al documento. Si es la licencia de la revista, sustituya la dirección por {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} mentions the year {year}, but {container} does not have <copyright-year>"
+msgstr "{element} menciona el año {year}, pero {container} no tiene <copyright-year>"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Add <copyright-year>{year}</copyright-year> inside {container}"
+msgstr "Agregue <copyright-year>{year}</copyright-year> dentro de {container}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} indicates the license \"{code}\", which was not compared with the journal license because the journal license code was not provided"
+msgstr "{element} indica la licencia \"{code}\", que no se comparó con la licencia de la revista porque no se informó el código de licencia de la revista"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check that \"{code}\" is the license adopted by the journal"
+msgstr "Verifique si \"{code}\" es la licencia adoptada por la revista"
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "{element} identifies a reviewed book, but the document {document} is of type {article_type}, not book-review"
+msgstr "{element} identifica un libro reseñado, pero el documento {document} es de tipo {article_type}, y no book-review"
+
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "If the document is a book review, use article-type=\"book-review\" in {document}. Otherwise, remove {element}"
+msgstr "Si el documento es una reseña, use article-type=\"book-review\" en {document}. Si no lo es, elimine {element}"
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element} con uno de los valores: {allowed}. Ejemplo: {example}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} has {count} <list-item>, but a list must have at least {min_items}"
+msgstr "{element} tiene {count} <list-item>, pero una lista debe tener al menos {min_items}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Put each item of the list in its own <list-item>, inside {element}. If the content is not a list, remove <list> and keep the content in a paragraph (<p>)"
+msgstr "Ponga cada ítem de la lista en su propio <list-item>, dentro de {element}. Si el contenido no es una lista, elimine <list> y mantenga el contenido en un párrafo (<p>)"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} is not used in <list-item>: the numbers, letters or bullets of the list are generated from @list-type"
+msgstr "{element} no se usa en <list-item>: los números, letras o viñetas de la lista se generan a partir de @list-type"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Remove {element} from each <list-item> and indicate the type of marker in @list-type of {container} ({allowed})"
+msgstr "Elimine {element} de cada <list-item> e indique el tipo de marcador en @list-type de {container} ({allowed})"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
+msgstr "Escriba el contenido del ítem en <p>, dentro de {element}, o elimine el {element} vacío"
