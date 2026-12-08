@@ -24,9 +24,13 @@ from packtools.sps.validation.xml_node import (
 )
 
 DEFAULT_RULES = {
+    # falta DOI no <article>
     "error_level": "ERROR",
+    # falta DOI em <sub-article article-type="translation"> do artigo
+    "translation_doi_presence_error_level": "ERROR",
     "format_error_level": "ERROR",
     "unique_error_level": "ERROR",
+    # DOI repetido em <sub-article article-type="translation">
     "translation_doi_error_level": "ERROR",
     "registered_doi_error_level": "ERROR",
     "unchecked_registered_doi_error_level": "WARNING",
@@ -61,9 +65,24 @@ def requires_doi(document):
 
 
 def validate_document_has_doi(document, meta, rules):
-    """O artigo e as suas traduções têm DOI (não vazio)."""
+    """
+    O artigo e as suas traduções têm DOI (não vazio).
+
+    Nível quando falta o DOI:
+
+    - ``<article>``: ``error_level``;
+    - ``<sub-article article-type="translation">`` do artigo:
+      ``translation_doi_presence_error_level``.
+
+    Não confundir com ``translation_doi_error_level``, que é o nível do DOI
+    repetido (unicidade) numa tradução, e não da falta dele.
+    """
     if not requires_doi(document):
         return None
+    if is_translation(document):
+        error_level = rules["translation_doi_presence_error_level"]
+    else:
+        error_level = rules["error_level"]
     nodes = [node for node in doi_nodes(meta) if node_text(node)]
     return result(
         nodes[0] if nodes else meta,
@@ -72,7 +91,7 @@ def validate_document_has_doi(document, meta, rules):
         sub_item='@pub-id-type="doi"',
         validation_type="exist",
         is_valid=bool(nodes),
-        error_level=rules["error_level"],
+        error_level=error_level,
         expected='<article-id pub-id-type="doi">',
         obtained=node_text(nodes[0]) if nodes else None,
         problem=N_('{element} does not have the DOI (<article-id pub-id-type="doi">)'),
@@ -94,7 +113,10 @@ def validate_doi_format(node, rules):
 
 
 def validate_doi_is_unique(nodes, rules):
-    """Cada documento tem o seu DOI."""
+    """
+    Cada documento tem o seu DOI. DOI repetido: ``unique_error_level``, ou
+    ``translation_doi_error_level`` quando o nó está numa tradução.
+    """
     for response in checks.unique(
         nodes, node_text, rules["unique_error_level"], label="DOI", title="unique DOI"
     ):
