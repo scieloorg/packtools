@@ -38,41 +38,41 @@ class LooksLikeAwardIdsTest(unittest.TestCase):
     def test_looks_like_award_ids(self):
         self.assertEqual(
             ["2019/12345-6", "123.456-7"],
-            looks_like_award_ids("processo 2019/12345-6. e 123.456-7, ano 2020", ["/", ".", "-"]),
+            looks_like_award_ids("processo 2019/12345-6. e 123.456-7, ano 2020"),
         )
 
     def test_doi_is_not_award_id(self):
-        self.assertEqual([], looks_like_award_ids("https://doi.org/10.1590/123456", ["/", ".", "-"]))
+        self.assertEqual([], looks_like_award_ids("https://doi.org/10.1590/123456"))
 
 
 class SameFormTest(unittest.TestCase):
-    """O número do texto e o de <award-id> são comparados na mesma forma (#1498)."""
-
-    SPECIAL = ["/", ".", "-"]
+    """
+    O número do texto e o de <award-id> têm de ser idênticos, inclusive o
+    tipo de traço (#1498; decisão na revisão do #1593).
+    """
 
     def test_numbers_as_written(self):
         self.assertEqual(
             ["2023/12231\u201390", "E\u201426/210.942/2024", "443302/2020\u20111"],
             looks_like_award_ids(
                 "FAPESP (grant 2023/12231\u201390). FAPERJ (E\u201426/210.942/2024); CNPq 443302/2020\u20111",
-                self.SPECIAL,
             ),
         )
 
     def test_semicolon_separates_contract_numbers(self):
         expected = ["2012/50157-0", "2018/13076-9"]
-        self.assertEqual(expected, award_id_numbers("2012/50157-0;2018/13076-9", self.SPECIAL))
-        self.assertEqual(expected, looks_like_award_ids("FAPESP (2012/50157-0;2018/13076-9)", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0;2018/13076-9"))
+        self.assertEqual(expected, looks_like_award_ids("FAPESP (2012/50157-0;2018/13076-9)"))
 
     def test_comma_separates_only_two_contract_numbers(self):
         expected = ["2012/50157-0", "2018/13076-9"]
-        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9", self.SPECIAL))
-        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9,", self.SPECIAL))
-        self.assertEqual(expected, award_id_numbers("2012/50157-0,,2018/13076-9", self.SPECIAL))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9"))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,2018/13076-9,"))
+        self.assertEqual(expected, award_id_numbers("2012/50157-0,,2018/13076-9"))
         self.assertEqual(
-            expected, looks_like_award_ids("FAPESP (2012/50157-0,2018/13076-9), CNPq.", self.SPECIAL)
+            expected, looks_like_award_ids("FAPESP (2012/50157-0,2018/13076-9), CNPq.")
         )
-        self.assertEqual(["1,118/2024"], looks_like_award_ids("Edital 1,118/2024", self.SPECIAL))
+        self.assertEqual(["1,118/2024"], looks_like_award_ids("Edital 1,118/2024"))
 
     def test_award_id_numbers(self):
         for award_id, expected in (
@@ -84,7 +84,7 @@ class SameFormTest(unittest.TestCase):
             ("", []),
         ):
             with self.subTest(award_id=award_id):
-                self.assertEqual(expected, award_id_numbers(award_id, self.SPECIAL))
+                self.assertEqual(expected, award_id_numbers(award_id))
 
     def missing(self, award_id, text):
         results = problems(
@@ -96,12 +96,13 @@ class SameFormTest(unittest.TestCase):
         )
         return [r for r in results if r["title"] == "contract number in <award-id>"]
 
-    def test_award_id_written_differently_from_text_is_not_missing(self):
+    def test_identical_number_is_not_missing(self):
         for award_id, text in (
             ("2023/12231\u201390", "FAPESP (grant 2023/12231\u201390)."),
-            ("2023/12231-90", "FAPESP (grant 2023/12231\u201390)."),
-            ("E\u201426/210.942/2024", "FAPERJ, E-26/210.942/2024."),
+            ("2023/12231-90", "FAPESP (grant 2023/12231-90)."),
+            ("E\u201426/210.942/2024", "FAPERJ, E\u201426/210.942/2024."),
             ("PQ 309102/2022-7", "CNPq (PQ 309102/2022-7)."),
+            (" 309102/2022-7 ", "CNPq 309102/2022-7."),
             ("2012/50157-0;2018/13076-9", "FAPESP (2012/50157-0 and 2018/13076-9)."),
             ("NCS2022_013", "ANID (NCS2022_013)."),
             ("NCS2022_013", "ANID NCS2022_013."),
@@ -110,6 +111,51 @@ class SameFormTest(unittest.TestCase):
         ):
             with self.subTest(award_id=award_id, text=text):
                 self.assertEqual([], self.missing(award_id, text))
+
+    def test_en_dash_and_hyphen_are_different(self):
+        results = self.missing("2023/12231\u201390", "FAPESP (grant 2023/12231-90).")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
+        self.assertEqual(
+            'Line 5: <p> mentions "2023/12231-90", but <award-id> has "2023/12231\u201390". '
+            'Different characters (text \u00d7 <award-id>): "-" (U+002D) \u00d7 "\u2013" (U+2013)',
+            result["message"],
+        )
+        self.assertEqual(
+            "Write the contract number with exactly the same characters in the text and in <award-id>, "
+            'including dashes and letter case. If "2023/12231-90" is correct, use '
+            '<award-id>2023/12231-90</award-id>; otherwise, write "2023/12231\u201390" in the text',
+            result["advice"],
+        )
+        self.assertEqual(
+            ["/article/front/article-meta/funding-group/award-group/award-id"],
+            [r["xpath"] for r in result["related"]],
+        )
+
+    def test_any_difference_is_reported_with_both_values(self):
+        for award_id, text, number, written, difference in (
+            ("2023/12231-90", "FAPESP (grant 2023/12231\u201390).", "2023/12231\u201390", "2023/12231-90",
+             '"\u2013" (U+2013) \u00d7 "-" (U+002D)'),
+            ("E\u201426/210.942/2024", "FAPERJ, E-26/210.942/2024.", "E-26/210.942/2024",
+             "E\u201426/210.942/2024", '"-" (U+002D) \u00d7 "\u2014" (U+2014)'),
+            ("443302/2020\u20111", "CNPq 443302/2020-1.", "443302/2020-1", "443302/2020\u20111",
+             '"-" (U+002D) \u00d7 "\u2011" (U+2011)'),
+            ("NCS2022013", "ANID (NCS2022_013).", "NCS2022_013", "NCS2022013", '"_" (U+005F) \u00d7 ""'),
+            ("ncs2022_013", "ANID NCS2022_013.", "NCS2022_013", "ncs2022_013",
+             '"NCS" (U+004E U+0043 U+0053) \u00d7 "ncs" (U+006E U+0063 U+0073)'),
+            ("2023/12231 - 90", "FAPESP 2023/12231-90.", "2023/12231-90", "2023/12231 - 90",
+             '"" \u00d7 " " (U+0020); "" \u00d7 " " (U+0020)'),
+        ):
+            with self.subTest(award_id=award_id, text=text):
+                (result,) = self.missing(award_id, text)
+                self.assertEqual(
+                    f'Line 5: <p> mentions "{number}", but <award-id> has "{written}". '
+                    f"Different characters (text \u00d7 <award-id>): {difference}",
+                    result["message"],
+                )
 
     def test_number_absent_from_award_id_is_still_reported(self):
         results = self.missing("2023/12231\u201390", "FAPESP 2023/12231\u201390 and 2019/24215\u20132.")
@@ -346,10 +392,8 @@ class FundingStatementCombinedTextsTest(unittest.TestCase):
 class NotContractNumberTest(unittest.TestCase):
     """Ano isolado e endereço de site não são números de contrato (revisão do #1593)."""
 
-    SPECIAL = ["/", ".", "-"]
-
     def test_isolated_year(self):
-        self.assertEqual([], looks_like_award_ids("Pesquisa feita em 2023, com apoio.", self.SPECIAL))
+        self.assertEqual([], looks_like_award_ids("Pesquisa feita em 2023, com apoio."))
         self.assertEqual([], problems(validate("", back="<ack><p>Pesquisa feita em 2023, com apoio.</p></ack>")))
 
     def test_web_addresses(self):
@@ -360,7 +404,7 @@ class NotContractNumberTest(unittest.TestCase):
             "Contato: autor2020@example.org.",
         ):
             with self.subTest(text=text):
-                self.assertEqual([], looks_like_award_ids(text, self.SPECIAL))
+                self.assertEqual([], looks_like_award_ids(text))
                 self.assertEqual([], problems(validate("", back=f"<ack><p>{text}</p></ack>")))
 
     def test_contract_number_next_to_year_is_reported(self):
