@@ -132,12 +132,12 @@ class TestNormalizeEmptyBaseSubscripts(unittest.TestCase):
             ('math', [('msubsup', ['mi:ρ', 'mi:i', 'mi:p'])]),
         )
 
-    def test_superscript_position_is_left_untouched(self):
+    def test_superscript_position_keeps_the_level(self):
         # índice dentro do expoente: tirar o nível mudaria a posição
         body = '<msup><mi>x</mi><msub><mrow/><mi>i</mi></msub></msup>'
         self.assertEqual(
             self._normalized(body),
-            ('math', [('msup', ['mi:x', ('msub', ['mrow:', 'mi:i'])])]),
+            ('math', [('msup', ['mi:x', ('msub', ['mtext:\u200b', 'mi:i'])])]),
         )
 
     def test_previous_element_in_the_row_becomes_the_base(self):
@@ -155,8 +155,21 @@ class TestNormalizeEmptyBaseSubscripts(unittest.TestCase):
         body = '<msup><mi>x</mi><msub><mrow/><mi>i</mi></msub></msup>'
         self.assertEqual(
             self._normalized(body),
-            ('math', [('msup', ['mi:x', ('msub', ['mrow:', 'mi:i'])])]),
+            ('math', [('msup', ['mi:x', ('msub', ['mtext:\u200b', 'mi:i'])])]),
         )
+
+    def test_without_previous_element_the_base_is_invisible(self):
+        # base de <msup> (lajss-23-1-e8774) e de <mover> (bjrs-v14n1-09-e3014)
+        for body, outer in (
+            ('<msup><mrow><msub><mrow/><mi>e</mi></msub></mrow><mn>2</mn></msup>', 'msup'),
+            ('<mover><msub><mrow/><mi>j</mi></msub><mo>^</mo></mover>', 'mover'),
+        ):
+            with self.subTest(outer=outer):
+                result = formula.normalize_empty_base_subscripts(
+                    formula.detached_copy(_mathml(body))
+                )
+                msub = next(el for el in result.iter() if etree.QName(el).localname == 'msub')
+                self.assertEqual(_shape(msub[0]), 'mtext:\u200b')
 
     def test_handles_multiple_occurrences_in_the_same_row(self):
         self.assertEqual(
@@ -171,6 +184,14 @@ class TestNormalizeEmptyBaseSubscripts(unittest.TestCase):
         self.assertEqual(
             self._empty_boxes(
                 '<msub><mi>ψ</mi><msub><mrow/><mi>j</mi></msub></msub>'
+            ),
+            [],
+        )
+
+    def test_converted_subscript_without_previous_element_has_no_empty_box(self):
+        self.assertEqual(
+            self._empty_boxes(
+                '<msup><mrow><msub><mrow/><mi>e</mi></msub></mrow><mn>2</mn></msup>'
             ),
             [],
         )

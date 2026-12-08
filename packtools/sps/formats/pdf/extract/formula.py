@@ -156,6 +156,10 @@ def normalize_empty_base_subscripts(math_element):
     Numa linha, depois de outro elemento (σ_{yy} seguido de ``{}_e``): o
     elemento anterior vira a base, como em normalize_empty_base_superscripts.
 
+    Nos demais casos (base de ``<msup>`` ou de ``<mover>``, expoente de
+    ``<msup>``, começo da linha): a base vira um ``<mtext>`` só com
+    ZERO WIDTH SPACE, que não aparece e não deixa a base vazia.
+
     Args:
         math_element (lxml.etree._Element):
             A cópia do ``<mml:math>`` feita por normalize_empty_base_superscripts,
@@ -182,6 +186,10 @@ def normalize_empty_base_subscripts(math_element):
         if previous is not None and etree.QName(msub.getparent()).localname in _ROW_TAGS:
             msub.getparent().remove(previous)
             msub.replace(msub[0], previous)
+            continue
+        invisible_base = etree.Element(etree.QName(etree.QName(msub).namespace, "mtext"))
+        invisible_base.text = "\u200b"
+        msub.replace(msub[0], invisible_base)
     return math_element
 
 
