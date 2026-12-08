@@ -3,7 +3,8 @@ Validação de ``<disp-formula>`` e ``<inline-formula>`` (SPS 1.10).
 
 As duas seguem as mesmas regras, exceto onde indicado:
 
-- ``@id`` obrigatório; em ``<disp-formula>``, começando por "e";
+- ``@id`` obrigatório, começando por "e" (tabela "Sugestão de Atribuição
+  de @id" do SPS: Equação e Fórmula, ``<disp-formula>`` e ``<inline-formula>``);
 - ``<label>`` em ``<disp-formula>``;
 - codificação em ``<mml:math>`` ou ``<tex-math>``; ``<mml:math>`` é
   recomendado para acessibilidade quando há só ``<tex-math>``;
@@ -64,18 +65,16 @@ def formula_nodes(xml_tree, tag):
 
 def validate_formula_has_id(formula, rules):
     """``<disp-formula>`` e ``<inline-formula>`` devem ter ``@id``."""
-    example_id = "e1" if formula.tag == "disp-formula" else "if1"
     yield checks.required_attribute(
-        formula, "id", rules["id_error_level"], example=f'<{formula.tag} id="{example_id}">'
+        formula, "id", rules["id_error_level"], example=f'<{formula.tag} id="e1">'
     )
 
 
-def validate_disp_formula_id_format(formula, rules):
-    """O ``@id`` de ``<disp-formula>`` deve começar por "e"."""
-    if formula.tag == "disp-formula":
-        response = _id_with_prefix(formula, "e", rules["id_prefix_error_level"])
-        if response:
-            yield response
+def validate_formula_id_format(formula, rules):
+    """O ``@id`` de ``<disp-formula>`` e de ``<inline-formula>`` deve começar por "e"."""
+    response = _id_with_prefix(formula, "e", rules["id_prefix_error_level"])
+    if response:
+        yield response
 
 
 def validate_disp_formula_has_label(formula, rules):
@@ -197,7 +196,7 @@ class _ArticleFormulaValidation:
     def validate(self):
         for formula in formula_nodes(self.xml_tree, self.tag):
             yield from validate_formula_has_id(formula, self.rules)
-            yield from validate_disp_formula_id_format(formula, self.rules)
+            yield from validate_formula_id_format(formula, self.rules)
             yield from validate_disp_formula_has_label(formula, self.rules)
             yield from validate_formula_has_mml_math_or_tex_math(formula, self.rules)
             for math in formula.xpath(".//mml:math", namespaces=NAMESPACES):
