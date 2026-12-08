@@ -27,8 +27,10 @@ descritos, e cada ``<speech>`` de uma transcrição identifica quem fala
 (``<speaker>``).
 
 Não valida o ``<graphic>`` de ``<alternatives>`` de tabelas e fórmulas
-(``alternatives_with_coded_version``): a versão codificada já é acessível, e
-``alternatives.py`` orienta a não usar ``<alt-text>``/``<long-desc>`` ali.
+(``alternatives_with_coded_version``) quando a versão codificada
+(``CODED_VERSIONS``) está no mesmo ``<alternatives>``: ela já é acessível, e
+``alternatives.py`` orienta a não usar ``<alt-text>``/``<long-desc>`` ali. Sem
+a versão codificada, a imagem é validada como qualquer outra.
 """
 
 from packtools.sps.validation import checks
@@ -55,6 +57,15 @@ DEFAULT_RULES = {
     "described_media_types": ["video/mp4", "audio/mp3"],
     "transcript_media_types": ["audio", "video"],
     "alternatives_with_coded_version": ["table-wrap", "disp-formula", "inline-formula"],
+}
+
+MML_NS = "http://www.w3.org/1998/Math/MathML"
+
+# versões codificadas aceitas em <alternatives>, por elemento pai
+CODED_VERSIONS = {
+    "table-wrap": ("table",),
+    "disp-formula": (f"{{{MML_NS}}}math", "tex-math"),
+    "inline-formula": (f"{{{MML_NS}}}math", "tex-math"),
 }
 
 DESCRIBED = ("graphic", "inline-graphic", "media", "inline-media")
@@ -85,15 +96,19 @@ def _mime(media):
 
 
 def is_coded_alternative(node, rules):
-    """``node`` é o ``<graphic>`` de ``<alternatives>`` de tabela ou fórmula."""
-    parent = node.getparent()
-    return (
-        node.tag == "graphic"
-        and parent is not None
-        and parent.tag == "alternatives"
-        and parent.getparent() is not None
-        and parent.getparent().tag in rules["alternatives_with_coded_version"]
-    )
+    """
+    ``node`` é o ``<graphic>`` de ``<alternatives>`` de tabela ou fórmula, e a
+    versão codificada (``<table>``, ``<mml:math>`` ou ``<tex-math>``, conforme
+    o pai) está no mesmo ``<alternatives>``.
+    """
+    alternatives = node.getparent()
+    if node.tag != "graphic" or alternatives is None or alternatives.tag != "alternatives":
+        return False
+    container = alternatives.getparent()
+    if container is None or container.tag not in rules["alternatives_with_coded_version"]:
+        return False
+    coded = CODED_VERSIONS.get(container.tag, ())
+    return any(child.tag in coded for child in alternatives)
 
 
 # ---------------------------------------------------------------------------
