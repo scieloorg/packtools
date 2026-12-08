@@ -318,8 +318,7 @@ def validate_ext_links(xmltree, params):
     - Mandatory attributes (@ext-link-type, @xlink:href)
     - URL format (must start with http:// or https://)
     - Allowed ext-link-type values
-    - Descriptive text (accessibility)
-    - @xlink:title requirement for generic/URL text
+    - Descriptive text (accessibility): generic text without @xlink:title
     """
     validator = ExtLinkValidation(xmltree, params["ext_link_rules"])
     yield from validator.validate()
