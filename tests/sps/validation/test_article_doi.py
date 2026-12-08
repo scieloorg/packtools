@@ -90,6 +90,42 @@ class DoiPresenceTest(unittest.TestCase):
             result["message"],
         )
 
+    def test_translation_level_is_configurable(self):
+        # decisão da usuária no #1590: nível da tradução sem DOI configurável
+        sub_article = (
+            '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+            "<front-stub/></sub-article>"
+        )
+        for level in ("WARNING", "CRITICAL"):
+            with self.subTest(level=level):
+                results = problems(
+                    validate(
+                        sub_articles=sub_article,
+                        rules={"translation_doi_presence_error_level": level},
+                    )
+                )
+                self.assertEqual([level], [r["response"] for r in results])
+                self.assertEqual(
+                    'Line 6: <front-stub> does not have the DOI (<article-id pub-id-type="doi">)',
+                    results[0]["message"],
+                )
+
+    def test_article_level_is_not_the_translation_level(self):
+        results = problems(
+            validate(
+                "<title-group/>",
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<front-stub/></sub-article>"
+                ),
+                rules={"error_level": "CRITICAL", "translation_doi_presence_error_level": "WARNING"},
+            )
+        )
+        self.assertEqual(
+            [("article-meta", "CRITICAL"), ("front-stub", "WARNING")],
+            [(r["xpath"].split("/")[-1], r["response"]) for r in results],
+        )
+
     def test_not_required_in_embedded_reviewer_report_and_reply(self):
         # XML da revisão do #1590: parecer e resposta incorporados ao artigo
         # (SPS 1.10: com exceção das traduções, sub-articles não têm DOI)
