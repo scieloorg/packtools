@@ -68,6 +68,24 @@ class XrefTest(unittest.TestCase):
             result["advice"],
         )
 
+    def test_empty_rid(self):
+        # revisão do #1582: rid="" é atributo sem valor, não ausente (#1653)
+        results = problems(validate('<p><xref ref-type="bibr" rid="">1</xref></p>' + CITE, REF))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("xref @rid", result["title"])
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual(
+            'Line 3: <xref ref-type="bibr" rid=""> has the attribute @rid with no value',
+            result["message"],
+        )
+        self.assertEqual(
+            'Fill in the value of @rid in <xref ref-type="bibr" rid="">. Example: <xref ref-type="bibr" rid="B1">',
+            result["advice"],
+        )
+
+
     def test_missing_ref_type(self):
         results = problems(validate('<p><xref rid="B1">1</xref></p>' + CITE, REF))
         self.assertEqual(["xref @ref-type"], [r["title"] for r in results])
