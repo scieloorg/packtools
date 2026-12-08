@@ -2454,6 +2454,73 @@ msgstr "Complete el valor de {attribute} en {element}"
 msgid "Write the content of {element}. Example: {example}"
 msgstr "Escriba el contenido de {element}. Ejemplo: {example}"
 
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is directly inside <table>, outside <thead> and <tbody>"
+msgstr "{element} está directamente dentro de <table>, fuera de <thead> y <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Put the header rows (<tr> with <th>) inside <thead> and the other rows (<tr> with <td>) inside <tbody>"
+msgstr "Coloque las filas de encabezado (<tr> con <th>) dentro de <thead> y las demás filas (<tr> con <td>) dentro de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <thead>"
+msgstr "{element} está fuera de <thead>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <th> only in the header rows, inside <thead>. In the other rows, replace <th> with <td>"
+msgstr "Use <th> solo en las filas de encabezado, dentro de <thead>. En las demás filas, sustituya <th> por <td>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <tbody>"
+msgstr "{element} está fuera de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <td> only in the body rows, inside <tbody>. In the header rows, inside <thead>, replace <td> with <th>"
+msgstr "Use <td> solo en las filas del cuerpo, dentro de <tbody>. En las filas de encabezado, dentro de <thead>, sustituya <td> por <th>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put the body rows of the table (<tr> with <td>) inside <tbody>, in {element}"
+msgstr "Coloque las filas del cuerpo de la tabla (<tr> con <td>) dentro de <tbody>, en {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} and <table> are both in {container}, but they are versions of the same table and must be inside <alternatives>"
+msgstr "{element} y <table> están ambos en {container}, pero son versiones de la misma tabla y deben estar dentro de <alternatives>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put <table> and {element} inside <alternatives>, in {container}"
+msgstr "Coloque <table> y {element} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} does not have <label> nor <caption> with <title>"
+msgstr "{element} no tiene <label> ni <caption> con <title>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table number in <label> and/or the table title in <caption><title>, inside {element}. Example: <label>Table 1</label><caption><title>Title</title></caption>"
+msgstr "Agregue el número de la tabla en <label> y/o el título de la tabla en <caption><title>, dentro de {element}. Ejemplo: <label>Table 1</label><caption><title>Title</title></caption>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table coded as <table> (with <thead> and <tbody>) inside {element}"
+msgstr "Agregue la tabla codificada como <table> (con <thead> y <tbody>) dentro de {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} has no <table-wrap>, but documents of type {article_type} usually have tables"
+msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_type} suelen tener tablas"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
 #: packtools/sps/validation/article_data_availability.py
 #, python-brace-format
 msgid "In {element}, the value \"{value}\" of {attribute} is not one of the types of data availability"
