@@ -5,7 +5,6 @@
         "xlink_href_format_error_level": "ERROR",
         "ext_link_type_value_error_level": "ERROR",
         "descriptive_text_error_level": "WARNING",
-        "xlink_title_error_level": "WARNING",
         "allowed_ext_link_types": ["uri", "doi", "pmid", "pmcid", "clinical-trial"],
         "generic_phrases": [
             "leia mais", "clique aqui", "acesse", "acesse aqui", "veja mais",
