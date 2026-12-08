@@ -312,6 +312,54 @@ class RegisteredIssueTest(unittest.TestCase):
         )
 
 
+class RegisteredIssueLeadingZeroTest(unittest.TestCase):
+    """Caso da revisão do PR #1592: zero à esquerda no XML e no cadastro."""
+
+    def validate(self, issue, number):
+        tree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="pt">\n'
+            "<front>\n<article-meta>\n"
+            "<volume>78</volume>\n"
+            f"<issue>{issue}</issue>\n"
+            "</article-meta>\n</front>\n</article>"
+        )
+        params = {"journal_data": {"issues": [{"volume": "78", "number": number, "supplement": None}]}}
+        return [r for r in IssueValidation(tree, params).validate() if r]
+
+    def test_leading_zero_in_xml_and_in_registered_issue(self):
+        results = self.validate("01", "01")
+        registered = by_title(results, "registered issue")
+        self.assertEqual(["OK"], [r["response"] for r in registered])
+        issue_format = by_title(results, "issue format")
+        self.assertEqual("CRITICAL", issue_format[0]["response"])
+        self.assertEqual(5, issue_format[0]["line"])
+        self.assertEqual(
+            'Line 5: The content "01" of <issue> does not follow the SPS format',
+            issue_format[0]["message"],
+        )
+        self.assertEqual('Replace "01" with "1"', issue_format[0]["advice"])
+
+    def test_leading_zero_only_on_one_side(self):
+        for issue, number in (("01", "1"), ("1", "01")):
+            with self.subTest(issue=issue, number=number):
+                registered = by_title(self.validate(issue, number), "registered issue")
+                self.assertEqual(["OK"], [r["response"] for r in registered])
+
+    def test_other_number_is_not_registered(self):
+        registered = by_title(self.validate("02", "01"), "registered issue")
+        self.assertEqual("CRITICAL", registered[0]["response"])
+        self.assertEqual(
+            "Line 5: The issue identified by <volume> and <issue> (volume 78, number 2) "
+            "is not registered for this journal",
+            registered[0]["message"],
+        )
+        self.assertEqual(
+            "Check the content of <volume> and <issue>. The registered issues are: "
+            "volume 78, number 01",
+            registered[0]["advice"],
+        )
+
+
 class PaginationTest(unittest.TestCase):
     def validate(self, meta, params=None):
         return PaginationValidation(xml(meta), params).validate()
