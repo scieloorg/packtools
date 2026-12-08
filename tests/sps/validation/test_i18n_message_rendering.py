@@ -139,11 +139,11 @@ class I18nMessageRenderingTest(unittest.TestCase):
         expected = {
             "pt_BR": (
                 'Linha 1: <element-citation publication-type="other"> não tem <source>',
-                'Acrescente <source> dentro de <element-citation publication-type="other">',
+                'Acrescente <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
             "es": (
                 'Línea 1: <element-citation publication-type="other"> no tiene <source>',
-                'Agregue <source> dentro de <element-citation publication-type="other">',
+                'Agregue <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
         }
         params = {"publication_type_requires": {"other": ["source"]}}
