@@ -1,7 +1,9 @@
 import unittest
+from contextvars import Context
 
 from lxml import etree
 
+from packtools.sps import i18n
 from packtools.sps.validation.article_data_availability import (
     DataAvailabilityValidation,
 )
@@ -152,6 +154,8 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual([], problems(validate(article(SEC, sub_articles=sub))))
 
     def test_nested_translation_counted_once(self):
+        # tradução do parecer (dentro do parecer) com declaração: não é
+        # esperada; não conta como declaração do parecer nem do artigo
         nested = translation(SEC.replace("data-available", "bad"), lang="es", id="s2")
         sub = (
             '<sub-article article-type="reviewer-report" id="r1" xml:lang="en">'
@@ -160,8 +164,8 @@ class TranslationTest(unittest.TestCase):
         results = problems(validate(article(SEC, sub_articles=sub)))
         self.assertEqual(1, len(results))
         self.assertEqual("s2", results[0]["parent_id"])
-        self.assertEqual("data availability mode", results[0]["title"])
-
+        self.assertEqual("/article/sub-article/sub-article/back/sec", results[0]["xpath"])
+        self.assertEqual("unexpected", results[0]["validation_type"])
 
     def test_reviewer_report_translation_inside_article_translation(self):
         # revisão do #1589 (estrutura de 2176-4573-bak-21-02-e70143.xml): s4
@@ -191,6 +195,154 @@ class TranslationTest(unittest.TestCase):
             ],
             [(r["title"], r["parent_id"]) for r in results],
         )
+
+
+REVIEWER_REPORT = (
+    '<sub-article article-type="reviewer-report" id="{id}" xml:lang="{lang}">\n'
+    "<back>{back}</back>\n"
+    "</sub-article>"
+)
+
+
+class OutsideArticleAndTranslationTest(unittest.TestCase):
+    """Declaração só pode estar em <article> e nas traduções do artigo."""
+
+    def test_reviewer_report_with_statement(self):
+        sub = REVIEWER_REPORT.format(id="r1", lang="en", back=SEC)
+        results = validate(article(SEC, sub_articles=sub))
+        self.assertEqual(
+            [("data availability statement", "OK"), ("data availability mode", "OK"),
+             ("data availability statement", "CRITICAL")],
+            [(r["title"], r["response"]) for r in results],
+        )
+        result = results[-1]
+        self.assertEqual("/article/sub-article/back/sec", result["xpath"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("sub-article", result["parent"])
+        self.assertEqual("r1", result["parent_id"])
+        self.assertEqual("/article/sub-article", result["related"][0]["xpath"])
+        self.assertEqual(
+            'Line 5: <sec sec-type="data-availability" specific-use="data-available"> is a '
+            'data availability statement in <sub-article article-type="reviewer-report" '
+            'id="r1" xml:lang="en">, which is not expected: the statement belongs only to '
+            "the article and its translations",
+            result["message"],
+        )
+        self.assertEqual(
+            'Move <sec sec-type="data-availability" specific-use="data-available"> to <back> '
+            'of <article> or of the article translation (<sub-article article-type="translation">), '
+            "or remove it",
+            result["advice"],
+        )
+
+    def test_reviewer_report_without_statement(self):
+        sub = REVIEWER_REPORT.format(id="r1", lang="en", back="")
+        self.assertEqual(
+            ["article"], [r["parent"] for r in validate(article(SEC, sub_articles=sub))
+                          if r["title"] == "data availability statement"],
+        )
+
+    def test_response_with_statement(self):
+        sub = (
+            '<response response-type="reply" id="resp1" xml:lang="en">\n'
+            f"<back>{FN}</back>\n"
+            "</response>"
+        )
+        results = problems(validate(article(SEC, sub_articles=sub)))
+        self.assertEqual(1, len(results))
+        self.assertEqual("/article/response/back/fn-group/fn", results[0]["xpath"])
+        self.assertEqual("response", results[0]["parent"])
+        self.assertEqual(5, results[0]["line"])
+
+    def test_error_level_from_params(self):
+        sub = REVIEWER_REPORT.format(id="r1", lang="en", back=SEC)
+        results = problems(validate(article(SEC, sub_articles=sub), {"error_level": "ERROR"}))
+        self.assertEqual(["ERROR"], [r["response"] for r in results])
+
+    def test_statement_in_article_translation_and_in_reviewer_report_translation(self):
+        # tradução do parecer dentro da tradução do artigo (com correspondente
+        # r1 no original): a declaração da tradução do artigo (s3) é válida, a
+        # da tradução do parecer (s4) não é esperada; cada uma contada uma vez
+        sub = (
+            REVIEWER_REPORT.format(id="r1", lang="pt", back="")
+            + '<sub-article article-type="translation" id="s3" xml:lang="es">\n'
+            f"<back>{SEC}</back>\n"
+            + translation(FN, lang="es", id="s4")
+            + "</sub-article>"
+        )
+        results = validate(article(SEC, sub_articles=sub))
+        self.assertEqual(
+            [
+                ("data availability statement", None, "OK"),
+                ("data availability statement", "s3", "OK"),
+                ("data availability mode", None, "OK"),
+                ("data availability mode", "s3", "OK"),
+                ("data availability statement", "s4", "CRITICAL"),
+            ],
+            [(r["title"], r["parent_id"], r["response"]) for r in results],
+        )
+        self.assertEqual(
+            "/article/sub-article[2]/sub-article/back/fn-group/fn", results[-1]["xpath"]
+        )
+
+    def test_reviewer_report_translation_without_counterpart(self):
+        # caso do #1653: tradução de parecer dentro da tradução do artigo sem
+        # <sub-article> correspondente no original (article_type é None); não é
+        # mais cobrada "in documents of type None"
+        sub = (
+            '<sub-article article-type="translation" id="s3" xml:lang="es">\n'
+            f"<back>{SEC}</back>\n"
+            + translation(lang="es", id="s4")
+            + "</sub-article>"
+        )
+        results = validate(article(SEC, sub_articles=sub))
+        self.assertEqual([], problems(results))
+        self.assertNotIn("s4", [r["parent_id"] for r in results])
+        self.assertFalse(any("None" in r["message"] for r in results))
+
+    def test_reviewer_report_translation_without_counterpart_with_statement(self):
+        sub = (
+            '<sub-article article-type="translation" id="s3" xml:lang="es">\n'
+            f"<back>{SEC}</back>\n"
+            + translation(SEC, lang="es", id="s4")
+            + "</sub-article>"
+        )
+        results = problems(validate(article(SEC, sub_articles=sub)))
+        self.assertEqual(["s4"], [r["parent_id"] for r in results])
+        self.assertNotIn("None", results[0]["message"])
+
+    def test_message_is_localized(self):
+        sub = REVIEWER_REPORT.format(id="r1", lang="en", back=SEC)
+        xml = article(SEC, sub_articles=sub)
+        expected = {
+            "pt_BR": (
+                'Linha 5: <sec sec-type="data-availability" specific-use="data-available"> é uma '
+                "declaração de disponibilidade de dados em "
+                '<sub-article article-type="reviewer-report" id="r1" xml:lang="en">, o que não '
+                "é esperado: a declaração pertence só ao artigo e às suas traduções",
+                'Mova <sec sec-type="data-availability" specific-use="data-available"> para o '
+                '<back> de <article> ou da tradução do artigo '
+                '(<sub-article article-type="translation">), ou remova-o',
+            ),
+            "es": (
+                'Línea 5: <sec sec-type="data-availability" specific-use="data-available"> es una '
+                "declaración de disponibilidad de datos en "
+                '<sub-article article-type="reviewer-report" id="r1" xml:lang="en">, lo que no '
+                "se espera: la declaración pertenece solo al artículo y a sus traducciones",
+                'Mueva <sec sec-type="data-availability" specific-use="data-available"> al '
+                '<back> de <article> o de la traducción del artículo '
+                '(<sub-article article-type="translation">), o elimínelo',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+                def run():
+                    i18n.set_locale(locale)
+                    return problems(validate(xml))[0]
+
+                result = Context().run(run)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
 
 
 class SpecificUseTest(unittest.TestCase):
