@@ -2739,3 +2739,23 @@ msgstr "{element} no tiene <app>, pero los documentos del tipo {article_type} su
 #, python-brace-format
 msgid "If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"
 msgstr "Si el documento tiene apéndices o anexos, identifique cada uno con <app> dentro de <app-group>, en <back>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "In {element}, the URL \"{value}\" does not start with http:// or https://"
+msgstr "En {element}, la URL \"{value}\" no comienza con http:// o https://"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Write the complete URL in {attribute}, starting with http:// or https://. Example: {example}"
+msgstr "Escriba la URL completa en {attribute}, comenzando con http:// o https://. Ejemplo: {example}"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "The text \"{text}\" of {element} is generic and does not say where the link leads"
+msgstr "El texto \"{text}\" de {element} es genérico y no dice adónde lleva el enlace"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Replace \"{text}\" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"description of the link destination\">{text}</ext-link>"
+msgstr "Reemplace \"{text}\" por un texto que describa el destino del enlace, o descríbalo en @xlink:title. Ejemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"descripción del destino del enlace\">{text}</ext-link>"
