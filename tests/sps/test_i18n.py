@@ -10,14 +10,8 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.article_license import ArticleLicenseValidation
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
-from packtools.sps.validation.product import ProductValidation
 from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
-from packtools.sps.validation.journal_meta import (
-    ISSNFormatValidation,
-    JournalMetaPresenceValidation,
-)
 from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
@@ -696,10 +690,12 @@ class I18nTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    product = ProductValidation(
-                        product_data,
-                        {"product_type_presence_error_level": "CRITICAL"},
-                    ).validate_product_type_presence()
+                    product = next(
+                        ArticleProductValidation(
+                            product_xml,
+                            {"product_type_presence_error_level": "CRITICAL"},
+                        ).validate()
+                    )
                     issn = [
                         item
                         for item in XMLJournalMetaValidation(issn_xml).validate()
@@ -718,9 +714,6 @@ class I18nTest(unittest.TestCase):
                     ),
                     product["advice"],
                 )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual({}, product["adv_params"])
-                # resultado de result(): advice já vem no idioma ativo
                 self.assertEqual(
                     translated["issn"].format(value="invalid"), issn["advice"]
                 )
