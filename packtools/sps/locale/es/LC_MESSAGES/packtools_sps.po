@@ -2521,6 +2521,101 @@ msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_ty
 msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
 msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
 
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "In {element}, the id \"{value}\" does not start with \"{prefix}\""
+msgstr "En {element}, el id \"{value}\" no empieza con \"{prefix}\""
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Change the id to start with \"{prefix}\", for example \"{prefix}1\". If an <xref> refers to this id, update its rid too"
+msgstr "Cambie el id para que empiece con \"{prefix}\", por ejemplo \"{prefix}1\". Si algún <xref> hace referencia a este id, actualice también su rid"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} does not have the formula coded in <mml:math> or <tex-math>"
+msgstr "{element} no tiene la fórmula codificada en <mml:math> o <tex-math>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"
+msgstr "Codifique la fórmula en MathML (<mml:math>) o LaTeX (<tex-math>) dentro de {element}. Si también hay una imagen de la fórmula (<graphic>), colóquelas todas dentro de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has the formula only in LaTeX ({element}), which screen readers cannot read"
+msgstr "{container} tiene la fórmula solo en LaTeX ({element}), que los lectores de pantalla no pueden leer"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"
+msgstr "Para la accesibilidad, agregue la fórmula también en MathML (<mml:math>), colocando <tex-math> y <mml:math> dentro de <alternatives> en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has {count} versions of the same formula ({versions}) outside <alternatives>"
+msgstr "{container} tiene {count} versiones de la misma fórmula ({versions}) fuera de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Put {versions} inside <alternatives>, in {container}"
+msgstr "Coloque {versions} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} has no {child}, but documents of type {article_type} usually have formulas"
+msgstr "{element} no tiene {child}, pero los documentos de tipo {article_type} suelen tener fórmulas"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene fórmulas, identifique cada una con {child}. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not allowed in <alternatives> of {container}"
+msgstr "{element} no está permitido en <alternatives> de {container}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, use only {allowed}. Remove {element} or move it out of <alternatives>"
+msgstr "En <alternatives> de {container}, use solo {allowed}. Elimine {element} o muévalo fuera de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} has only one version ({child}); <alternatives> is used only for two or more versions of the same content"
+msgstr "{element} tiene solo una versión ({child}); <alternatives> se usa solo para dos o más versiones del mismo contenido"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Remove <alternatives> and keep {child} directly in {container}, or add the other version of the content inside <alternatives>"
+msgstr "Elimine <alternatives> y mantenga {child} directamente en {container}, o agregue la otra versión del contenido dentro de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} of {container} does not have {missing}"
+msgstr "{element} de {container} no tiene {missing}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, put the coded version ({coded}) and its image (<graphic>)"
+msgstr "En <alternatives> de {container}, coloque la versión codificada ({coded}) y su imagen (<graphic>)"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, the image \"{value}\" of {element} is not in SVG format"
+msgstr "En <alternatives> de {container}, la imagen \"{value}\" de {element} no está en formato SVG"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Convert the image to SVG and update the file name in {element}"
+msgstr "Convierta la imagen a SVG y actualice el nombre del archivo en {element}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not needed in the image of <alternatives>, because the coded version is already accessible"
+msgstr "{element} no es necesario en la imagen de <alternatives>, porque la versión codificada ya es accesible"
+
 #: packtools/sps/validation/accessibility_data.py
 #, python-brace-format
 msgid "{element} does not have <alt-text>, a short description of the image for people who cannot see it"
