@@ -5,6 +5,7 @@ from lxml import etree
 
 from packtools.sps import i18n
 from packtools.sps.validation.aff import FulltextAffiliationsValidation
+from packtools.sps.validation.article_contribs import XMLContribsValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.fig import ArticleFigValidation
 from packtools.sps.validation.references import ReferenceValidation
@@ -421,6 +422,56 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     results["inline"]["expected_value"],
                 )
 
+
+    def test_translation_credit_consistency_is_localized(self):
+        # revisão do #1596: CRediT só na tradução
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="pt">'
+            "<front><article-meta><contrib-group><contrib contrib-type=\"author\">"
+            "<name><surname>Silva</surname></name><role>conceituação</role>"
+            "</contrib></contrib-group></article-meta></front>"
+            '<sub-article article-type="translation" id="s1" xml:lang="en">'
+            "<front-stub><contrib-group><contrib contrib-type=\"author\">"
+            "<name><surname>Silva</surname></name>"
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+            "conceptualization</role></contrib></contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        example = (
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+            "Conceptualization</role>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: Os contribuidores do original (pt) não usam a taxonomia CRediT em "
+                "<role>, mas os da tradução (en) usam (linha 1)",
+                "Use a taxonomia CRediT no original (pt) como na tradução (en): acrescente a "
+                "cada <role> do original o @content-type com a URI do termo CRediT "
+                f"correspondente. Exemplo: {example}",
+            ),
+            "es": (
+                "Línea 1: Los contribuyentes del original (pt) no usan la taxonomía CRediT en "
+                "<role>, pero los de la traducción (en) sí la usan (línea 1)",
+                "Use la taxonomía CRediT en el original (pt) como en la traducción (en): "
+                "agregue a cada <role> del original el @content-type con la URI del término "
+                f"CRediT correspondiente. Ejemplo: {example}",
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in XMLContribsValidation(xmltree).validate()
+                        if item["title"] == "CRediT taxonomy consistency - translation"
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(["ERROR"], [r["response"] for r in results])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
 
 if __name__ == "__main__":
     unittest.main()
