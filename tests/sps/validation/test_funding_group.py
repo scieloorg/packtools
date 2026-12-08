@@ -50,9 +50,9 @@ class SameFormTest(unittest.TestCase):
 
     SPECIAL = ["/", ".", "-"]
 
-    def test_unicode_dashes_become_hyphen(self):
+    def test_numbers_as_written(self):
         self.assertEqual(
-            ["2023/12231-90", "E-26/210.942/2024", "443302/2020-1"],
+            ["2023/12231\u201390", "E\u201426/210.942/2024", "443302/2020\u20111"],
             looks_like_award_ids(
                 "FAPESP (grant 2023/12231\u201390). FAPERJ (E\u201426/210.942/2024); CNPq 443302/2020\u20111",
                 self.SPECIAL,
@@ -72,15 +72,15 @@ class SameFormTest(unittest.TestCase):
         self.assertEqual(
             expected, looks_like_award_ids("FAPESP (2012/50157-0,2018/13076-9), CNPq.", self.SPECIAL)
         )
-        self.assertEqual(["1118/2024"], looks_like_award_ids("Edital 1,118/2024", self.SPECIAL))
+        self.assertEqual(["1,118/2024"], looks_like_award_ids("Edital 1,118/2024", self.SPECIAL))
 
     def test_award_id_numbers(self):
         for award_id, expected in (
-            ("2023/12231\u201390", ["2023/12231-90"]),
+            ("2023/12231\u201390", ["2023/12231\u201390"]),
             ("PQ 309102/2022-7", ["309102/2022-7"]),
             ("#2012/50157-0 and 2018/13076-9", ["2012/50157-0", "2018/13076-9"]),
             ("001", ["001"]),
-            ("1,118/2024", ["1118/2024"]),
+            ("1,118/2024", ["1,118/2024"]),
             ("", []),
         ):
             with self.subTest(award_id=award_id):
@@ -104,6 +104,9 @@ class SameFormTest(unittest.TestCase):
             ("PQ 309102/2022-7", "CNPq (PQ 309102/2022-7)."),
             ("2012/50157-0;2018/13076-9", "FAPESP (2012/50157-0 and 2018/13076-9)."),
             ("NCS2022_013", "ANID (NCS2022_013)."),
+            ("NCS2022_013", "ANID NCS2022_013."),
+            ("01-2020_PIBIC", "Bolsa 01-2020_PIBIC."),
+            ("2023/12231\u201390", "Processo 2023/12231\u201390"),
         ):
             with self.subTest(award_id=award_id, text=text):
                 self.assertEqual([], self.missing(award_id, text))
@@ -116,13 +119,13 @@ class SameFormTest(unittest.TestCase):
         self.assertEqual(5, result["line"])
         self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
         self.assertEqual(
-            'Line 5: <p> mentions "2019/24215-2", which looks like a contract number, but there is no '
-            "<award-id>2019/24215-2</award-id>",
+            'Line 5: <p> mentions "2019/24215\u20132", which looks like a contract number, but there is no '
+            "<award-id>2019/24215\u20132</award-id>",
             result["message"],
         )
         self.assertEqual(
             "If it is a contract number, add <award-group><funding-source>name of the funding "
-            "institution</funding-source><award-id>2019/24215-2</award-id></award-group> inside "
+            "institution</funding-source><award-id>2019/24215\u20132</award-id></award-group> inside "
             "<funding-group>. If it is not, no change is needed",
             result["advice"],
         )
@@ -338,6 +341,32 @@ class FundingStatementCombinedTextsTest(unittest.TestCase):
         self.assertEqual(("sub-article", "s1", "en"), (result["parent"], result["parent_id"], result["parent_lang"]))
         self.assertEqual(7, result["line"])
         self.assertTrue(result["advice"].endswith(f'Texts found: <ack>: "{self.ACK}"'))
+
+
+class NotContractNumberTest(unittest.TestCase):
+    """Ano isolado e endereço de site não são números de contrato (revisão do #1593)."""
+
+    SPECIAL = ["/", ".", "-"]
+
+    def test_isolated_year(self):
+        self.assertEqual([], looks_like_award_ids("Pesquisa feita em 2023, com apoio.", self.SPECIAL))
+        self.assertEqual([], problems(validate("", back="<ack><p>Pesquisa feita em 2023, com apoio.</p></ack>")))
+
+    def test_web_addresses(self):
+        for text in (
+            "Dados em www3.unicentro.br/ppgvet/2020.",
+            "Dados em http://www.example.org/a12345.",
+            "Dados em unicentro.br/ppgvet/12345.",
+            "Contato: autor2020@example.org.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([], looks_like_award_ids(text, self.SPECIAL))
+                self.assertEqual([], problems(validate("", back=f"<ack><p>{text}</p></ack>")))
+
+    def test_contract_number_next_to_year_is_reported(self):
+        results = problems(validate("", back="<ack><p>Processo 2019/12345-6, em 2023.</p></ack>"))
+        self.assertEqual(['Line 5: <p> mentions "2019/12345-6", which looks like a contract number, '
+                          "but there is no <award-id>2019/12345-6</award-id>"], [r["message"] for r in results])
 
 
 class AwardGroupTest(unittest.TestCase):
