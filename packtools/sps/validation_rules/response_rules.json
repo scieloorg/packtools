@@ -6,6 +6,7 @@
         "id_presence_error_level": "CRITICAL",
         "id_uniqueness_error_level": "ERROR",
         "front_stub_presence_error_level": "WARNING",
-        "body_presence_error_level": "WARNING"
+        "body_presence_error_level": "WARNING",
+        "allowed_response_types": ["reply"]
     }
 }
