@@ -2184,3 +2184,23 @@ msgstr "{element} debe ser la última sección de <body> o estar dentro de <back
 #, python-brace-format
 msgid "Move {element} to the end of <body>, after the other sections, or into <back>"
 msgstr "Mueva {element} al final de <body>, después de las demás secciones, o dentro de <back>"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tiene el atributo {attribute} sin valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Complete el valor de {attribute} en {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Complete el valor de {attribute} en {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escriba el contenido de {element}. Ejemplo: {example}"
