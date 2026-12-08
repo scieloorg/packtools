@@ -321,7 +321,7 @@ class RefTest(unittest.TestCase):
                     "CRITICAL",
                     3,
                     'Line 3: <element-citation publication-type="journal"> does not have <source>',
-                    'Add <source> inside <element-citation publication-type="journal">',
+                    'Add <source>Cadernos de Saúde Pública</source> inside <element-citation publication-type="journal">',
                 ),
                 (
                     "reference article-title",
@@ -334,6 +334,68 @@ class RefTest(unittest.TestCase):
             [(r["title"], r["response"], r["line"], r["message"], r["advice"]) for r in results],
         )
 
+
+    def test_empty_required_parts(self):
+        # revisão do #1597: 1413-8123-csc-31-06-e16232024.xml, B34 (<source/>)
+        results = validate_one(
+            element_citation='<element-citation publication-type="journal">\n'
+            '<person-group person-group-type="author"><name><surname>Silva</surname>'
+            "<given-names>J</given-names></name></person-group>\n"
+            "<article-title/>\n"
+            "<source/>\n"
+            "<year> </year>\n"
+            "</element-citation>",
+            mixed="Silva J. MMWR Morb Mortal Wkly Rep. 2022.",
+        )
+        self.assertEqual(
+            [
+                (
+                    "reference source",
+                    "CRITICAL",
+                    6,
+                    "/article/back/ref-list/ref/element-citation/source",
+                    "Line 6: <source> is empty",
+                    "Write the content of <source>. Example: <source>Cadernos de Saúde Pública</source>",
+                ),
+                (
+                    "reference article-title",
+                    "ERROR",
+                    5,
+                    "/article/back/ref-list/ref/element-citation/article-title",
+                    "Line 5: <article-title> is empty",
+                    "Write the content of <article-title>. Example: <article-title>",
+                ),
+                (
+                    "reference year",
+                    "CRITICAL",
+                    7,
+                    "/article/back/ref-list/ref/element-citation/year",
+                    "Line 7: <year> is empty",
+                    "Write the content of <year>. Example: <year>2019</year>",
+                ),
+            ],
+            [
+                (r["title"], r["response"], r["line"], r["xpath"], r["message"], r["advice"])
+                for r in results
+                if r["title"].startswith("reference ")
+            ],
+        )
+
+    def test_book_with_empty_source(self):
+        # revisão do #1597: XML do comentário do revisor
+        results = validate_one(
+            element_citation='<element-citation publication-type="book">\n'
+            '<person-group person-group-type="author"><name><surname>Silva</surname>'
+            "<given-names>J</given-names></name></person-group>\n"
+            "<source/>\n"
+            "<year>2022</year>\n"
+            "</element-citation>",
+            mixed="Silva J. MMWR Morb Mortal Wkly Rep. 2022.",
+        )
+        results = [r for r in results if r["title"] == "reference source"]
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("Line 5: <source> is empty", results[0]["message"])
 
 class YearTest(unittest.TestCase):
     def _ec(self, year):
@@ -444,11 +506,41 @@ class CommentTest(unittest.TestCase):
     def test_empty_comment_without_text(self):
         results = self._validate(f"<comment/>{self.LINK}")
         self.assertEqual("Line 3: <comment> is empty", results[0]["message"])
+        self.assertEqual(self.LINK, results[0]["expected_value"])
 
     def test_comment_with_only_link(self):
         results = self._validate(f"<comment>{self.LINK}</comment>")
         self.assertEqual(
             "Line 3: <comment> has the link but no text before it", results[0]["message"]
+        )
+
+    def test_comment_with_only_link_expects_only_ext_link(self):
+        # revisão do #1597: 0001-3765-aabc-98-02-e20250518.xml, B4
+        link = (
+            '<ext-link ext-link-type="uri" xlink:href="https://doi.org/10.1109/ICRAI.2016.7791232">'
+            "https://doi.org/10.1109/ICRAI.2016.7791232</ext-link>"
+        )
+        results = self._validate(f"\n<comment>\n  {link}\n</comment>\n")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual("/article/back/ref-list/ref/element-citation/comment", result["xpath"])
+        self.assertEqual("Line 4: <comment> has the link but no text before it", result["message"])
+        self.assertEqual(
+            'If the reference has a text before the link (for example, "Available from:"), '
+            f"put it inside <comment> before the link. Otherwise, remove <comment> and keep only {link}",
+            result["advice"],
+        )
+        self.assertEqual(link, result["expected_value"])
+
+        # o valor esperado aplicado no lugar do <comment> passa na validação
+        self.assertEqual([], self._validate(result["expected_value"]))
+
+    def test_text_before_link_expects_comment(self):
+        results = self._validate(f"Available from: {self.LINK}")
+        self.assertEqual(
+            f"<comment>Available from: {self.LINK}</comment>", results[0]["expected_value"]
         )
 
 
