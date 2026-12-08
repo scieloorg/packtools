@@ -1,7 +1,9 @@
 import unittest
+from contextvars import Context
 
 from lxml import etree
 
+from packtools.sps import i18n
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.xml_validations import validate_journal_meta
 
@@ -21,6 +23,10 @@ JOURNAL_META = """<journal-meta>
 """
 
 JOURNAL_DATA = {
+    "journal_title": "Revista de Saúde Pública",
+    "journal_acron": "rsp",
+    "issn_epub": "1518-8787",
+    "issn_ppub": "0034-8910",
     "abbrev_journal_title": "Rev. Saúde Pública",
     "publisher_name_list": ["Faculdade de Saúde Pública da Universidade de São Paulo"],
     "nlm_journal_title": "Rev Saude Publica",
@@ -57,6 +63,9 @@ class JournalMetaTest(unittest.TestCase):
         self.assertNotIn("abbrev-journal-title value", titles)
         self.assertNotIn("publisher-name value", titles)
         self.assertNotIn("nlm-ta value", titles)
+        self.assertNotIn("journal-title value", titles)
+        self.assertNotIn("publisher-id value", titles)
+        self.assertNotIn("ISSN value", titles)
 
     def test_missing_journal_meta(self):
         results = validate("")
@@ -170,10 +179,15 @@ class JournalDataTest(unittest.TestCase):
         self.assertEqual('Replace "Rev. Saúde Pública" with "Rev Saude Publ"', result["advice"])
 
     def test_empty_expected_values_are_ignored(self):
-        data = {"abbrev_journal_title": None, "publisher_name_list": [], "nlm_journal_title": ""}
+        data = {
+            "abbrev_journal_title": None, "publisher_name_list": [], "nlm_journal_title": "",
+            "journal_title": "", "journal_acron": None, "issn_epub": "", "issn_ppub": None,
+        }
         results = validate(journal_data=data)
         self.assertEqual([], problems(results))
-        self.assertNotIn("abbrev-journal-title value", [r["title"] for r in results])
+        titles = [r["title"] for r in results]
+        for title in ("abbrev-journal-title value", "journal-title value", "publisher-id value", "ISSN value"):
+            self.assertNotIn(title, titles)
 
     def test_nlm_ta_differs(self):
         data = {**JOURNAL_DATA, "nlm_journal_title": "Rev Saude"}
@@ -231,6 +245,150 @@ class JournalDataTest(unittest.TestCase):
         self.assertEqual([], problems(validate(journal_data=data)))
 
 
+class RegisteredJournalDataTest(unittest.TestCase):
+    """Título, acrônimo e ISSN comparados com journal_data."""
+
+    def test_equal_values_are_ok(self):
+        results = validate(journal_data=JOURNAL_DATA)
+        self.assertEqual(
+            [("journal-title value", 7), ("publisher-id value", 4), ("ISSN value", 11), ("ISSN value", 10)],
+            [
+                (r["title"], r["line"]) for r in results
+                if r["title"] in ("journal-title value", "publisher-id value", "ISSN value")
+            ],
+        )
+        self.assertEqual([], problems(results))
+
+    def test_only_the_provided_data_is_compared(self):
+        results = validate(journal_data={"issn_ppub": "0034-8910"})
+        self.assertEqual(
+            [("ISSN value", "OK", "0034-8910")],
+            [
+                (r["title"], r["response"], r["got_value"]) for r in results
+                if r["title"] in ("journal-title value", "publisher-id value", "ISSN value")
+            ],
+        )
+
+    def test_journal_title_differs(self):
+        data = {"journal_title": "Revista de Saude Publica"}
+        result = problems(validate(journal_data=data))[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("journal-title value", result["title"])
+        self.assertEqual("/article/front/journal-meta/journal-title-group/journal-title", result["xpath"])
+        self.assertEqual(
+            'Line 7: <journal-title> has "Revista de Saúde Pública", '
+            'but the journal is registered with "Revista de Saude Publica"',
+            result["message"],
+        )
+        self.assertEqual(
+            'Replace "Revista de Saúde Pública" with "Revista de Saude Publica"', result["advice"]
+        )
+
+    def test_journal_acron_differs(self):
+        result = problems(validate(journal_data={"journal_acron": "rsap"}))[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("publisher-id value", result["title"])
+        self.assertEqual(
+            'Line 4: <journal-id journal-id-type="publisher-id"> has "rsp", '
+            'but the journal is registered with "rsap"',
+            result["message"],
+        )
+        self.assertEqual('Replace "rsp" with "rsap"', result["advice"])
+
+    def test_journal_acron_ignores_case(self):
+        results = by_title(validate(journal_data={"journal_acron": "RSP"}), "publisher-id value")
+        self.assertEqual(["OK"], [r["response"] for r in results])
+
+    def test_issn_differs(self):
+        data = {"issn_epub": "1518-878X", "issn_ppub": "0034-8910"}
+        results = by_title(validate(journal_data=data), "ISSN value")
+        self.assertEqual(["CRITICAL", "OK"], [r["response"] for r in results])
+        self.assertEqual(
+            'Line 11: <issn pub-type="epub"> has "1518-8787", '
+            'but the journal is registered with "1518-878X"',
+            results[0]["message"],
+        )
+        self.assertEqual('Replace "1518-8787" with "1518-878X"', results[0]["advice"])
+
+    def test_issn_ignores_case_of_x(self):
+        journal_meta = JOURNAL_META.replace("1518-8787", "1518-878x")
+        results = by_title(validate(journal_meta, journal_data={"issn_epub": "1518-878X"}), "ISSN value")
+        self.assertEqual(["OK"], [r["response"] for r in results])
+
+    def test_registered_issn_missing_in_xml(self):
+        journal_meta = JOURNAL_META.replace('<issn pub-type="epub">1518-8787</issn>\n', "")
+        results = problems(validate(journal_meta, journal_data={"issn_epub": "1518-8787"}))
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("/article/front/journal-meta", results[0]["xpath"])
+        self.assertEqual(
+            'Line 3: <journal-meta> does not have <issn pub-type="epub">, '
+            'but the journal is registered with the ISSN "1518-8787"',
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Add <issn pub-type="epub">1518-8787</issn> inside <journal-meta>', results[0]["advice"]
+        )
+
+    def test_empty_issn_counts_as_missing(self):
+        journal_meta = JOURNAL_META.replace(">1518-8787<", "><")
+        results = by_title(validate(journal_meta, journal_data={"issn_epub": "1518-8787"}), "ISSN value")
+        self.assertEqual(["CRITICAL"], [r["response"] for r in results])
+        self.assertEqual(3, results[0]["line"])
+
+    def test_issn_in_xml_without_registered_issn_is_not_compared(self):
+        results = by_title(validate(journal_data={"issn_ppub": "0034-8910"}), "ISSN value")
+        self.assertEqual([10], [r["line"] for r in results])
+
+    def test_configured_levels(self):
+        data = {
+            "journal_title": "Outro título", "journal_acron": "xyz",
+            "issn_epub": "1111-1111", "issn_ppub": "2222-2222",
+        }
+        rules = {
+            "registered_journal_title_error_level": "WARNING",
+            "registered_journal_acron_error_level": "WARNING",
+            "registered_issn_epub_error_level": "WARNING",
+            "registered_issn_ppub_error_level": "ERROR",
+        }
+        results = problems(validate(journal_data=data, rules=rules))
+        self.assertEqual(
+            [
+                ("journal-title value", "WARNING"),
+                ("publisher-id value", "WARNING"),
+                ("ISSN value", "WARNING"),
+                ("ISSN value", "ERROR"),
+            ],
+            [(r["title"], r["response"]) for r in results],
+        )
+
+    def test_translated_messages(self):
+        journal_meta = JOURNAL_META.replace('<issn pub-type="ppub">0034-8910</issn>\n', "")
+
+        def run(locale):
+            i18n.set_locale(locale)
+            return problems(validate(journal_meta, journal_data={"issn_ppub": "0034-8910"}))[0]
+
+        pt_br = Context().run(run, "pt_BR")
+        self.assertEqual(
+            'Linha 3: <journal-meta> não tem <issn pub-type="ppub">, '
+            'mas o periódico está registrado com o ISSN "0034-8910"',
+            pt_br["message"],
+        )
+        self.assertEqual(
+            'Adicione <issn pub-type="ppub">0034-8910</issn> dentro de <journal-meta>', pt_br["advice"]
+        )
+        es = Context().run(run, "es")
+        self.assertEqual(
+            'Línea 3: <journal-meta> no tiene <issn pub-type="ppub">, '
+            'pero la revista está registrada con el ISSN "0034-8910"',
+            es["message"],
+        )
+        self.assertEqual(
+            'Agregue <issn pub-type="ppub">0034-8910</issn> dentro de <journal-meta>', es["advice"]
+        )
+
+
 class ScopeTest(unittest.TestCase):
     def test_sub_article_is_not_validated(self):
         results = validate(
@@ -250,6 +408,15 @@ class XMLValidationsTest(unittest.TestCase):
         results = list(validate_journal_meta(xmltree, params))
         self.assertEqual(["ERROR"], [r["response"] for r in problems(results)])
         self.assertEqual({"abbrev_journal_title_error_level": "ERROR"}, params["journal_rules"])
+
+    def test_validate_journal_meta_uses_configured_registered_levels(self):
+        xmltree = etree.fromstring(f"<article><front>{JOURNAL_META}</front></article>")
+        params = {
+            "journal_rules": {"registered_journal_acron_error_level": "WARNING"},
+            "journal_data": {"journal_acron": "xyz"},
+        }
+        results = list(validate_journal_meta(xmltree, params))
+        self.assertEqual(["WARNING"], [r["response"] for r in problems(results)])
 
     def test_validate_journal_meta_without_journal_data(self):
         xmltree = etree.fromstring(f"<article><front>{JOURNAL_META}</front></article>")
