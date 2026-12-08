@@ -2090,63 +2090,182 @@ msgstr "{element} no está permitido en {container}"
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "Replace \"{value}\" with one of the allowed values: {allowed}. To combine types, separate them with \"|\", for example sec-type=\"materials|methods\""
-msgstr "Reemplace \"{value}\" con uno de los valores permitidos: {allowed}. Para combinar tipos, sepárelos con \"|\", por ejemplo sec-type=\"materials|methods\""
+msgid "Write in {attribute} only the DOI, starting with \"10.\" and without \"https://doi.org/\". Example: {example}"
+msgstr "Escriba en {attribute} solo el DOI, comenzando por \"10.\" y sin \"https://doi.org/\". Ejemplo: {example}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "In {element}, the types of @sec-type are not separated by \"|\""
-msgstr "En {element}, los tipos de @sec-type no están separados por \"|\""
+msgid "{element} has ext-link-type=\"uri\", but for related-article-type=\"{related_type}\" the link should be a DOI"
+msgstr "{element} tiene ext-link-type=\"uri\", pero para related-article-type=\"{related_type}\" el enlace debe ser un DOI"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "Separate the types with \"|\", without spaces: sec-type=\"{expected}\""
-msgstr "Separe los tipos con \"|\", sin espacios: sec-type=\"{expected}\""
+msgid "If the related document has a DOI, write it in @xlink:href and use ext-link-type=\"doi\". Example: xlink:href=\"{example}\" ext-link-type=\"doi\". The value \"uri\" is recommended only for: {uri_types}"
+msgstr "Si el documento relacionado tiene DOI, escríbalo en @xlink:href y use ext-link-type=\"doi\". Ejemplo: xlink:href=\"{example}\" ext-link-type=\"doi\". El valor \"uri\" se recomienda solo para: {uri_types}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "In {element}, the type \"{value}\" is combined with other types, but it must be used alone"
-msgstr "En {element}, el tipo \"{value}\" está combinado con otros tipos, pero debe usarse solo"
+msgid "The attributes of {element} are not in the recommended order: {expected_order}"
+msgstr "Los atributos de {element} no están en el orden recomendado: {expected_order}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "Use sec-type=\"{value}\" alone. If the section also has content of other types, split it into separate sections"
-msgstr "Use sec-type=\"{value}\" solo. Si la sección también tiene contenido de otros tipos, divídala en secciones separadas"
+msgid "Write the attributes of {element} in this order: {expected_order}"
+msgstr "Escriba los atributos de {element} en este orden: {expected_order}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"
-msgstr "{element} es una transcripción y no tiene el atributo {attribute}, que permite que <xref> se refiera a ella"
+msgid "{element} has related-article-type=\"{value}\", which is not expected in documents of type {article_type}"
+msgstr "{element} tiene related-article-type=\"{value}\", que no se espera en documentos de tipo {article_type}"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "The supplementary material section {element} has {count} <supplementary-material>; expected one for each supplementary item"
-msgstr "La sección de material suplementario {element} tiene {count} <supplementary-material>; se esperaba uno por cada ítem suplementario"
+msgid "Check whether related-article-type=\"{value}\" is correct. In documents of type {article_type}, use one of: {allowed}"
+msgstr "Verifique si related-article-type=\"{value}\" es correcto. En documentos de tipo {article_type}, use uno de estos: {allowed}"
 
-#: packtools/sps/validation/sec.py
-msgid "Mark each supplementary item with <supplementary-material> inside this section"
-msgstr "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección"
-
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "The section {element} has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"
-msgstr "La sección {element} tiene {paragraph_count} párrafos <p> y {sub_sec_count} subsecciones <sec>; se esperaba al menos un párrafo o una subsección"
+msgid "{element} has no <related-article> with related-article-type=\"{related_type}\", which is required in documents of type {article_type}"
+msgstr "{element} no tiene <related-article> con related-article-type=\"{related_type}\", obligatorio en documentos de tipo {article_type}"
 
-#: packtools/sps/validation/sec.py
-msgid "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"
-msgstr "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>"
-
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "{element} does not have a title, which is required for accessibility"
-msgstr "{element} no tiene título, que es obligatorio para la accesibilidad"
+msgid "Add inside {element} the reference to the related document. Example: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+msgstr "Agregue dentro de {element} la referencia al documento relacionado. Ejemplo: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
 
-#: packtools/sps/validation/sec.py
+#: packtools/sps/validation/related_articles.py
 #, python-brace-format
-msgid "Add the title of the section inside {element}. Example: {example}"
-msgstr "Agregue el título de la sección dentro de {element}. Ejemplo: {example}"
+msgid "{element} has no <related-article> of the types {types}, but documents of type {article_type} require one of them"
+msgstr "{element} no tiene <related-article> de los tipos {types}, pero los documentos de tipo {article_type} exigen uno de ellos"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} a <related-article> with @related-article-type equal to one of: {types}"
+msgstr "Agregue dentro de {element} un <related-article> con @related-article-type igual a uno de estos: {types}"
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "In {element}, \"{value}\" is not a valid country code"
+msgstr "En {element}, \"{value}\" no es un código de país válido"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the two-letter country code of ISO 3166-1, in capital letters, for example <country country=\"BR\">Brasil</country>"
+msgstr "Sustituya \"{value}\" por el código de país de dos letras de la ISO 3166-1, en mayúsculas, por ejemplo <country country=\"BR\">Brasil</country>"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation (<institution content-type=\"original\">)"
+msgstr "{element} tiene \"{value}\", que no está en la afiliación original (<institution content-type=\"original\">)"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Add \"{value}\" to <institution content-type=\"original\">: the email marked with <email> must also be in the original text of the affiliation"
+msgstr "Agregue \"{value}\" a <institution content-type=\"original\">: el correo electrónico marcado con <email> también debe estar en el texto original de la afiliación"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation: \"{original}\""
+msgstr "{element} tiene \"{value}\", que no está en la afiliación original: \"{original}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Copy the text of {element} from the original affiliation, exactly as it is there"
+msgstr "Copie el texto de {element} de la afiliación original, exactamente como está allí"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has text that is not identified by the other elements of <aff>: \"{leftover}\""
+msgstr "{element} tiene texto que no está identificado por los demás elementos de <aff>: \"{leftover}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "If \"{leftover}\" is part of the affiliation, identify it in <aff> with {missing}, using the same text as in the original"
+msgstr "Si \"{leftover}\" forma parte de la afiliación, identifíquelo en <aff> con {missing}, usando el mismo texto del original"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} does not seem to be the translation of {main} (line {main_line}). Different: {differences}"
+msgstr "{element} no parece ser la traducción de {main} (línea {main_line}). Diferentes: {differences}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Check that the affiliations of the translation are in the same order as in the original document and that {element} is the translation of {main}"
+msgstr "Compruebe que las afiliaciones de la traducción estén en el mismo orden que en el documento original y que {element} sea la traducción de {main}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has {obtained} <aff>, but the translated document has {expected}"
+msgstr "{element} tiene {obtained} <aff>, pero el documento traducido tiene {expected}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"
+msgstr "Cada <aff> del documento traducido (líneas {lines}) debe tener su traducción en {element}, en el mismo orden"
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", but the journal is registered with \"{expected}\""
+msgstr "{element} tiene \"{value}\", pero la revista está registrada con \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with \"{expected}\""
+msgstr "Sustituya \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Correct \"{value}\": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X"
+msgstr "Corrija \"{value}\": el ISSN tiene 4 dígitos, un guion y 4 caracteres más (dígitos, o X como el último), por ejemplo 1234-567X"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Keep only one <issn pub-type=\"{value}\">. Use pub-type=\"epub\" for the electronic ISSN and pub-type=\"ppub\" for the print ISSN"
+msgstr "Mantenga solo un <issn pub-type=\"{value}\">. Use pub-type=\"epub\" para el ISSN electrónico y pub-type=\"ppub\" para el ISSN impreso"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <journal-id journal-id-type=\"nlm-ta\">, but the journal is registered with the NLM title \"{expected}\""
+msgstr "{element} no tiene <journal-id journal-id-type=\"nlm-ta\">, pero la revista está registrada con el título NLM \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> inside {element}"
+msgstr "Agregue <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> dentro de {element}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not a publisher registered for the journal ({registered})"
+msgstr "{element} tiene \"{value}\", que no es una editorial registrada para la revista ({registered})"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the publisher name exactly as registered: {registered}"
+msgstr "Sustituya \"{value}\" por el nombre de la editorial exactamente como está registrado: {registered}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have the publisher \"{expected}\", registered for the journal"
+msgstr "{element} no tiene la editorial \"{expected}\", registrada para la revista"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <publisher-name>{expected}</publisher-name> inside {element}"
+msgstr "Agregue <publisher-name>{expected}</publisher-name> dentro de {element}"
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with the language of the response. Example: {example}"
+msgstr "Agregue el atributo {attribute} a {element} con el idioma de la respuesta. Ejemplo: {example}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"
+msgstr "Agregue <front-stub> dentro de {element}, con los metadatos de la respuesta (título, autores, afiliaciones)"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <body> inside {element}, with the text of the response"
+msgstr "Agregue <body> dentro de {element}, con el texto de la respuesta"
 #: packtools/sps/validation/permissions.py
 #, python-brace-format
 msgid "The address \"{url}\" of {element} is not the address of an accepted Creative Commons license"
@@ -2234,3 +2353,61 @@ msgstr "Elimine {element} de cada <list-item> e indique el tipo de marcador en @
 #, python-brace-format
 msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
 msgstr "Escriba el contenido del ítem en <p>, dentro de {element}, o elimine el {element} vacío"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}. To combine types, separate them with \"|\", for example sec-type=\"materials|methods\""
+msgstr "Reemplace \"{value}\" con uno de los valores permitidos: {allowed}. Para combinar tipos, sepárelos con \"|\", por ejemplo sec-type=\"materials|methods\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the types of @sec-type are not separated by \"|\""
+msgstr "En {element}, los tipos de @sec-type no están separados por \"|\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Separate the types with \"|\", without spaces: sec-type=\"{expected}\""
+msgstr "Separe los tipos con \"|\", sin espacios: sec-type=\"{expected}\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the type \"{value}\" is combined with other types, but it must be used alone"
+msgstr "En {element}, el tipo \"{value}\" está combinado con otros tipos, pero debe usarse solo"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Use sec-type=\"{value}\" alone. If the section also has content of other types, split it into separate sections"
+msgstr "Use sec-type=\"{value}\" solo. Si la sección también tiene contenido de otros tipos, divídala en secciones separadas"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"
+msgstr "{element} es una transcripción y no tiene el atributo {attribute}, que permite que <xref> se refiera a ella"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "The supplementary material section {element} has {count} <supplementary-material>; expected one for each supplementary item"
+msgstr "La sección de material suplementario {element} tiene {count} <supplementary-material>; se esperaba uno por cada ítem suplementario"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark each supplementary item with <supplementary-material> inside this section"
+msgstr "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "The section {element} has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"
+msgstr "La sección {element} tiene {paragraph_count} párrafos <p> y {sub_sec_count} subsecciones <sec>; se esperaba al menos un párrafo o una subsección"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"
+msgstr "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} does not have a title, which is required for accessibility"
+msgstr "{element} no tiene título, que es obligatorio para la accesibilidad"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Add the title of the section inside {element}. Example: {example}"
+msgstr "Agregue el título de la sección dentro de {element}. Ejemplo: {example}"
