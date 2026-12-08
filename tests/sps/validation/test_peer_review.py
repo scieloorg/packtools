@@ -126,6 +126,47 @@ class DocumentsTest(unittest.TestCase):
         )
         self.assertEqual("sub-article", results[0]["parent"])
 
+    def test_reviewer_report_translation_inside_article_translation(self):
+        # revisão do #1594 (estrutura de 2176-4573-bak-21-02-e70143.xml): s4,
+        # dentro da tradução do artigo s3, traduz o parecer s1 e é validada
+        # como parecer (xml_node.article_type, #1653)
+        report = (
+            '<sub-article article-type="reviewer-report" id="{id}" xml:lang="{lang}">\n'
+            "<front-stub>{meta}</front-stub>\n</sub-article>\n"
+        )
+        xmltree = article_with_reports(
+            report.format(id="s1", lang="pt", meta=custom_meta(value="revision"))
+            + report.format(id="s2", lang="pt", meta=custom_meta(value="accept"))
+            + '<sub-article article-type="translation" id="s3" xml:lang="en">\n'
+            '<sub-article article-type="translation" id="s4" xml:lang="en">\n'
+            f"<front-stub>{custom_meta(value='revisao')}</front-stub>\n"
+            "</sub-article>\n"
+            + report.format(id="s5", lang="en", meta=custom_meta(value="accept"))
+            + "</sub-article>"
+        )
+        results = validate(xmltree)
+        self.assertEqual(
+            ["s1", "s2", "s4", "s5"], sorted({r["parent_id"] for r in results})
+        )
+        result = problems(results)[0]
+        self.assertEqual(1, len(problems(results)))
+        self.assertEqual("s4", result["parent_id"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(
+            "/article/sub-article[3]/sub-article[1]/front-stub/custom-meta-group/custom-meta/meta-value",
+            result["xpath"],
+        )
+        self.assertEqual(18, result["line"])
+        self.assertEqual(
+            'Line 18: The content "revisao" of <meta-value> is not allowed', result["message"]
+        )
+        self.assertEqual(
+            'Replace "revisao" with one of the allowed values: revision, major-revision, '
+            "minor-revision, reject, reject-with-resubmit, accept, formal-accept, accept-in-principle",
+            result["advice"],
+        )
+
+
     def test_peer_review_validation_without_params(self):
         # antes: PeerReviewValidation(node) sem params gerava KeyError
         node = reviewer_report_article(custom_meta(value="x"))
