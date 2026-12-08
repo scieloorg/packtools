@@ -2478,3 +2478,23 @@ msgstr "La fecha {date} de {element} es anterior a {other_date} de <date date-ty
 #, python-brace-format
 msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}"
 msgstr "Verifique las fechas de {element} y de <date date-type=\"{other_type}\">. Los eventos de <history> siguen este orden: {order}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The year \"{value}\" of {date} does not exist"
+msgstr "El año \"{value}\" de {date} no existe"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <year> of {date} with the year with 4 digits. Example: 2024"
+msgstr "Corrija <year> de {date} con el año con 4 dígitos. Ejemplo: 2024"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} (review round {round}) is earlier than {other_date} of <date date-type=\"{other_type}\"> (review round {other_round}), but review round {other_round} comes before review round {round}"
+msgstr "La fecha {date} de {element} (ronda de revisión {round}) es anterior a {other_date} de <date date-type=\"{other_type}\"> (ronda de revisión {other_round}), pero la ronda de revisión {other_round} viene antes de la ronda de revisión {round}"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. Each review round ({round_events}) comes after the previous one"
+msgstr "Verifique las fechas de {element} y <date date-type=\"{other_type}\">. Cada ronda de revisión ({round_events}) viene después de la anterior"
