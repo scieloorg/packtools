@@ -172,6 +172,63 @@ class CorrespTest(unittest.TestCase):
         )
         self.assertEqual([], results)
 
+    def test_empty_label_does_not_count_as_label(self):
+        # revisão do #1581: <label/> vazio não torna o <bold> mero destaque
+        results = problems(
+            validate(
+                '<author-notes>\n<corresp id="c1">\n<label/>\n'
+                "<bold>Corresponding author:</bold>\n"
+                "<email>autor@example.org</email>\n</corresp>\n</author-notes>"
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("unexpected bold element", result["title"])
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(6, result["line"])
+        self.assertEqual("/article/front/article-meta/author-notes/corresp/bold", result["xpath"])
+        self.assertEqual(
+            'Line 6: <corresp id="c1"> uses <bold> to identify its label, but note labels '
+            "are identified with <label>",
+            result["message"],
+        )
+        self.assertEqual(
+            'If <bold> marks the label of <corresp>, such as "Corresponding author:", replace '
+            "<corresp><bold> with <corresp><label>. SPS 1.10 does not allow <bold> to "
+            "identify note labels",
+            result["advice"],
+        )
+
+    def test_only_first_bold_is_the_label(self):
+        # revisão do #1581: 1519-0501-pboci-26-e230204.xml, linha 129
+        results = problems(
+            validate(
+                '<author-notes>\n<corresp id="c1">\n'
+                "<bold>Corresponding author:</bold> Nome do autor\n"
+                "<bold>E-mail:</bold><email>autor@example.org</email>\n"
+                "</corresp>\n</author-notes>"
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual(
+            "/article/front/article-meta/author-notes/corresp/bold[1]", result["xpath"]
+        )
+        self.assertEqual(
+            'Line 5: <corresp id="c1"> uses <bold> to identify its label, but note labels '
+            "are identified with <label>",
+            result["message"],
+        )
+
+    def test_second_bold_is_not_reported_after_label(self):
+        results = validate(
+            '<author-notes><corresp id="c1"><label>Corresponding author:</label> Nome '
+            "<bold>E-mail:</bold><email>autor@example.org</email></corresp></author-notes>"
+        )
+        self.assertEqual([], results)
+
     def test_title_in_corresp(self):
         results = problems(
             validate('<author-notes><corresp id="c1"><title>Correspondence</title>a@b.org</corresp></author-notes>')
