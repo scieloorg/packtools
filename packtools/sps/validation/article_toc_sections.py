@@ -29,6 +29,7 @@ DEFAULT_RULES = {
     "unexpected_subj_group_error_level": "CRITICAL",
     "subsection_error_level": "CRITICAL",
     "value_error_level": "CRITICAL",
+    "registered_section_error_level": "CRITICAL",
     "article_title_and_toc_section_are_similar_error_level": "ERROR",
     "article_title_and_toc_section_max_similarity": 0.7,
     "toc_sections": None,
@@ -115,7 +116,11 @@ def validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules):
 
 
 def validate_subject_is_registered(subject_node, section, lang, rules):
-    """A seção deve estar entre as seções do periódico no idioma do documento."""
+    """
+    A seção deve estar entre as seções do periódico no idioma do documento.
+    Título e nível próprios (``registered_section_error_level``): só a equipe
+    SciELO resolve (cadastrando a seção), ao contrário dos problemas do XML.
+    """
     toc_sections = toc_sections_of(rules)
     if not toc_sections:
         # sem as seções do periódico, não há como verificar
@@ -127,12 +132,12 @@ def validate_subject_is_registered(subject_node, section, lang, rules):
         advice = N_('The journal has no table of contents section in the language "{lang}". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal')
     return result(
         subject_node,
-        title="table of contents section",
+        title="registered table of contents section",
         item="subj-group",
         sub_item="subject",
         validation_type="value in list",
         is_valid=section in registered,
-        error_level=rules["value_error_level"],
+        error_level=rules["registered_section_error_level"],
         expected=registered,
         obtained=section,
         problem=N_('"{section}" is not a table of contents section of the journal in the language "{lang}"'),
