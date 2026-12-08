@@ -299,8 +299,9 @@ class RefTest(unittest.TestCase):
         results = validate_one(
             element_citation='<element-citation publication-type="book">'
             "<person-group><collab>WHO</collab></person-group>"
-            "<source>Book</source><year>2010</year></element-citation>",
-            mixed="WHO. Book. 2010.",
+            "<source>Book</source><publisher-name>WHO</publisher-name>"
+            "<year>2010</year></element-citation>",
+            mixed="WHO. Book. Geneva: WHO; 2010.",
         )
         self.assertEqual([], results)
 
@@ -396,6 +397,102 @@ class RefTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         self.assertEqual("CRITICAL", results[0]["response"])
         self.assertEqual("Line 5: <source> is empty", results[0]["message"])
+
+
+class PublisherNameTest(unittest.TestCase):
+    # decisão da usuária na revisão do #1597: <publisher-name> exigido em
+    # referências de livro
+    BOOK = (
+        '<element-citation publication-type="{publication_type}">\n'
+        '<person-group person-group-type="author"><name><surname>Silva</surname>'
+        "<given-names>J</given-names></name></person-group>\n"
+        "<source>Saúde e sociedade</source>\n"
+        "{publisher}"
+        "<year>2010</year>\n"
+        "</element-citation>"
+    )
+
+    def _results(self, publisher="", publication_type="book", rules=None):
+        element_citation = self.BOOK.format(
+            publication_type=publication_type, publisher=publisher
+        )
+        return [
+            r
+            for r in validate(xml(ref_list(ref(element_citation, "Silva J. Saúde e sociedade. 2010."))), rules)
+            if r["title"] == "reference publisher-name"
+        ]
+
+    def test_book_without_publisher_name(self):
+        results = self._results()
+        self.assertEqual(
+            [
+                (
+                    "ERROR",
+                    3,
+                    "/article/back/ref-list/ref/element-citation",
+                    'Line 3: <element-citation publication-type="book"> does not have <publisher-name>',
+                    'Add <publisher-name>Editora Fiocruz</publisher-name> inside <element-citation publication-type="book">',
+                    "<publisher-name>",
+                    None,
+                )
+            ],
+            [
+                (r["response"], r["line"], r["xpath"], r["message"], r["advice"], r["expected_value"], r["got_value"])
+                for r in results
+            ],
+        )
+
+    def test_book_with_empty_publisher_name(self):
+        results = self._results(publisher="<publisher-name> </publisher-name>\n")
+        self.assertEqual(
+            [
+                (
+                    "ERROR",
+                    6,
+                    "/article/back/ref-list/ref/element-citation/publisher-name",
+                    "Line 6: <publisher-name> is empty",
+                    "Write the content of <publisher-name>. Example: <publisher-name>Editora Fiocruz</publisher-name>",
+                )
+            ],
+            [(r["response"], r["line"], r["xpath"], r["message"], r["advice"]) for r in results],
+        )
+
+    def test_book_with_publisher_name(self):
+        results = self._results(publisher="<publisher-name>Editora Fiocruz</publisher-name>\n")
+        self.assertEqual(
+            [("OK", 6, "/article/back/ref-list/ref/element-citation/publisher-name")],
+            [(r["response"], r["line"], r["xpath"]) for r in results],
+        )
+
+    def test_only_book_requires_publisher_name(self):
+        for publication_type in ("thesis", "report", "confproc", "journal"):
+            with self.subTest(publication_type=publication_type):
+                self.assertEqual([], self._results(publication_type=publication_type))
+
+    def test_requires_is_configurable(self):
+        requires = dict(DEFAULT_RULES["publication_type_requires"])
+        requires["book"] = ["year", "source", "person-group"]
+        requires["thesis"] = ["year", "source", "person-group", "publisher-name"]
+        rules = {"publication_type_requires": requires, "publisher_name_error_level": "WARNING"}
+        self.assertEqual([], self._results(rules=rules))
+        results = self._results(publication_type="thesis", rules=rules)
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
+        self.assertIn("book", DEFAULT_RULES["publication_type_requires"])
+        self.assertIn("publisher-name", DEFAULT_RULES["publication_type_requires"]["book"])
+
+    def test_rules_json_requires_publisher_name_in_book(self):
+        import json
+        from importlib import resources
+
+        with resources.files("packtools.sps.validation_rules").joinpath(
+            "references_rules.json"
+        ).open(encoding="utf-8") as f:
+            rules = json.load(f)["references_rules"]
+        self.assertEqual("ERROR", rules["publisher_name_error_level"])
+        self.assertEqual(
+            DEFAULT_RULES["publication_type_requires"], rules["publication_type_requires"]
+        )
+
 
 class YearTest(unittest.TestCase):
     def _ec(self, year):
