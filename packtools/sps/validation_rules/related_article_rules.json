@@ -15,9 +15,33 @@
         "ext_link_type_value_error_level": "ERROR",
         "xlink_href_presence_error_level": "ERROR",
         "doi_preference_error_level": "WARNING",
+        "related_article_type_list": [
+            "corrected-article",
+            "correction-forward",
+            "retracted-article",
+            "retraction-forward",
+            "partial-retraction",
+            "addended-article",
+            "addendum",
+            "expression-of-concern",
+            "object-of-concern",
+            "commentary-article",
+            "commentary",
+            "reply",
+            "letter",
+            "article",
+            "reviewed-article",
+            "reviewer-report",
+            "preprint",
+            "peer-reviewed-material"
+        ],
         "ext_link_type_list": [
             "doi",
             "uri"
+        ],
+        "uri_related_article_types": [
+            "reviewer-report",
+            "preprint"
         ],
         "attrib_order": ["related-article-type", "id", "{http://www.w3.org/1999/xlink}href", "ext-link-type"],
         "required_history_events": {
