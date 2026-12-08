@@ -6,8 +6,9 @@ Valida os resumos de ``<article-meta>`` e do ``<front-stub>`` de cada
 
 - ``@abstract-type``: ausente (resumo simples ou estruturado) ou um dos
   valores permitidos (``key-points``, ``graphical``, ``summary``);
-- todo resumo tem ``<title>``;
-- resumo simples ou estruturado exige ``<kwd-group>`` do mesmo idioma;
+- todo resumo tem ``<title>`` com conteúdo;
+- resumo simples ou estruturado exige ``<kwd-group>`` do mesmo idioma, com
+  pelo menos um ``<kwd>``;
   ``graphical``, ``key-points`` e ``summary`` não têm palavras-chave
   próprias;
 - ``key-points``: mais de um ``<p>`` e nenhum ``<list>``;
@@ -24,6 +25,7 @@ from packtools.sps.validation.xml_node import (
     documents,
     get_attribute,
     metadata,
+    node_text,
     own,
     root_of,
     start_tag,
@@ -105,6 +107,11 @@ def _kwd_groups(abstract, lang):
     ]
 
 
+def _has_kwd(kwd_group):
+    """``<kwd-group>`` tem pelo menos um ``<kwd>`` com texto."""
+    return any(node_text(kwd) for kwd in kwd_group.findall("kwd"))
+
+
 def _has_standard_abstract(abstract, lang):
     parent = abstract.getparent()
     return any(
@@ -115,8 +122,22 @@ def _has_standard_abstract(abstract, lang):
 
 
 def validate_abstract_type_is_allowed(abstract, rules):
-    """``@abstract-type`` tem valor permitido."""
+    """
+    ``@abstract-type`` tem valor permitido. ``abstract-type=""`` (ou só com
+    espaços) é apontado como atributo sem valor.
+    """
     allowed = rules["abstract_type_list"] or []
+    value = abstract.get("abstract-type")
+    if value is not None and not value.strip():
+        return checks.required_attribute(
+            abstract,
+            "abstract-type",
+            rules["abstract_type_error_level"],
+            title="@abstract-type",
+            item="abstract",
+            advice=N_("Remove {attribute} from {element} if it is a simple or structured abstract, or fill in one of the allowed values: {allowed}"),
+            params={"allowed": ", ".join(v for v in allowed if v)},
+        )
     return checks.allowed_value(
         abstract,
         "abstract-type",
@@ -131,12 +152,31 @@ def validate_abstract_type_is_allowed(abstract, rules):
 def validate_abstract_has_kwd_group(abstract, rules):
     """
     Resumo simples ou estruturado (sem ``@abstract-type``) exige
-    ``<kwd-group>`` do mesmo idioma.
+    ``<kwd-group>`` do mesmo idioma com pelo menos um ``<kwd>``. Se os
+    ``<kwd-group>`` do idioma não têm ``<kwd>`` (vazios ou só com
+    ``<title>``), o resultado aponta o primeiro.
     """
     if abstract.get("abstract-type") is not None:
         return None
     lang = abstract_lang(abstract)
-    kwd_groups = _kwd_groups(abstract, lang)
+    all_groups = _kwd_groups(abstract, lang)
+    kwd_groups = [kwd_group for kwd_group in all_groups if _has_kwd(kwd_group)]
+    if all_groups and not kwd_groups:
+        return result(
+            all_groups[0],
+            title="kwd",
+            item="abstract",
+            sub_item="kwd",
+            validation_type="exist",
+            is_valid=False,
+            error_level=_level(rules, "kwd_error_level"),
+            problem=N_("{element} has no <kwd>, so {abstract} has no keywords in the same language"),
+            advice=N_("Add one <kwd> for each keyword inside {element}. Example: <kwd>keyword</kwd>"),
+            params={"lang": lang, "abstract": start_tag(abstract)},
+            expected=f'<kwd-group xml:lang="{lang}"><kwd>',
+            obtained=start_tag(all_groups[0]),
+            related=[abstract],
+        )
     return result(
         abstract,
         title="kwd",
@@ -158,9 +198,11 @@ def validate_abstract_has_no_kwd_group(abstract, rules):
     """
     Nos tipos ``graphical``, ``key-points`` e ``summary``, um
     ``<kwd-group>`` do mesmo idioma só é erro se não há resumo simples ou
-    estruturado nesse idioma, ao qual ele pertenceria.
+    estruturado nesse idioma, ao qual ele pertenceria. Outros valores de
+    ``@abstract-type`` (vazio ou não permitido) não se aplicam: o valor é
+    apontado em ``validate_abstract_type_is_allowed``.
     """
-    if abstract.get("abstract-type") is None:
+    if abstract.get("abstract-type") not in SPECIAL_TYPES:
         return None
     lang = abstract_lang(abstract)
     kwd_groups = _kwd_groups(abstract, lang)
@@ -226,6 +268,7 @@ def validate_abstract_has_title(abstract, rules):
         "title",
         _level(rules, "title_error_level"),
         example="<title>Abstract</title>",
+        require_content=True,
         title="title",
         item="abstract",
     )
