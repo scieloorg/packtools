@@ -1,416 +1,393 @@
 """
-Validations for the <permissions> element according to SPS 1.10 specification.
+Validação de ``<permissions>`` e ``<license>`` (SPS 1.10).
 
-This module implements validations for the <permissions> element and its
-children (<license>, <license-p>, copyright elements), which define
-conditions under which content may be used, accessed, and distributed.
+Este módulo é o dono de tudo o que diz respeito à licença do documento:
+presença e unicidade de ``<permissions>``, atributos e texto de
+``<license>``, endereço Creative Commons, coerência entre ``@xml:lang`` e o
+idioma do endereço, código da licença comparado ao do periódico e
+``<copyright-year>``. (Substitui ``article_license.py``, que repetia parte
+destas verificações.)
 
-Reference: https://docs.google.com/document/d/1GTv4Inc2LS_AXY-ToHT3HmO66UT0VAHWJNOIqzBNSgA/edit?tab=t.0#heading=h.permissions
+``<permissions>`` é obrigatório em ``<article-meta>``; em ``<front-stub>``
+(``<sub-article>``, ``<response>``) é opcional, mas, se existir, é validado
+como o do artigo.
 """
 
 import re
 
-from packtools.sps.validation.utils import build_response
-from packtools.sps import i18n
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    documents,
+    get_attribute,
+    metadata,
+    node_text,
+    start_tag,
+)
 
-
-XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
-XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
-
-# Default valid CC-BY URL patterns
-DEFAULT_VALID_LICENSE_URL_PATTERNS = [
-    "https://creativecommons.org/licenses/by/4.0/",
-    "http://creativecommons.org/licenses/by/4.0/",
-]
-
-# Default language-to-deed mapping
-DEFAULT_LANG_TO_DEED = {
-    "pt": "deed.pt",
-    "en": "deed.en",
-    "es": "deed.es",
+DEFAULT_RULES = {
+    "permissions_presence_error_level": "CRITICAL",
+    "permissions_uniqueness_error_level": "ERROR",
+    "license_presence_error_level": "CRITICAL",
+    "license_type_error_level": "CRITICAL",
+    "xlink_href_presence_error_level": "CRITICAL",
+    "xml_lang_presence_error_level": "CRITICAL",
+    "license_p_presence_error_level": "CRITICAL",
+    "license_url_error_level": "ERROR",
+    "lang_link_consistency_error_level": "ERROR",
+    "copyright_structure_error_level": "WARNING",
+    "license_code_error_level": "CRITICAL",
+    "unchecked_license_code_error_level": "WARNING",
+    "expected_license_type": "open-access",
+    # {code} é o código da licença lido do próprio endereço; o código é
+    # comparado ao do periódico à parte (journal_license_code)
+    "valid_license_url_patterns": [
+        "https://creativecommons.org/licenses/{code}/4.0/",
+        "http://creativecommons.org/licenses/{code}/4.0/",
+    ],
+    "lang_to_deed": {"pt": "deed.pt", "en": "deed.en", "es": "deed.es"},
+    # código da licença do periódico (ex.: "by"); None: não informado
+    "journal_license_code": None,
 }
+
+CC_URL = re.compile(
+    r"^https?://(?:www\.)?creativecommons\.org/licenses/([^/]+)(?:/|$)", re.IGNORECASE
+)
+LICENSE_EXAMPLE = (
+    '<license license-type="open-access" '
+    'xlink:href="https://creativecommons.org/licenses/by/4.0/" xml:lang="en">'
+)
+
+
+def license_code(href):
+    """
+    Retorna o código Creative Commons do endereço, sem a versão
+    (``.../licenses/by-nc/4.0/`` -> ``by-nc``), ou ``None``.
+    """
+    match = CC_URL.match(href or "")
+    if not match:
+        return None
+    return re.sub(r"-?\d+\.?\d*$", "", match.group(1)).lower() or None
+
+
+def license_url_example(rules, code):
+    return rules["valid_license_url_patterns"][0].format(code=code or "by")
+
+
+# ---------------------------------------------------------------------------
+# <license>
+# ---------------------------------------------------------------------------
+
+
+def validate_license_url_is_allowed(license, rules):
+    """O endereço deve ser o de uma licença Creative Commons aceita."""
+    href = get_attribute(license, "xlink:href")
+    if not href:
+        return None
+    code = license_code(href)
+    patterns = [p.format(code=code or "by") for p in rules["valid_license_url_patterns"]]
+    is_valid = bool(code) and any(href.startswith(p) for p in patterns)
+    return result(
+        license,
+        title="license URL",
+        item="license",
+        sub_item="@xlink:href",
+        validation_type="format",
+        is_valid=is_valid,
+        error_level=rules["license_url_error_level"],
+        expected=", ".join(patterns),
+        obtained=href,
+        problem=N_('The address "{url}" of {element} is not the address of an accepted Creative Commons license'),
+        advice=N_("Replace it with the address of the license adopted by the journal. Example: {example}"),
+        params={
+            "url": href,
+            "example": license_url_example(rules, rules["journal_license_code"] or code),
+        },
+    )
+
+
+def validate_license_lang_consistent_with_url(license, rules):
+    """
+    Se o endereço aponta o texto da licença em um idioma (``deed.pt``), deve
+    ser o idioma de ``@xml:lang``. Sem sufixo de idioma, vale qualquer um.
+    """
+    lang = get_attribute(license, "xml:lang")
+    href = get_attribute(license, "xlink:href")
+    deeds = rules["lang_to_deed"]
+    expected_deed = deeds.get(lang)
+    if not href or not expected_deed:
+        return None
+    path = href.rstrip("/")
+    if not any(path.endswith(deed) for deed in deeds.values()):
+        return None
+    return result(
+        license,
+        title="license language and URL",
+        item="license",
+        sub_item="@xml:lang and @xlink:href",
+        validation_type="match",
+        is_valid=path.endswith(expected_deed),
+        error_level=rules["lang_link_consistency_error_level"],
+        expected=expected_deed,
+        obtained=href,
+        problem=N_('{element} is in the language "{lang}", but its address "{url}" points to the license text in another language'),
+        advice=N_('Use the address ending with "{deed}" (example: {example}) or remove the language suffix from the address'),
+        params={
+            "lang": lang,
+            "url": href,
+            "deed": expected_deed,
+            "example": license_url_example(rules, license_code(href)) + expected_deed,
+        },
+    )
+
+
+def validate_license_code_matches_journal(license, rules):
+    """
+    O código da licença (``by``, ``by-nc``...) deve ser o do periódico.
+    Só se aplica quando o código do periódico é informado e o endereço é
+    Creative Commons (endereço inválido é informado por
+    ``validate_license_url_is_allowed``).
+    """
+    expected = rules["journal_license_code"]
+    href = get_attribute(license, "xlink:href")
+    code = license_code(href)
+    if not expected or not code:
+        return None
+    return result(
+        license,
+        title="license code",
+        item="license",
+        sub_item="@xlink:href",
+        validation_type="match",
+        is_valid=code == expected.lower(),
+        error_level=rules["license_code_error_level"],
+        expected=expected,
+        obtained=code,
+        problem=N_('The address "{url}" of {element} indicates the license "{code}", but the journal license is "{expected}"'),
+        advice=N_('Check which license applies to the document. If it is the journal license, replace the address with {example}'),
+        params={
+            "url": href,
+            "code": code,
+            "expected": expected,
+            "example": license_url_example(rules, expected),
+        },
+    )
+
+
+def validate_license_type_is_allowed(license, rules):
+    """``@license-type`` deve existir e ter o valor esperado (``open-access``)."""
+    if license.get("license-type"):
+        return checks.allowed_value(
+            license,
+            "license-type",
+            [rules["expected_license_type"]],
+            rules["license_type_error_level"],
+        )
+    return checks.required_attribute(
+        license,
+        "license-type",
+        rules["license_type_error_level"],
+        example=f'<license license-type="{rules["expected_license_type"]}">',
+    )
+
+
+def validate_license_has_xlink_href(license, rules):
+    """``<license>`` deve ter ``@xlink:href``."""
+    return checks.required_attribute(
+        license,
+        "xlink:href",
+        rules["xlink_href_presence_error_level"],
+        example=LICENSE_EXAMPLE,
+    )
+
+
+def validate_license_has_xml_lang(license, rules):
+    """``<license>`` deve ter ``@xml:lang``."""
+    return checks.required_attribute(
+        license,
+        "xml:lang",
+        rules["xml_lang_presence_error_level"],
+        example=LICENSE_EXAMPLE,
+    )
+
+
+def validate_license_has_license_p(license, rules):
+    """``<license>`` deve ter ``<license-p>``."""
+    return checks.required_element(
+        license,
+        "license-p",
+        rules["license_p_presence_error_level"],
+        example="<license-p>This is an article published in open access under a Creative Commons license.</license-p>",
+    )
+
+
+def validate_license(license, rules):
+    """
+    Valida um ``<license>``: ``@license-type``, presença de ``@xlink:href``,
+    ``@xml:lang`` e ``<license-p>``, endereço Creative Commons, coerência
+    entre idioma e endereço e código da licença comparado ao do periódico.
+    """
+    yield validate_license_type_is_allowed(license, rules)
+    yield validate_license_has_xlink_href(license, rules)
+    yield validate_license_has_xml_lang(license, rules)
+    yield validate_license_has_license_p(license, rules)
+    yield validate_license_url_is_allowed(license, rules)
+    yield validate_license_lang_consistent_with_url(license, rules)
+    yield validate_license_code_matches_journal(license, rules)
+
+
+# ---------------------------------------------------------------------------
+# <permissions>
+# ---------------------------------------------------------------------------
+
+
+def validate_permissions_has_copyright_year(permissions, rules):
+    """Se ``<copyright-statement>`` cita um ano, ``<copyright-year>`` deve existir."""
+    statement = permissions.find("copyright-statement")
+    if statement is None or permissions.find("copyright-year") is not None:
+        return None
+    year = re.search(r"\b(\d{4})\b", node_text(statement) or "")
+    if not year:
+        return None
+    return result(
+        statement,
+        title="copyright year",
+        item="permissions",
+        sub_item="copyright-year",
+        validation_type="exist",
+        is_valid=False,
+        error_level=rules["copyright_structure_error_level"],
+        expected="<copyright-year>",
+        obtained=None,
+        problem=N_("{element} mentions the year {year}, but {container} does not have <copyright-year>"),
+        advice=N_("Add <copyright-year>{year}</copyright-year> inside {container}"),
+        params={"year": year.group(1), "container": start_tag(permissions)},
+        related=[permissions],
+    )
+
+
+def validate_permissions_has_license(permissions, rules):
+    """``<permissions>`` deve ter ``<license>``."""
+    return checks.required_element(
+        permissions,
+        "license",
+        rules["license_presence_error_level"],
+        example=f"{LICENSE_EXAMPLE}<license-p>...</license-p></license>",
+    )
+
+
+def validate_permissions(permissions, rules):
+    """
+    Valida um ``<permissions>``: presença de ``<license>``,
+    ``<copyright-year>`` quando ``<copyright-statement>`` cita um ano, e
+    cada ``<license>``.
+    """
+    yield validate_permissions_has_license(permissions, rules)
+    yield validate_permissions_has_copyright_year(permissions, rules)
+    for license in permissions.findall("license"):
+        yield from validate_license(license, rules)
+
+
+def validate_article_meta_has_permissions(meta, rules):
+    """
+    ``<permissions>`` é obrigatório em ``<article-meta>`` (em
+    ``<front-stub>`` é opcional: não gera resultado).
+    """
+    if meta.tag != "article-meta":
+        return None
+    return checks.required_element(
+        meta,
+        "permissions",
+        rules["permissions_presence_error_level"],
+        example=f"<permissions>{LICENSE_EXAMPLE}...</license></permissions>",
+    )
+
+
+def validate_permissions_occurs_at_most_once(meta, rules):
+    """
+    ``<permissions>`` ocorre no máximo uma vez em ``meta``
+    (``<article-meta>`` ou ``<front-stub>``).
+    """
+    found = meta.findall("permissions")
+    if len(found) == 1:
+        yield result(
+            found[0],
+            title="<permissions> occurrence",
+            item=meta.tag,
+            sub_item="permissions",
+            validation_type="occurrence",
+            is_valid=True,
+            error_level=rules["permissions_uniqueness_error_level"],
+            expected="at most one <permissions>",
+            obtained=1,
+            problem="",
+            advice="",
+        )
+    yield from checks.at_most_one(
+        meta, "permissions", rules["permissions_uniqueness_error_level"]
+    )
+
+
+def licenses(xmltree):
+    """Retorna os ``<license>`` do artigo e de cada ``<sub-article>``/``<response>``."""
+    for doc in documents(xmltree):
+        meta = metadata(doc)
+        if meta is not None:
+            yield from meta.findall("permissions/license")
+
+
+def validate_license_code_is_checked_against_journal(xmltree, rules):
+    """
+    Sem o código de licença do periódico, avisa que o código não foi
+    conferido: um aviso por código encontrado, apontando o primeiro
+    ``<license>`` com ele (os demais em ``related``).
+    """
+    if rules["journal_license_code"]:
+        return
+    by_code = {}
+    for node in licenses(xmltree):
+        code = license_code(get_attribute(node, "xlink:href"))
+        if code:
+            by_code.setdefault(code, []).append(node)
+    for code, nodes in by_code.items():
+        yield result(
+            nodes[0],
+            title="license code",
+            item="license",
+            sub_item="@xlink:href",
+            validation_type="match",
+            is_valid=False,
+            error_level=rules["unchecked_license_code_error_level"],
+            expected="journal license code",
+            obtained=code,
+            problem=N_('{element} indicates the license "{code}", which was not compared with the journal license because the journal license code was not provided'),
+            advice=N_('Check that "{code}" is the license adopted by the journal'),
+            params={"code": code},
+            related=nodes[1:],
+        )
 
 
 class PermissionsValidation:
     """
-    Validates the <permissions> element according to SPS 1.10 rules.
+    Valida ``<permissions>`` e ``<license>`` do artigo e de cada
+    ``<sub-article>``/``<response>``.
 
-    Validation rules implemented:
-    1. Presence of <permissions> in <article-meta>
-    2. Uniqueness of <permissions> in <article-meta>
-    3. Presence of <license> in <permissions>
-    4. Presence of @license-type="open-access" in <license>
-    5. Presence of @xlink:href in <license>
-    6. Presence of @xml:lang in <license>
-    7. Presence of <license-p> in <license>
-    8. Valid CC-BY URL in @xlink:href
-    9. Consistency between @xml:lang and @xlink:href
-    10. Copyright structure validation
+    ``params``: regras (ver ``DEFAULT_RULES``), inclusive
+    ``journal_license_code``, o código da licença do periódico.
     """
 
     def __init__(self, xmltree, params=None):
         self.xmltree = xmltree
-        self.params = params or {}
-
-        # Extract article-level parent info
-        root = xmltree.find(".")
-        self._parent = {
-            "parent": root.tag if root is not None else None,
-            "parent_id": root.get("id") if root is not None else None,
-            "parent_article_type": root.get("article-type") if root is not None else None,
-            "parent_lang": root.get(XML_LANG) if root is not None else None,
-        }
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
-        """Run all permission validations and yield results."""
-        yield from self.validate_permissions_presence()
-        yield from self.validate_permissions_uniqueness()
-        yield from self.validate_license_presence()
-        yield from self.validate_license_type()
-        yield from self.validate_xlink_href_presence()
-        yield from self.validate_xml_lang_presence()
-        yield from self.validate_license_p_presence()
-        yield from self.validate_license_url()
-        yield from self.validate_lang_link_consistency()
-        yield from self.validate_copyright_structure()
-
-    def _get_permissions_nodes(self):
-        """Get all <permissions> nodes within <article-meta>."""
-        return self.xmltree.xpath(".//front/article-meta/permissions")
-
-    def _get_license_nodes(self):
-        """Get all <license> nodes within <permissions> in <article-meta>."""
-        return self.xmltree.xpath(".//front/article-meta/permissions/license")
-
-    def validate_permissions_presence(self):
-        """Rule 1: Validate that <permissions> is present in <article-meta>."""
-        error_level = self.params.get("permissions_presence_error_level", "CRITICAL")
-        permissions = self._get_permissions_nodes()
-        is_valid = len(permissions) > 0
-
-        yield build_response(
-            title="Permissions presence",
-            parent=self._parent,
-            item="article-meta",
-            sub_item="permissions",
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="<permissions> element in <article-meta>",
-            obtained="<permissions>" if is_valid else None,
-            advice="Add <permissions> element to <article-meta> with a Creative Commons license declaration",
-            advice_text=i18n._("Add <permissions> element to <article-meta> with a Creative Commons license declaration"),
-            advice_params={},
-            data={"permissions_count": len(permissions)},
-            error_level=error_level,
-        )
-
-    def validate_permissions_uniqueness(self):
-        """Rule 2: Validate that <permissions> appears exactly once in <article-meta>."""
-        error_level = self.params.get("permissions_uniqueness_error_level", "ERROR")
-        permissions = self._get_permissions_nodes()
-        count = len(permissions)
-
-        if count <= 1:
-            # No issue if 0 (handled by presence check) or 1
-            return
-
-        yield build_response(
-            title="Permissions uniqueness",
-            parent=self._parent,
-            item="article-meta",
-            sub_item="permissions",
-            validation_type="uniqueness",
-            is_valid=False,
-            expected="exactly 1 <permissions> element",
-            obtained=f"{count} <permissions> elements",
-            advice="Remove duplicate <permissions> elements. Only one <permissions> should exist in <article-meta>",
-            advice_text=i18n._("Remove duplicate <permissions> elements. Only one <permissions> should exist in <article-meta>"),
-            advice_params={},
-            data={"permissions_count": count},
-            error_level=error_level,
-        )
-
-    def validate_license_presence(self):
-        """Rule 3: Validate that <license> is present in <permissions>."""
-        error_level = self.params.get("license_presence_error_level", "CRITICAL")
-        permissions = self._get_permissions_nodes()
-        if not permissions:
-            return
-
-        for perm_node in permissions:
-            licenses = perm_node.findall("license")
-            is_valid = len(licenses) > 0
-
-            yield build_response(
-                title="License presence",
-                parent=self._parent,
-                item="permissions",
-                sub_item="license",
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="<license> element in <permissions>",
-                obtained="<license>" if is_valid else None,
-                advice="Add <license> element to <permissions> with Creative Commons CC-BY attributes",
-                advice_text=i18n._("Add <license> element to <permissions> with Creative Commons CC-BY attributes"),
-                advice_params={},
-                data={"license_count": len(licenses)},
-                error_level=error_level,
-            )
-
-    def validate_license_type(self):
-        """Rule 4: Validate that @license-type='open-access' is present in <license>."""
-        error_level = self.params.get("license_type_error_level", "CRITICAL")
-        expected_type = self.params.get("expected_license_type", "open-access")
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            obtained_type = license_node.get("license-type")
-            is_valid = obtained_type == expected_type
-
-            yield build_response(
-                title="License type",
-                parent=self._parent,
-                item="license",
-                sub_item="@license-type",
-                validation_type="value",
-                is_valid=is_valid,
-                expected=expected_type,
-                obtained=obtained_type,
-                advice=f'Set license-type="{expected_type}" in <license> element',
-                advice_text=i18n._('Set license-type="{license_type}" in <license> element'),
-                advice_params={"license_type": expected_type},
-                data={
-                    "license_type": obtained_type,
-                    "lang": license_node.get(XML_LANG),
-                },
-                error_level=error_level,
-            )
-
-    def validate_xlink_href_presence(self):
-        """Rule 5: Validate that @xlink:href is present in <license>."""
-        error_level = self.params.get("xlink_href_presence_error_level", "CRITICAL")
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            href = license_node.get(XLINK_HREF)
-            is_valid = bool(href)
-
-            yield build_response(
-                title="License xlink:href presence",
-                parent=self._parent,
-                item="license",
-                sub_item="@xlink:href",
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="@xlink:href attribute in <license>",
-                obtained=href,
-                advice="Add xlink:href attribute with a valid Creative Commons CC-BY URL to <license>",
-                advice_text=i18n._("Add xlink:href attribute with a valid Creative Commons CC-BY URL to <license>"),
-                advice_params={},
-                data={
-                    "xlink_href": href,
-                    "lang": license_node.get(XML_LANG),
-                },
-                error_level=error_level,
-            )
-
-    def validate_xml_lang_presence(self):
-        """Rule 6: Validate that @xml:lang is present in <license>."""
-        error_level = self.params.get("xml_lang_presence_error_level", "CRITICAL")
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            lang = license_node.get(XML_LANG)
-            is_valid = bool(lang)
-
-            yield build_response(
-                title="License xml:lang presence",
-                parent=self._parent,
-                item="license",
-                sub_item="@xml:lang",
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="@xml:lang attribute in <license>",
-                obtained=lang,
-                advice="Add xml:lang attribute to <license> element indicating the language of the license text",
-                advice_text=i18n._("Add xml:lang attribute to <license> element indicating the language of the license text"),
-                advice_params={},
-                data={
-                    "xml_lang": lang,
-                    "xlink_href": license_node.get(XLINK_HREF),
-                },
-                error_level=error_level,
-            )
-
-    def validate_license_p_presence(self):
-        """Rule 7: Validate that <license-p> is present in <license>."""
-        error_level = self.params.get("license_p_presence_error_level", "CRITICAL")
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            license_p = license_node.find("license-p")
-            is_valid = license_p is not None
-
-            yield build_response(
-                title="License text presence",
-                parent=self._parent,
-                item="license",
-                sub_item="license-p",
-                validation_type="exist",
-                is_valid=is_valid,
-                expected="<license-p> element in <license>",
-                obtained="<license-p>" if is_valid else None,
-                advice="Add <license-p> element with the license text to <license>",
-                advice_text=i18n._("Add <license-p> element with the license text to <license>"),
-                advice_params={},
-                data={
-                    "has_license_p": is_valid,
-                    "lang": license_node.get(XML_LANG),
-                },
-                error_level=error_level,
-            )
-
-    def validate_license_url(self):
-        """Rule 8: Validate that @xlink:href is a valid CC-BY URL."""
-        error_level = self.params.get("license_url_error_level", "ERROR")
-        valid_patterns = self.params.get(
-            "valid_license_url_patterns", DEFAULT_VALID_LICENSE_URL_PATTERNS
-        )
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            href = license_node.get(XLINK_HREF)
-            if not href:
-                # Missing href is handled by validate_xlink_href_presence
+        for doc in documents(self.xmltree):
+            meta = metadata(doc)
+            if meta is None:
                 continue
-
-            is_valid = any(href.startswith(pattern) for pattern in valid_patterns)
-
-            yield build_response(
-                title="License URL",
-                parent=self._parent,
-                item="license",
-                sub_item="@xlink:href",
-                validation_type="value",
-                is_valid=is_valid,
-                expected=f"a Creative Commons CC-BY URL starting with one of {valid_patterns}",
-                obtained=href,
-                advice=f"Use a valid Creative Commons CC-BY 4.0 URL, e.g. https://creativecommons.org/licenses/by/4.0/",
-                advice_text=i18n._("Use a valid Creative Commons CC-BY 4.0 URL, e.g. https://creativecommons.org/licenses/by/4.0/"),
-                advice_params={},
-                message_text=i18n._(
-                    "URL {url} must start with one of the valid Creative "
-                    "Commons CC-BY prefixes: {valid_prefixes}"
-                ),
-                message_params={
-                    "url": href,
-                    "valid_prefixes": ", ".join(valid_patterns),
-                },
-                data={
-                    "xlink_href": href,
-                    "lang": license_node.get(XML_LANG),
-                },
-                error_level=error_level,
-            )
-
-    def validate_lang_link_consistency(self):
-        """Rule 9: Validate consistency between @xml:lang and @xlink:href."""
-        error_level = self.params.get("lang_link_consistency_error_level", "ERROR")
-        lang_to_deed = self.params.get("lang_to_deed", DEFAULT_LANG_TO_DEED)
-        license_nodes = self._get_license_nodes()
-
-        for license_node in license_nodes:
-            lang = license_node.get(XML_LANG)
-            href = license_node.get(XLINK_HREF)
-            if not lang or not href:
-                # Missing attributes are handled by other validations
-                continue
-
-            # URL without any deed suffix is always valid: CC resolves language automatically
-            has_any_deed = any(
-                href.endswith(d) or href.endswith(d + "/")
-                for d in lang_to_deed.values()
-            )
-            if not has_any_deed:
-                continue
-
-            expected_deed = lang_to_deed.get(lang)
-            if expected_deed is None:
-                # Language not in the mapping, skip consistency check
-                continue
-
-            is_valid = href.endswith(expected_deed) or href.endswith(expected_deed + "/")
-
-            yield build_response(
-                title="License language and URL consistency",
-                parent=self._parent,
-                item="license",
-                sub_item="@xml:lang and @xlink:href",
-                validation_type="value",
-                is_valid=is_valid,
-                expected=f"URL ending with '{expected_deed}' for language '{lang}'",
-                obtained=href,
-                advice=f"For xml:lang=\"{lang}\", use a URL ending with '{expected_deed}', "
-                       f"e.g. https://creativecommons.org/licenses/by/4.0/{expected_deed}",
-                advice_text=(
-                    i18n._('For xml:lang="{language}", use a URL ending with '
-                    "'{expected_deed}', e.g. "
-                    "https://creativecommons.org/licenses/by/4.0/{expected_deed}")
-                ),
-                advice_params={
-                    "language": lang,
-                    "expected_deed": expected_deed,
-                },
-                data={
-                    "xml_lang": lang,
-                    "xlink_href": href,
-                    "expected_deed": expected_deed,
-                },
-                error_level=error_level,
-            )
-
-    def validate_copyright_structure(self):
-        """Rule 10: Validate copyright structure when <copyright-statement> is present."""
-        error_level = self.params.get("copyright_structure_error_level", "WARNING")
-        permissions = self._get_permissions_nodes()
-
-        for perm_node in permissions:
-            statement = perm_node.find("copyright-statement")
-            if statement is None:
-                # Copyright is optional; skip if not present
-                continue
-
-            statement_text = "".join(statement.itertext())
-            copyright_year = perm_node.find("copyright-year")
-
-            # Check if statement mentions a year (4 consecutive digits)
-            year_match = re.search(r"\b(\d{4})\b", statement_text)
-            if year_match and copyright_year is None:
-                yield build_response(
-                    title="Copyright year",
-                    parent=self._parent,
-                    item="permissions",
-                    sub_item="copyright-year",
-                    validation_type="exist",
-                    is_valid=False,
-                    expected="<copyright-year> when year is mentioned in <copyright-statement>",
-                    obtained=None,
-                    advice=f"Add <copyright-year>{year_match.group(1)}</copyright-year> to <permissions> "
-                           f"since the copyright statement mentions the year '{year_match.group(1)}'",
-                    advice_text=(
-                        i18n._("Add <copyright-year>{year}</copyright-year> to "
-                        "<permissions> since the copyright statement mentions "
-                        "the year '{year}'")
-                    ),
-                    advice_params={"year": year_match.group(1)},
-                    message_text=i18n._(
-                        "<copyright-year> is required when "
-                        "<copyright-statement> mentions a year"
-                    ),
-                    message_params={},
-                    data={
-                        "copyright_statement": statement_text,
-                        "mentioned_year": year_match.group(1),
-                    },
-                    error_level=error_level,
-                )
+            responses = [validate_article_meta_has_permissions(meta, self.params)]
+            responses.extend(validate_permissions_occurs_at_most_once(meta, self.params))
+            for permissions in meta.findall("permissions"):
+                responses.extend(validate_permissions(permissions, self.params))
+            yield from (response for response in responses if response)
+        yield from validate_license_code_is_checked_against_journal(self.xmltree, self.params)
