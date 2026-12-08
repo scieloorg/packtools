@@ -2090,6 +2090,15 @@ msgstr "{element} não é permitido em {container}"
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
 
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "{element} identifies a reviewed book, but the document {document} is of type {article_type}, not book-review"
+msgstr "{element} identifica um livro resenhado, mas o documento {document} é do tipo {article_type}, e não book-review"
+
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "If the document is a book review, use article-type=\"book-review\" in {document}. Otherwise, remove {element}"
+msgstr "Se o documento é uma resenha, use article-type=\"book-review\" em {document}. Se não é, remova {element}"
 #: packtools/sps/validation/list.py
 #, python-brace-format
 msgid "Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"
