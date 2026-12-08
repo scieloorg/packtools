@@ -2428,3 +2428,18 @@ msgstr "{element} não é esperado em documentos com article-type=\"{article_typ
 #, python-brace-format
 msgid "Remove {element}, or check whether article-type=\"{article_type}\" is correct"
 msgstr "Remova {element}, ou confira se article-type=\"{article_type}\" está correto"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {attribute} from {element} if it is a simple or structured abstract, or fill in one of the allowed values: {allowed}"
+msgstr "Remova {attribute} de {element} se for um resumo simples ou estruturado, ou preencha um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <kwd>, so {abstract} has no keywords in the same language"
+msgstr "{element} não tem <kwd>, então {abstract} não tem palavras-chave no mesmo idioma"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add one <kwd> for each keyword inside {element}. Example: <kwd>keyword</kwd>"
+msgstr "Adicione um <kwd> para cada palavra-chave dentro de {element}. Exemplo: <kwd>palavra-chave</kwd>"
