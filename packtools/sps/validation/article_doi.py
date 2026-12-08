@@ -27,7 +27,7 @@ DEFAULT_RULES = {
     # falta DOI no <article>
     "error_level": "ERROR",
     # falta DOI em <sub-article article-type="translation"> do artigo
-    "translation_doi_presence_error_level": "ERROR",
+    "translation_doi_presence_error_level": "WARNING",
     "format_error_level": "ERROR",
     "unique_error_level": "ERROR",
     # DOI repetido em <sub-article article-type="translation">
@@ -72,7 +72,8 @@ def validate_document_has_doi(document, meta, rules):
 
     - ``<article>``: ``error_level``;
     - ``<sub-article article-type="translation">`` do artigo:
-      ``translation_doi_presence_error_level``.
+      ``translation_doi_presence_error_level`` (padrão ``WARNING``,
+      configurável: ``ERROR``, ``CRITICAL`` etc.).
 
     Não confundir com ``translation_doi_error_level``, que é o nível do DOI
     repetido (unicidade) numa tradução, e não da falta dele.
