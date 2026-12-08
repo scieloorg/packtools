@@ -314,7 +314,17 @@ def _issue_label(issue):
 
 
 def _normalized(issue):
-    return tuple(issue.get(key) or None for key in ("volume", "number", "supplement"))
+    """
+    (volume, number, supplement) sem espaços nas pontas e sem zeros à
+    esquerda, para comparar o XML e o cadastro com o mesmo critério: "01" e
+    "1" são o mesmo número (o formato de ``<issue>`` é verificado à parte).
+    """
+    values = []
+    for key in ("volume", "number", "supplement"):
+        value = issue.get(key)
+        value = remove_leading_zeros(str(value).strip()) if value is not None else ""
+        values.append(value or None)
+    return tuple(values)
 
 
 def validate_issue_is_registered(article_meta, rules):
