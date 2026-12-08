@@ -636,7 +636,7 @@ class I18nTest(unittest.TestCase):
                     return [
                         r
                         for r in FundingGroupValidation(xmltree).validate()
-                        if r["title"] == "funding-statement"
+                        if r["title"] == "<funding-statement> matches ack or funding note"
                     ][0]
 
                 result = Context().run(validate)
