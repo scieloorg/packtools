@@ -2090,6 +2090,55 @@ msgstr "{element} no está permitido en {container}"
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
 
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} is not the address of an accepted Creative Commons license"
+msgstr "La dirección \"{url}\" de {element} no es la dirección de una licencia Creative Commons aceptada"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Replace it with the address of the license adopted by the journal. Example: {example}"
+msgstr "Sustitúyala por la dirección de la licencia adoptada por la revista. Ejemplo: {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} is in the language \"{lang}\", but its address \"{url}\" points to the license text in another language"
+msgstr "{element} está en el idioma \"{lang}\", pero su dirección \"{url}\" apunta al texto de la licencia en otro idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Use the address ending with \"{deed}\" (example: {example}) or remove the language suffix from the address"
+msgstr "Use la dirección terminada en \"{deed}\" (ejemplo: {example}) o quite de la dirección el sufijo de idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} indicates the license \"{code}\", but the journal license is \"{expected}\""
+msgstr "La dirección \"{url}\" de {element} indica la licencia \"{code}\", pero la licencia de la revista es \"{expected}\""
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check which license applies to the document. If it is the journal license, replace the address with {example}"
+msgstr "Verifique qué licencia se aplica al documento. Si es la licencia de la revista, sustituya la dirección por {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} mentions the year {year}, but {container} does not have <copyright-year>"
+msgstr "{element} menciona el año {year}, pero {container} no tiene <copyright-year>"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Add <copyright-year>{year}</copyright-year> inside {container}"
+msgstr "Agregue <copyright-year>{year}</copyright-year> dentro de {container}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} indicates the license \"{code}\", which was not compared with the journal license because the journal license code was not provided"
+msgstr "{element} indica la licencia \"{code}\", que no se comparó con la licencia de la revista porque no se informó el código de licencia de la revista"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check that \"{code}\" is the license adopted by the journal"
+msgstr "Verifique si \"{code}\" es la licencia adoptada por la revista"
 #: packtools/sps/validation/product.py
 #, python-brace-format
 msgid "{element} identifies a reviewed book, but the document {document} is of type {article_type}, not book-review"
