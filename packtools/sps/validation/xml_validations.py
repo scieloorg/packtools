@@ -13,7 +13,6 @@ from packtools.sps.validation.article_data_availability import (
     DataAvailabilityValidation,
 )
 from packtools.sps.validation.article_doi import ArticleDoiValidation
-from packtools.sps.validation.article_license import ArticleLicenseValidation
 from packtools.sps.validation.article_toc_sections import XMLTocSectionsValidation
 from packtools.sps.validation.article_xref import ArticleXrefValidation
 from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
@@ -29,11 +28,7 @@ from packtools.sps.validation.front_articlemeta_issue import (
     IssueValidation,
 )
 from packtools.sps.validation.funding_group import FundingGroupValidation
-from packtools.sps.validation.journal_meta import (
-    JournalIdValidation,
-    PublisherNameValidation,
-    TitleValidation,
-)
+from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.metadata_langs import MetadataLanguagesValidation
 from packtools.sps.validation.peer_review import XMLPeerReviewValidation
 from packtools.sps.validation.references import ReferencesValidation
@@ -134,15 +129,7 @@ def validate_article_contribs(xmltree, params):
 
 
 def validate_open_science_actions(xmltree, params):
-    license_rules = params["license_rules"]
     data_availability_rules = params["data_availability_rules"]
-
-    validator = ArticleLicenseValidation(xmltree)
-    yield from validator.validate_license_code(
-        expected_code=(params.get("journal_data") or {}).get("license_code"),
-        error_level=license_rules["error_level"],
-        unchecked_error_level=license_rules["unchecked_code_error_level"],
-    )
 
     validator = DataAvailabilityValidation(xmltree, data_availability_rules)
     yield from validator.validate_data_availability()
@@ -186,9 +173,7 @@ def validate_article_dates(xmltree, params):
 
 
 def validate_figs(xmltree, params):
-    rules = params["fig_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleFigValidation(xmltree, rules)
+    validator = ArticleFigValidation(xmltree, params["fig_rules"])
     yield from validator.validate()
 
 
@@ -254,37 +239,10 @@ def validate_funding_data(xmltree, params):
 
 
 def validate_journal_meta(xmltree, params):
-    # FIXME nome dos métodos devem ser verbos validate()
-
-    try:
-        journal_data = params["journal_data"]
-        if not journal_data:
-            return
-    except KeyError:
-        return
-
-    journal_rules = params["journal_rules"]
-    validator = TitleValidation(xmltree)
-
-    yield from validator.abbreviated_journal_title_validation(
-        expected_value=journal_data["abbrev_journal_title"],
-        error_level=journal_rules["abbrev_journal_title_error_level"],
+    validator = XMLJournalMetaValidation(
+        xmltree, params.get("journal_rules"), params.get("journal_data")
     )
-
-    validator = PublisherNameValidation(xmltree)
-    yield from validator.validate_publisher_names(
-        publisher_name_list=journal_data["publisher_name_list"],
-        error_level=journal_rules["publisher_name_error_level"],
-    )
-
-    try:
-        validator = JournalIdValidation(xmltree)
-        yield from validator.nlm_ta_id_validation(
-            expected_value=journal_data["nlm_journal_title"],
-            error_level=journal_rules["nlm_journal_title_error_level"],
-        )
-    except (TypeError, KeyError):
-        pass
+    yield from validator.validate()
 
 
 def validate_metadata_languages(xmltree, params):
@@ -453,17 +411,16 @@ def validate_products(xmltree, params):
     
 def validate_permissions(xmltree, params):
     """
-    Validates <permissions> element according to SPS 1.10 specification.
-
-    Validates:
-    - Presence and uniqueness of <permissions> in <article-meta>
-    - Presence of <license> with required attributes
-    - @license-type="open-access"
-    - Valid CC-BY URL in @xlink:href
-    - @xml:lang presence and consistency with @xlink:href
-    - <license-p> presence
-    - Copyright structure when present
+    Valida <permissions> e <license> do artigo e dos <sub-article>
+    (permissions.py), inclusive o código da licença comparado ao do
+    periódico (journal_data["license_code"]; níveis em license_rules).
     """
-    permissions_rules = params.get("permissions_rules", {})
-    validator = PermissionsValidation(xmltree, permissions_rules)
+    rules = {**(params.get("permissions_rules") or {})}
+    license_rules = params.get("license_rules") or {}
+    if "error_level" in license_rules:
+        rules["license_code_error_level"] = license_rules["error_level"]
+    if "unchecked_code_error_level" in license_rules:
+        rules["unchecked_license_code_error_level"] = license_rules["unchecked_code_error_level"]
+    rules["journal_license_code"] = (params.get("journal_data") or {}).get("license_code")
+    validator = PermissionsValidation(xmltree, rules)
     yield from validator.validate()
