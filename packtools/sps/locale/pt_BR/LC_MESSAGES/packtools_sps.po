@@ -2353,3 +2353,23 @@ msgstr "Remova {element} de cada <list-item> e indique o tipo de marcador em @li
 #, python-brace-format
 msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
 msgstr "Escreva o conteúdo do item em <p>, dentro de {element}, ou remova o {element} vazio"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tem o atributo {attribute} sem valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Preencha o valor de {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Preencha o valor de {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escreva o conteúdo de {element}. Exemplo: {example}"
