@@ -3,6 +3,7 @@
         "error_level": "CRITICAL",
         "date_type_uniqueness_error_level": "ERROR",
         "limit_date_tolerance_days": 60,
+        "review_round_events": ["rev-request", "rev-recd"],
         "allowed_date_types": [
             "received",
             "accepted",
