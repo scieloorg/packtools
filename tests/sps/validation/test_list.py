@@ -1,512 +1,196 @@
 import unittest
+
 from lxml import etree
 
 from packtools.sps.validation.list import ArticleListValidation
-from packtools.sps.validation.xml_validations import validate_lists
-from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
-class ListValidationTest(unittest.TestCase):
-    def test_list_validation_valid_bullet_list(self):
-        """Test valid bullet list with all required attributes"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <title>Nam commodo</title>"
-            "    <list-item>"
-            "        <p>Morbi luctus elit enim.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Nullam nunc leo.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "list_type_presence_error_level": "CRITICAL",
-                    "list_type_value_error_level": "ERROR",
-                    "min_list_items_error_level": "ERROR",
-                    "label_in_list_item_error_level": "WARNING",
-                    "empty_list_item_error_level": "WARNING",
-                    "missing_title_error_level": "INFO",
-                },
-            ).validate()
-        )
+def validate(body, sub_articles="", rules=None):
+    xml = (
+        '<article article-type="research-article" xml:lang="en">\n'
+        f"<body>{body}</body>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
+    return list(ArticleListValidation(etree.fromstring(xml), rules).validate())
 
-        # All validations should pass (response = "OK")
-        for item in obtained:
-            with self.subTest(item["title"]):
-                self.assertEqual(item["response"], "OK")
 
-    def test_list_validation_missing_list_type(self):
-        """Test list without @list-type attribute (CRITICAL error)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            "<list>"
-            "    <list-item>"
-            "        <p>Item 1.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Item 2.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "list_type_presence_error_level": "CRITICAL",
-                    "list_type_value_error_level": "ERROR",
-                    "min_list_items_error_level": "ERROR",
-                    "label_in_list_item_error_level": "WARNING",
-                },
-            ).validate()
-        )
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
 
-        # Check that list_type presence validation failed
-        list_type_validation = [
-            item for item in obtained if item["title"] == "@list-type presence"
-        ][0]
-        self.assertEqual(list_type_validation["response"], "CRITICAL")
-        self.assertIsNone(list_type_validation["got_value"])
-        self.assertIn("Add list-type attribute", list_type_validation["advice"])
+
+ITEMS = "<list-item><p>One</p></list-item><list-item><p>Two</p></list-item>"
+
+
+class ListValidTest(unittest.TestCase):
+    def test_valid_list(self):
+        results = validate(f'<list list-type="bullet">{ITEMS}</list>')
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            list_type_validation["adv_text"].format(
-                **list_type_validation["adv_params"]
-            ),
-            list_type_validation["advice"],
+            ["@list-type value", "minimum list items", "no label in list-item", "list-item has content"],
+            [r["title"] for r in results],
         )
+        self.assertEqual("/article/body/list", results[0]["xpath"])
+        self.assertEqual("article", results[0]["parent"])
 
-    def test_list_validation_empty_list_type(self):
-        """Test list with empty @list-type attribute (CRITICAL error)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="">'
-            "    <list-item>"
-            "        <p>Item 1.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Item 2.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "list_type_presence_error_level": "CRITICAL",
-                    "list_type_value_error_level": "ERROR",
-                },
-            ).validate()
-        )
+    def test_no_title_recommendation(self):
+        results = validate(f'<list list-type="bullet">{ITEMS}</list>')
+        self.assertNotIn("list title recommendation", [r["title"] for r in results])
 
-        # Check that list_type presence validation failed
-        list_type_validation = [
-            item for item in obtained if item["title"] == "@list-type presence"
-        ][0]
-        self.assertEqual(list_type_validation["response"], "CRITICAL")
-        self.assertEqual(list_type_validation["got_value"], '""')
-        self.assertIn("cannot be empty", list_type_validation["advice"])
 
-    def test_list_validation_invalid_list_type_value(self):
-        """Test list with invalid @list-type value (ERROR)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="numbered">'
-            "    <list-item>"
-            "        <p>Item 1.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Item 2.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "list_type_presence_error_level": "CRITICAL",
-                    "list_type_value_error_level": "ERROR",
-                },
-            ).validate()
-        )
-
-        # Check that list_type value validation failed
-        list_type_value_validation = [
-            item for item in obtained if item["title"] == "@list-type value"
-        ][0]
-        self.assertEqual(list_type_value_validation["response"], "ERROR")
-        self.assertEqual(list_type_value_validation["got_value"], "numbered")
-        self.assertIn('"numbered" is not allowed', list_type_value_validation["advice"])
+class ListTypeTest(unittest.TestCase):
+    def test_missing(self):
+        results = problems(validate(f"<list>{ITEMS}</list>"))
+        self.assertEqual(1, len(results))
+        self.assertEqual("@list-type presence", results[0]["title"])
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("Line 2: <list> does not have the attribute @list-type", results[0]["message"])
         self.assertEqual(
-            list_type_value_validation["adv_text"].format(
-                **list_type_value_validation["adv_params"]
-            ),
-            list_type_value_validation["advice"],
+            "Add the attribute @list-type to <list> with one of the values: order, bullet, "
+            "alpha-lower, alpha-upper, roman-lower, roman-upper, simple. "
+            'Example: <list list-type="order">',
+            results[0]["advice"],
         )
 
-    def test_list_validation_only_one_list_item(self):
-        """Test list with only one <list-item> (ERROR)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <list-item>"
-            "        <p>Only one item.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "min_list_items_error_level": "ERROR",
-                },
-            ).validate()
-        )
+    def test_empty(self):
+        results = problems(validate(f'<list list-type="">{ITEMS}</list>'))
+        self.assertEqual(["@list-type presence"], [r["title"] for r in results])
 
-        # Check that min list items validation failed
-        min_items_validation = [
-            item for item in obtained if item["title"] == "minimum list items"
-        ][0]
-        self.assertEqual(min_items_validation["response"], "ERROR")
-        self.assertIn("at least 2", min_items_validation["advice"])
+    def test_invalid(self):
+        results = problems(validate(f'<list list-type="numbered">{ITEMS}</list>'))
+        self.assertEqual(1, len(results))
+        self.assertEqual("ERROR", results[0]["response"])
         self.assertEqual(
-            min_items_validation["adv_text"].format(
-                **min_items_validation["adv_params"]
-            ),
-            min_items_validation["advice"],
+            'Line 2: In <list list-type="numbered">, the value "numbered" of @list-type is not allowed',
+            results[0]["message"],
         )
-
-    def test_list_validation_with_label_in_list_item(self):
-        """Test list with <label> in <list-item> (WARNING)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <list-item>"
-            "        <label>•</label>"
-            "        <p>Item with label.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <label>•</label>"
-            "        <p>Another item with label.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "label_in_list_item_error_level": "WARNING",
-                },
-            ).validate()
-        )
-
-        # Check that label validation failed
-        label_validation = [
-            item for item in obtained if item["title"] == "no label in list-item"
-        ][0]
-        self.assertEqual(label_validation["response"], "WARNING")
-        self.assertIn("For accessibility", label_validation["advice"])
         self.assertEqual(
-            label_validation["adv_text"].format(**label_validation["adv_params"]),
-            label_validation["advice"],
+            'Replace "numbered" with one of the allowed values: order, bullet, '
+            "alpha-lower, alpha-upper, roman-lower, roman-upper, simple",
+            results[0]["advice"],
         )
 
-    def test_list_validation_empty_list_items(self):
-        """Test list with empty <list-item> elements (WARNING)"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <list-item>"
-            "        <p>Item with content.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "empty_list_item_error_level": "WARNING",
-                },
-            ).validate()
-        )
-
-        # Check that empty list item validation failed
-        empty_items_validation = [
-            item for item in obtained if item["title"] == "list-item has content"
-        ][0]
-        self.assertEqual(empty_items_validation["response"], "WARNING")
-        self.assertIn("empty <list-item>", empty_items_validation["advice"])
+    def test_allowed_values_from_rules(self):
+        rules = {"allowed_list_types": ["order", "bullet"]}
+        results = problems(validate(ITEMS.join(["<list>", "</list>"]), rules=rules))
         self.assertEqual(
-            empty_items_validation["adv_text"].format(
-                **empty_items_validation["adv_params"]
-            ),
-            empty_items_validation["advice"],
+            "Add the attribute @list-type to <list> with one of the values: order, bullet. "
+            'Example: <list list-type="order">',
+            results[0]["advice"],
+        )
+        results = problems(validate(f'<list list-type="simple">{ITEMS}</list>', rules=rules))
+        self.assertEqual(
+            'Replace "simple" with one of the allowed values: order, bullet', results[0]["advice"]
         )
 
-    def test_list_validation_all_list_types(self):
-        """Test that all valid list-type values are accepted"""
-        valid_types = [
-            "order",
-            "bullet",
-            "alpha-lower",
-            "alpha-upper",
-            "roman-lower",
-            "roman-upper",
-            "simple",
-        ]
-
-        for list_type in valid_types:
+    def test_all_allowed(self):
+        for list_type in ("order", "bullet", "alpha-lower", "alpha-upper", "roman-lower", "roman-upper", "simple"):
             with self.subTest(list_type=list_type):
-                xml_tree = etree.fromstring(
-                    f'<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-                    f'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-                    f"<body>"
-                    f'<list list-type="{list_type}">'
-                    f"    <list-item>"
-                    f"        <p>Item 1.</p>"
-                    f"    </list-item>"
-                    f"    <list-item>"
-                    f"        <p>Item 2.</p>"
-                    f"    </list-item>"
-                    f"</list>"
-                    f"</body>"
-                    f"</article>"
-                )
-                obtained = list(
-                    ArticleListValidation(
-                        xml_tree,
-                        {
-                            "list_type_value_error_level": "ERROR",
-                        },
-                    ).validate()
-                )
+                self.assertEqual([], problems(validate(f'<list list-type="{list_type}">{ITEMS}</list>')))
 
-                # Check that list_type value validation passed
-                list_type_value_validation = [
-                    item for item in obtained if item["title"] == "@list-type value"
-                ][0]
-                self.assertEqual(list_type_value_validation["response"], "OK")
 
-    def test_list_validation_nested_list(self):
-        """Test nested lists are validated independently"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="order">'
-            "    <title>Vivamus cursus</title>"
-            "    <list-item>"
-            "        <p>Nullam gravida tellus.</p>"
-            '        <list list-type="bullet">'
-            "            <list-item>"
-            "                <p>Sub-item 1.</p>"
-            "            </list-item>"
-            "            <list-item>"
-            "                <p>Sub-item 2.</p>"
-            "            </list-item>"
-            "        </list>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Donec pulvinar odio.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "list_type_presence_error_level": "CRITICAL",
-                    "list_type_value_error_level": "ERROR",
-                },
-            ).validate()
-        )
-
-        # Should validate both parent and nested list
-        # Count how many lists were validated (should be 2)
-        list_type_validations = [
-            item for item in obtained if item["title"] == "@list-type presence"
-        ]
-        self.assertEqual(len(list_type_validations), 2)
-        
-        # Both should pass
-        for validation in list_type_validations:
-            self.assertEqual(validation["response"], "OK")
-
-    def test_list_validation_no_title_recommendation(self):
-        """Test that missing title generates INFO-level recommendation"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <list-item>"
-            "        <p>Item without title.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Another item.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "missing_title_error_level": "INFO",
-                },
-            ).validate()
-        )
-
-        # Check that title recommendation is present (but passes validation)
-        title_validation = [
-            item for item in obtained if item["title"] == "list title recommendation"
-        ][0]
-        # This is a recommendation, so it should pass but have advice
-        self.assertEqual(title_validation["response"], "INFO")
+class ListItemsTest(unittest.TestCase):
+    def test_one_item(self):
+        results = problems(validate('<list list-type="bullet"><list-item><p>One</p></list-item></list>'))
+        self.assertEqual(1, len(results))
+        self.assertEqual("ERROR", results[0]["response"])
         self.assertEqual(
-            title_validation["adv_text"].format(**title_validation["adv_params"]),
-            title_validation["advice"],
+            'Line 2: <list list-type="bullet"> has 1 <list-item>, but a list must have at least 2',
+            results[0]["message"],
         )
-        # Since it's just a recommendation with INFO level, it should still pass
-
-    def test_list_validation_with_title_present(self):
-        """Test that having a title is recognized"""
-        self.maxDiff = None
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<list list-type="bullet">'
-            "    <title>My List Title</title>"
-            "    <list-item>"
-            "        <p>Item with title.</p>"
-            "    </list-item>"
-            "    <list-item>"
-            "        <p>Another item.</p>"
-            "    </list-item>"
-            "</list>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(
-            ArticleListValidation(
-                xml_tree,
-                {
-                    "missing_title_error_level": "INFO",
-                },
-            ).validate()
+        self.assertEqual(
+            'Put each item of the list in its own <list-item>, inside <list list-type="bullet">. '
+            "If the content is not a list, remove <list> and keep the content in a paragraph (<p>)",
+            results[0]["advice"],
         )
 
-        # Check that title validation recognizes the title
-        title_validation = [
-            item for item in obtained if item["title"] == "list title recommendation"
-        ][0]
-        self.assertEqual(title_validation["response"], "OK")
-        self.assertIn("<title> present", title_validation["got_value"])
+    def test_min_items_from_rules(self):
+        results = problems(validate(f'<list list-type="bullet">{ITEMS}</list>', rules={"min_list_items": 3}))
+        self.assertEqual(["minimum list items"], [r["title"] for r in results])
 
-
-class TestValidateListsWrapper(unittest.TestCase):
-    """Tests for validate_lists() in xml_validations — regression para issue #1227."""
-
-    def setUp(self):
-        self.params = get_default_rules()
-
-    def _make_tree(self, body):
-        xml = (
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink"'
-            ' dtd-version="1.0" article-type="research-article" xml:lang="pt">'
-            f"{body}</article>"
+    def test_label_in_list_item(self):
+        results = problems(
+            validate(
+                '<list list-type="order">\n'
+                "<list-item><label>1.</label><p>One</p></list-item>\n"
+                "<list-item><label>2.</label><p>Two</p></list-item>\n"
+                "</list>"
+            )
         )
-        return etree.fromstring(xml.encode())
-
-    def test_list_without_list_type_returns_structured_result(self):
-        """<list> sem @list-type deve retornar resultado estruturado, não TypeError."""
-        tree = self._make_tree(
-            "<body><list>"
-            "<list-item><p>Item 1.</p></list-item>"
-            "<list-item><p>Item 2.</p></list-item>"
-            "</list></body>"
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("/article/body/list/list-item[1]/label", result["xpath"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/body/list/list-item[2]/label", result["related"][0]["xpath"])
+        self.assertEqual(
+            "Line 3: <label> is not used in <list-item>: the numbers, letters or bullets "
+            "of the list are generated from @list-type",
+            result["message"],
         )
-        results = list(validate_lists(tree, self.params))
-        self.assertTrue(len(results) > 0)
-        presence_results = [r for r in results if r["title"] == "@list-type presence"]
-        self.assertEqual(len(presence_results), 1)
-        self.assertNotEqual(presence_results[0]["response"], "OK")
-
-    def test_list_with_valid_list_type_returns_ok(self):
-        """<list list-type='bullet'> deve retornar OK para presença e valor."""
-        tree = self._make_tree(
-            '<body><list list-type="bullet">'
-            "<list-item><p>Item 1.</p></list-item>"
-            "<list-item><p>Item 2.</p></list-item>"
-            "</list></body>"
+        self.assertEqual(
+            'Remove <label> from each <list-item> and indicate the type of marker in @list-type '
+            'of <list list-type="order"> (order, bullet, alpha-lower, alpha-upper, roman-lower, '
+            "roman-upper, simple)",
+            result["advice"],
         )
-        results = list(validate_lists(tree, self.params))
-        presence_results = [r for r in results if r["title"] == "@list-type presence"]
-        self.assertEqual(presence_results[0]["response"], "OK")
 
-    def test_validate_lists_does_not_raise_typeerror(self):
-        """validate_lists deve ser um generator válido, não lançar TypeError (regressão #1227)."""
-        tree = self._make_tree(
-            "<body><list>"
-            "<list-item><p>Item.</p></list-item>"
-            "</list></body>"
+    def test_empty_list_item(self):
+        results = problems(
+            validate(
+                '<list list-type="bullet">\n'
+                "<list-item><p>One</p></list-item>\n"
+                "<list-item><p/></list-item>\n"
+                "<list-item/>\n"
+                "</list>"
+            )
         )
-        try:
-            list(validate_lists(tree, self.params))
-        except TypeError as exc:
-            self.fail(f"validate_lists lançou TypeError: {exc}")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("/article/body/list/list-item[2]", result["xpath"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual("/article/body/list/list-item[3]", result["related"][0]["xpath"])
+        self.assertEqual("Line 4: <list-item> is empty", result["message"])
+        self.assertEqual(
+            "Write the content of the item in <p>, inside <list-item>, or remove the empty <list-item>",
+            result["advice"],
+        )
 
-    def test_no_lists_returns_empty(self):
-        """XML sem <list> deve retornar iterável vazio."""
-        tree = self._make_tree("<body><p>Sem listas.</p></body>")
-        results = list(validate_lists(tree, self.params))
-        self.assertEqual(results, [])
+    def test_nested_list_items_are_not_counted_in_outer_list(self):
+        results = problems(
+            validate(
+                '<list list-type="order"><list-item><p>One</p>'
+                f'<list list-type="bullet">{ITEMS}</list></list-item>'
+                "<list-item><p>Two</p></list-item></list>"
+            )
+        )
+        self.assertEqual([], results)
+
+
+class ContextTest(unittest.TestCase):
+    def test_sub_article_without_article_type_and_nested_counted_once(self):
+        results = validate(
+            "<p/>",
+            sub_articles=(
+                '<sub-article id="s1" xml:lang="pt"><body>'
+                f"<list>{ITEMS}</list></body>"
+                '<sub-article article-type="translation" id="s2" xml:lang="es"><body>'
+                f"<list>{ITEMS}</list></body></sub-article>"
+                "</sub-article>"
+            ),
+        )
+        missing = problems(results)
+        self.assertEqual(2, len(missing))
+        self.assertEqual(
+            [("sub-article", "s1", None), ("sub-article", "s2", "translation")],
+            [(r["parent"], r["parent_id"], r["parent_article_type"]) for r in missing],
+        )
+        self.assertEqual("/article/sub-article/sub-article/body/list", missing[1]["xpath"])
+
+    def test_rules_are_not_changed(self):
+        rules = {"min_list_items": 3}
+        validate(f'<list list-type="bullet">{ITEMS}</list>', rules=rules)
+        self.assertEqual({"min_list_items": 3}, rules)
 
 
 if __name__ == "__main__":
