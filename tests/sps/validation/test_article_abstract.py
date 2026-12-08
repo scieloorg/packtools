@@ -91,6 +91,67 @@ class StandardAbstractTest(unittest.TestCase):
         self.assertEqual("Line 4: <abstract> does not have <title>", results[0]["message"])
         self.assertEqual("Add <title>Abstract</title> inside <abstract>", results[0]["advice"])
 
+    def test_title_with_only_spaces(self):
+        # revisão do #1587
+        results = problems(
+            validate(
+                "<abstract>\n<title>   </title>\n<p>Study summary.</p>\n</abstract>\n"
+                '<kwd-group xml:lang="en"><kwd>Public health</kwd></kwd-group>'
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("title", result["title"])
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/front/article-meta/abstract/title", result["xpath"])
+        self.assertEqual("Line 5: <title> is empty", result["message"])
+        self.assertEqual(
+            "Write the content of <title>. Example: <title>Abstract</title>", result["advice"]
+        )
+
+    def test_title_with_markup_is_valid(self):
+        results = validate(
+            "<abstract><title><italic>Abstract</italic></title><p>Text.</p></abstract>\n"
+            '<kwd-group xml:lang="en"><kwd>word</kwd></kwd-group>'
+        )
+        self.assertEqual([], problems(results))
+        self.assertEqual("OK", by_title(results, "title")[0]["response"])
+
+    def test_kwd_group_without_kwd(self):
+        # revisão do #1587: grupo vazio ou só com <title> não atende
+        for kwd_group in (
+            '<kwd-group xml:lang="en"/>',
+            '<kwd-group xml:lang="en"><title>Keywords</title></kwd-group>',
+            '<kwd-group xml:lang="en"><title>Keywords</title><kwd> </kwd></kwd-group>',
+        ):
+            with self.subTest(kwd_group=kwd_group):
+                results = problems(
+                    validate(
+                        "<abstract><title>Abstract</title><p>Study summary.</p></abstract>\n"
+                        + kwd_group
+                    )
+                )
+                self.assertEqual(1, len(results))
+                result = results[0]
+                self.assertEqual("kwd", result["title"])
+                self.assertEqual("ERROR", result["response"])
+                self.assertEqual(5, result["line"])
+                self.assertEqual("/article/front/article-meta/kwd-group", result["xpath"])
+                self.assertEqual(
+                    "/article/front/article-meta/abstract", result["related"][0]["xpath"]
+                )
+                self.assertEqual(
+                    'Line 5: <kwd-group xml:lang="en"> has no <kwd>, so <abstract> has no '
+                    "keywords in the same language",
+                    result["message"],
+                )
+                self.assertEqual(
+                    'Add one <kwd> for each keyword inside <kwd-group xml:lang="en">. '
+                    "Example: <kwd>keyword</kwd>",
+                    result["advice"],
+                )
+
     def test_ok_message_has_no_python_values(self):
         for result in validate(ABSTRACT):
             self.assertNotIn("None", result["message"])
@@ -115,6 +176,35 @@ class AbstractTypeTest(unittest.TestCase):
             'Replace "highlights" with one of the allowed values: key-points, graphical, summary',
             results[0]["advice"],
         )
+
+    def test_empty_type(self):
+        # revisão do #1587: abstract-type="" é apontado, sem "unexpected kwd"
+        results = validate(
+            '<abstract abstract-type=""><title>Abstract</title><p>Study summary.</p></abstract>\n'
+            '<kwd-group xml:lang="en"><kwd>Public health</kwd></kwd-group>'
+        )
+        self.assertEqual([], by_title(results, "unexpected kwd"))
+        result = by_title(results, "@abstract-type")[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(4, result["line"])
+        self.assertEqual("/article/front/article-meta/abstract", result["xpath"])
+        self.assertEqual(
+            'Line 4: <abstract abstract-type=""> has the attribute @abstract-type with no value',
+            result["message"],
+        )
+        self.assertEqual(
+            'Remove @abstract-type from <abstract abstract-type=""> if it is a simple or '
+            "structured abstract, or fill in one of the allowed values: key-points, "
+            "graphical, summary",
+            result["advice"],
+        )
+
+    def test_unknown_type_has_no_kwd_restriction(self):
+        results = validate(
+            '<abstract abstract-type="highlights"><title>H</title><p>a</p></abstract>\n'
+            '<kwd-group xml:lang="en"><kwd>word</kwd></kwd-group>'
+        )
+        self.assertEqual([], by_title(results, "unexpected kwd"))
 
     def test_valid_types(self):
         for abstract_type in ("key-points", "graphical", "summary"):
