@@ -2521,6 +2521,225 @@ msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_ty
 msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
 msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
 
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "In {element}, the id \"{value}\" does not start with \"{prefix}\""
+msgstr "En {element}, el id \"{value}\" no empieza con \"{prefix}\""
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Change the id to start with \"{prefix}\", for example \"{prefix}1\". If an <xref> refers to this id, update its rid too"
+msgstr "Cambie el id para que empiece con \"{prefix}\", por ejemplo \"{prefix}1\". Si algún <xref> hace referencia a este id, actualice también su rid"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} does not have the formula coded in <mml:math> or <tex-math>"
+msgstr "{element} no tiene la fórmula codificada en <mml:math> o <tex-math>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"
+msgstr "Codifique la fórmula en MathML (<mml:math>) o LaTeX (<tex-math>) dentro de {element}. Si también hay una imagen de la fórmula (<graphic>), colóquelas todas dentro de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has the formula only in LaTeX ({element}), which screen readers cannot read"
+msgstr "{container} tiene la fórmula solo en LaTeX ({element}), que los lectores de pantalla no pueden leer"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"
+msgstr "Para la accesibilidad, agregue la fórmula también en MathML (<mml:math>), colocando <tex-math> y <mml:math> dentro de <alternatives> en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has {count} versions of the same formula ({versions}) outside <alternatives>"
+msgstr "{container} tiene {count} versiones de la misma fórmula ({versions}) fuera de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Put {versions} inside <alternatives>, in {container}"
+msgstr "Coloque {versions} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} has no {child}, but documents of type {article_type} usually have formulas"
+msgstr "{element} no tiene {child}, pero los documentos de tipo {article_type} suelen tener fórmulas"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene fórmulas, identifique cada una con {child}. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not allowed in <alternatives> of {container}"
+msgstr "{element} no está permitido en <alternatives> de {container}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, use only {allowed}. Remove {element} or move it out of <alternatives>"
+msgstr "En <alternatives> de {container}, use solo {allowed}. Elimine {element} o muévalo fuera de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} has only one version ({child}); <alternatives> is used only for two or more versions of the same content"
+msgstr "{element} tiene solo una versión ({child}); <alternatives> se usa solo para dos o más versiones del mismo contenido"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Remove <alternatives> and keep {child} directly in {container}, or add the other version of the content inside <alternatives>"
+msgstr "Elimine <alternatives> y mantenga {child} directamente en {container}, o agregue la otra versión del contenido dentro de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} of {container} does not have {missing}"
+msgstr "{element} de {container} no tiene {missing}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, put the coded version ({coded}) and its image (<graphic>)"
+msgstr "En <alternatives> de {container}, coloque la versión codificada ({coded}) y su imagen (<graphic>)"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, the image \"{value}\" of {element} is not in SVG format"
+msgstr "En <alternatives> de {container}, la imagen \"{value}\" de {element} no está en formato SVG"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Convert the image to SVG and update the file name in {element}"
+msgstr "Convierta la imagen a SVG y actualice el nombre del archivo en {element}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not needed in the image of <alternatives>, because the coded version is already accessible"
+msgstr "{element} no es necesario en la imagen de <alternatives>, porque la versión codificada ya es accesible"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} does not have <alt-text>, a short description of the image for people who cannot see it"
+msgstr "{element} no tiene <alt-text>, una descripción corta de la imagen para quien no puede verla"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add inside {element} a short description of the image (up to {max_length} characters). Example: {example}. If the image is only decorative, use <alt-text>null</alt-text>"
+msgstr "Agregue dentro de {element} una descripción corta de la imagen (hasta {max_length} caracteres). Ejemplo: {example}. Si la imagen es solo decorativa, use <alt-text>null</alt-text>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has {length} characters, more than the {max_length} allowed"
+msgstr "{element} tiene {length} caracteres, más que los {max_length} permitidos"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Shorten the text of {element} to up to {max_length} characters. If a longer description is needed, keep the short one in <alt-text> and put the detailed one in <long-desc>"
+msgstr "Reduzca el texto de {element} a hasta {max_length} caracteres. Si se necesita una descripción más larga, mantenga la corta en <alt-text> y ponga la detallada en <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a short description of the image (up to {max_length} characters), or use <alt-text>null</alt-text> if the image is only decorative"
+msgstr "Escriba en {element} una descripción corta de la imagen (hasta {max_length} caracteres), o use <alt-text>null</alt-text> si la imagen es solo decorativa"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has only {length} characters, but <long-desc> is for descriptions longer than {max_length} characters"
+msgstr "{element} tiene solo {length} caracteres, pero <long-desc> es para descripciones de más de {max_length} caracteres"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Put this short description in <alt-text>, or complete {element} with more details"
+msgstr "Ponga esta descripción corta en <alt-text>, o complete {element} con más detalles"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a detailed description (more than {max_length} characters), or remove it"
+msgstr "Escriba en {element} una descripción detallada (más de {max_length} caracteres), o elimínelo"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "The text of {element} is the same as {duplicated} (line {duplicated_line})"
+msgstr "El texto de {element} es igual al de {duplicated} (línea {duplicated_line})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} must not repeat {duplicated}: describe what the image or file shows, for people who cannot see or hear it"
+msgstr "{element} no debe repetir {duplicated}: describa lo que muestra la imagen o el archivo, para quien no puede verlo u oírlo"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is used in {container}, but <alt-text> and <long-desc> are only used in audio and video files ({allowed})"
+msgstr "{element} está en {container}, pero <alt-text> y <long-desc> solo se usan en archivos de audio y video ({allowed})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Remove {element} from {container}. To describe the file, use <label> and <caption>"
+msgstr "Elimine {element} de {container}. Para describir el archivo, use <label> y <caption>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "<alt-text>null</alt-text> indicates a decorative image, but {container} also has <long-desc> (line {long_desc_line}), which describes important content"
+msgstr "<alt-text>null</alt-text> indica una imagen decorativa, pero {container} también tiene <long-desc> (línea {long_desc_line}), que describe contenido importante"
+
+#: packtools/sps/validation/accessibility_data.py
+msgid "If the image is decorative, remove <long-desc>. Otherwise, replace null with a short description of the image, or remove <alt-text> and keep only <long-desc>"
+msgstr "Si la imagen es decorativa, elimine <long-desc>. De lo contrario, reemplace null por una descripción corta de la imagen, o elimine <alt-text> y mantenga solo <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is inside {container}, but it is only allowed in {allowed}"
+msgstr "{element} está dentro de {container}, pero solo se permite en {allowed}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Move {element} into the {allowed_or} that it describes"
+msgstr "Mueva {element} dentro del {allowed_or} que describe"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is an audio or video file and is not linked to a transcript"
+msgstr "{element} es un archivo de audio o video y no está vinculado a una transcripción"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add the transcript of the audio or video in a section {transcript} and link it inside {element} with {xref}"
+msgstr "Agregue la transcripción del audio o video en una sección {transcript} y vincúlela dentro de {element} con {xref}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no transcript section <sec sec-type=\"transcript\"> with id=\"{rid}\""
+msgstr "{element} se refiere a \"{rid}\", pero no hay sección de transcripción <sec sec-type=\"transcript\"> con id=\"{rid}\""
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is the id of the transcript section: <sec sec-type=\"transcript\" id=\"{rid}\">"
+msgstr "Verifique que \"{rid}\" sea el id de la sección de transcripción: <sec sec-type=\"transcript\" id=\"{rid}\">"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Identify who speaks by adding {example} at the beginning of {element}"
+msgstr "Identifique quién habla agregando {example} al inicio de {element}"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} is inside {container}, but every <app> must be inside <app-group>, even if there is only one"
+msgstr "{element} está dentro de {container}, pero todo <app> debe estar dentro de <app-group>, aunque haya solo uno"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "Put {element} inside <app-group>. Example: <app-group><app id=\"app1\"><label>Appendix 1</label>...</app></app-group>"
+msgstr "Ponga {element} dentro de <app-group>. Ejemplo: <app-group><app id=\"app1\"><label>Apéndice 1</label>...</app></app-group>"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} has no <app>, but documents of type {article_type} usually have appendices"
+msgstr "{element} no tiene <app>, pero los documentos del tipo {article_type} suelen tener apéndices"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene apéndices o anexos, identifique cada uno con <app> dentro de <app-group>, en <back>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
 #: packtools/sps/validation/ext_link.py
 #, python-brace-format
 msgid "In {element}, the URL \"{value}\" does not start with http:// or https://"

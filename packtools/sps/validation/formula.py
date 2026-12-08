@@ -1,814 +1,219 @@
-import logging
+"""
+Validação de ``<disp-formula>`` e ``<inline-formula>`` (SPS 1.10).
 
-from packtools.sps import i18n
-from packtools.sps.validation.models.formula import ArticleFormulas
-from packtools.sps.validation.utils import build_response
-from packtools.sps.validation.xml_validator_rules import get_group_rules
+As duas seguem as mesmas regras, exceto onde indicado:
+
+- ``@id`` obrigatório, começando por "e" (tabela "Sugestão de Atribuição
+  de @id" do SPS: Equação e Fórmula, ``<disp-formula>`` e ``<inline-formula>``);
+- ``<label>`` em ``<disp-formula>``;
+- codificação em ``<mml:math>`` ou ``<tex-math>``; ``<mml:math>`` é
+  recomendado para acessibilidade quando há só ``<tex-math>``;
+- ``@id`` de ``<mml:math>`` obrigatório, começando por "m";
+- duas ou mais representações da fórmula (``<mml:math>``, ``<tex-math>``,
+  ``<graphic>``) devem estar em ``<alternatives>``.
+
+O conteúdo de ``<alternatives>`` é validado em ``alternatives.py`` e o de
+``<graphic>`` em ``graphic.py``.
+"""
+
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.xml_node import (
+    NAMESPACES,
+    article_type,
+    documents,
+    own,
+    root_of,
+    start_tag,
+    tag,
+)
+
+DEFAULT_RULES = {
+    "absent_error_level": "WARNING",
+    "id_error_level": "CRITICAL",
+    "id_prefix_error_level": "ERROR",
+    "label_error_level": "WARNING",
+    "codification_error_level": "CRITICAL",
+    "mml_math_id_error_level": "CRITICAL",
+    "mml_math_id_prefix_error_level": "ERROR",
+    "mathml_error_level": "WARNING",
+    "alternatives_error_level": "CRITICAL",
+    "article_types_requires": [],
+}
+
+REPRESENTATIONS = "mml:math|tex-math|graphic"
 
 
-class ArticleDispFormulaValidation:
+def _id_with_prefix(node, prefix, error_level, title="@id prefix"):
+    return checks.valid_format(
+        node,
+        "id",
+        lambda value: value.startswith(prefix),
+        error_level,
+        expected_format=f'"{prefix}" + number',
+        title=title,
+        problem=N_('In {element}, the id "{value}" does not start with "{prefix}"'),
+        advice=N_('Change the id to start with "{prefix}", for example "{prefix}1". If an <xref> refers to this id, update its rid too'),
+        params={"prefix": prefix},
+    )
+
+
+def formula_nodes(xml_tree, tag):
+    """Nós ``tag`` do artigo e de cada ``<sub-article>``, cada um uma só vez."""
+    return [node for doc in documents(xml_tree) for node in own(doc, f".//{tag}")]
+
+
+def validate_formula_has_id(formula, rules):
+    """``<disp-formula>`` e ``<inline-formula>`` devem ter ``@id``."""
+    yield checks.required_attribute(
+        formula, "id", rules["id_error_level"], example=f'<{formula.tag} id="e1">'
+    )
+
+
+def validate_formula_id_format(formula, rules):
+    """O ``@id`` de ``<disp-formula>`` e de ``<inline-formula>`` deve começar por "e"."""
+    response = _id_with_prefix(formula, "e", rules["id_prefix_error_level"])
+    if response:
+        yield response
+
+
+def validate_disp_formula_has_label(formula, rules):
+    """``<disp-formula>`` deve ter ``<label>``."""
+    if formula.tag == "disp-formula":
+        yield checks.required_element(
+            formula, "label", rules["label_error_level"], example="<label>(1)</label>"
+        )
+
+
+def validate_formula_has_mml_math_or_tex_math(formula, rules):
+    """A fórmula deve estar codificada em ``<mml:math>`` ou ``<tex-math>``."""
+    yield checks.required_element(
+        formula,
+        ".//mml:math|.//tex-math",
+        rules["codification_error_level"],
+        title="mml:math or tex-math",
+        sub_item="mml:math or tex-math",
+        expected="<mml:math> or <tex-math>",
+        problem=N_("{element} does not have the formula coded in <mml:math> or <tex-math>"),
+        advice=N_("Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"),
+    )
+
+
+def validate_mml_math_has_id(math, rules):
+    """``<mml:math>`` deve ter ``@id``."""
+    yield checks.required_attribute(
+        math, "id", rules["mml_math_id_error_level"], example='<mml:math id="m1">',
+        title="mml:math @id",
+    )
+
+
+def validate_mml_math_id_format(math, rules):
+    """O ``@id`` de ``<mml:math>`` deve começar por "m"."""
+    response = _id_with_prefix(
+        math, "m", rules["mml_math_id_prefix_error_level"], title="mml:math @id prefix"
+    )
+    if response:
+        yield response
+
+
+def validate_formula_has_mml_math_with_tex_math(formula, rules):
     """
-    Validates the presence and attributes of <disp-formula> elements in an XML tree.
-
-    Attributes:
-        xml_tree (ElementTree): The XML tree representing the article.
-        elements (list): A list of <disp-formula> elements and their associated data.
-        rules (dict): Validation rules specifying error levels and expected criteria.
+    Fórmula em ``<tex-math>`` deve ter também ``<mml:math>``, legível por
+    leitores de tela.
     """
-    def __init__(self, xml_tree, rules):
-        if not hasattr(xml_tree, "get"):
-            raise ValueError("xml_tree must be a valid XML object.")
-        if not isinstance(rules, dict):
-            raise ValueError("rules must be a dictionary containing error levels.")
-        try:
-            self.elements = list(ArticleFormulas(xml_tree).disp_formula_items)
-        except Exception as e:
-            raise RuntimeError(f"Error processing formula: {e}")
-        self.xml_tree = xml_tree
-        self.rules = rules
-        self.article_type = xml_tree.find(".").get("article-type")
-
-    def validate(self):
-        """
-        Performs validation for <disp-formula> elements in the article.
-
-        Yields:
-            dict: A dictionary containing the validation results for each <disp-formula> element.
-        """
-        if not self.elements:
-            yield build_response(
-                title="disp-formula",
-                parent={"parent": "article", "parent_id": None, "parent_article_type": self.xml_tree.get("article-type"), "parent_lang": self.xml_tree.get("{http://www.w3.org/XML/1998/namespace}lang")},
-                item="disp-formula",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=False,
-                expected="disp-formula",
-                obtained=None,
-                advice='No <disp-formula> found in XML',
-                data=None,
-                error_level=self.rules["absent_error_level"],
-                advice_text=i18n._('No <disp-formula> found in XML'),
-                advice_params={},
-            )
-        else:
-            for data in self.elements:
-                yield from DispFormulaValidation(data, self.rules).validate()
+    tex = formula.find(".//tex-math")
+    if tex is None:
+        return
+    maths = formula.xpath(".//mml:math", namespaces=NAMESPACES)
+    yield result(
+        tex,
+        title="MathML recommendation",
+        item=formula.tag,
+        sub_item="mml:math",
+        validation_type="exist",
+        is_valid=bool(maths),
+        error_level=rules["mathml_error_level"],
+        expected="<mml:math>",
+        obtained=start_tag(maths[0]) if maths else None,
+        related=[formula],
+        problem=N_("{container} has the formula only in LaTeX ({element}), which screen readers cannot read"),
+        advice=N_("For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"),
+        params={"container": start_tag(formula)},
+    )
 
 
-class DispFormulaValidation:
-    """
-    Validates individual <formula> elements and their attributes.
-
-    Attributes:
-        data (dict): Data associated with a specific <formula> element or group.
-        rules (dict): Validation rules specifying error levels and expected criteria.
-    """
-    def __init__(self, data, rules):
-        if not isinstance(data, dict):
-            raise ValueError("data must be a dictionary.")
-        self.data = data
-        self.rules = self.get_default_params()
-        self.rules.update(rules or {})
-        self.eq_id = self.data.get("id")
-        self.article_type = self.data.get("article-type")
-        self.xml = f'<disp-formula id="{self.eq_id}">' if self.eq_id else '<disp-formula>'
-
-    def get_default_params(self):
-        return {
-            "absent_error_level": "WARNING",
-            "id_error_level": "CRITICAL",
-            "id_prefix_error_level": "ERROR",
-            "label_error_level": "WARNING",
-            "codification_error_level": "CRITICAL",
-            "mml_math_id_error_level": "CRITICAL",
-            "mml_math_id_prefix_error_level": "ERROR",
-            "mathml_error_level": "WARNING",
-            "alternatives_error_level": "CRITICAL"
-        }
-
-    def validate(self):
-        """
-        Validates <disp-formula> elements according to specified rules.
-
-        Returns:
-            list: A list of validation results for specific <disp-formula> attributes.
-        """
-
-        validations = [
-            self.validate_id,
-            self.validate_id_prefix,
-            self.validate_label,
-            self.validate_codification,
-            self.validate_mml_math_id,
-            self.validate_mml_math_id_prefix,
-            self.validate_mathml_recommendation,
-            self.validate_alternatives
-        ]
-        return [response for validate in validations if (response := validate())]
-
-    def validate_id(self):
-        """
-        Validates the presence of the '@id' attribute in a <disp-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        formula_id = self.data.get("id")
-        is_valid = bool(formula_id)
-        return build_response(
-            title="@id",
-            parent=self.data,
-            item="@id",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="@id",
-            obtained=formula_id,
-            advice='Add the formula ID with id="" in <disp-formula>: <disp-formula id="">. Consult SPS documentation for more detail.',
-            data=self.data,
-            error_level=self.rules["id_error_level"],
-            advice_text=i18n._('Add the formula ID with id="" in <disp-formula>: <disp-formula id="">. Consult SPS documentation for more detail.'),
-            advice_params={},
-        )
-
-    def validate_id_prefix(self):
-        """
-        Validates that the '@id' attribute in a <disp-formula> element starts with prefix 'e'.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        formula_id = self.data.get("id")
-
-        # Se não há ID, não valida prefixo (já validado em validate_id)
-        if not formula_id:
-            return None
-
-        is_valid = formula_id.startswith("e")
-        expected = "id starting with 'e'"
-
-        return build_response(
-            title="@id prefix",
-            parent=self.data,
-            item="@id",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected=expected,
-            obtained=formula_id,
-            advice='The @id of <disp-formula> must start with prefix "e". Change {id} to e{id} in <disp-formula id="{id}">. Consult SPS documentation for more detail.'.format(id=formula_id),
-            data=self.data,
-            error_level=self.rules["id_prefix_error_level"],
-            advice_text=i18n._('The @id of <disp-formula> must start with prefix "e". Change {id} to e{id} in <disp-formula id="{id}">. Consult SPS documentation for more detail.'),
-            advice_params={"id": formula_id},
-        )
-
-    def validate_label(self):
-        """
-        Validates the presence of the 'label' attribute in a <disp-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        label = self.data.get("label")
-        is_valid = bool(label)
-        item_id = self.data.get("id")
-
-        return build_response(
-            title="label",
-            parent=self.data,
-            item="label",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="label",
-            obtained=label,
-            advice='Mark each label with <label> inside <disp-formula id="{id}">. Consult SPS documentation for more detail.'.format(id=item_id),
-            data=self.data,
-            error_level=self.rules["label_error_level"],
-            advice_text=i18n._('Mark each label with <label> inside <disp-formula id="{id}">. Consult SPS documentation for more detail.'),
-            advice_params={"id": item_id},
-        )
-
-    def validate_codification(self):
-        """
-        Validates the presence of the 'codification' attribute in a <disp-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        count = 0
-        found = []
-        if self.data.get("mml_math"):
-            count += 1
-            found.append("mml:math")
-        if self.data.get("tex_math"):
-            count += 1
-            found.append("tex-math")
-
-        obtained = " and ".join(found) if found else "not found codification formula"
-
-        alternatives = self.data.get("alternative_elements") or []
-        is_valid = (count == 1) or (count == len(alternatives) and count > 1)
-        item_id = self.data.get("id")
-        return build_response(
-            title="mml:math or tex-math",
-            parent=self.data,
-            item="mml:math or tex-math",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="mml:math or tex-math",
-            obtained=obtained,
-            advice='Mark each formula codification with <mml:math> or <tex-math> inside <disp-formula id="{id}">. Consult SPS documentation for more detail.'.format(id=item_id),
-            data=self.data,
-            error_level=self.rules["codification_error_level"],
-            advice_text=i18n._('Mark each formula codification with <mml:math> or <tex-math> inside <disp-formula id="{id}">. Consult SPS documentation for more detail.'),
-            advice_params={"id": item_id},
-        )
-
-    def validate_mml_math_id(self):
-        """
-        Validates the presence of '@id' attribute in <mml:math> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        # Só valida se houver mml:math
-        if not self.data.get("mml_math"):
-            return None
-
-        mml_math_id = self.data.get("mml_math_id")
-        is_valid = bool(mml_math_id)
-        item_id = self.data.get("id")
-
-        return build_response(
-            title="mml:math @id",
-            parent=self.data,
-            item="mml:math @id",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="@id in mml:math",
-            obtained=mml_math_id,
-            advice='Add the @id attribute in <mml:math> inside <disp-formula id="{formula_id}">: <mml:math id="">. Consult SPS documentation for more detail.'.format(formula_id=item_id),
-            data=self.data,
-            error_level=self.rules["mml_math_id_error_level"],
-            advice_text=i18n._('Add the @id attribute in <mml:math> inside <disp-formula id="{formula_id}">: <mml:math id="">. Consult SPS documentation for more detail.'),
-            advice_params={"formula_id": item_id},
-        )
-
-    def validate_mml_math_id_prefix(self):
-        """
-        Validates that the '@id' attribute in <mml:math> starts with prefix 'm'.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        # Só valida se houver mml:math com id
-        if not self.data.get("mml_math") or not self.data.get("mml_math_id"):
-            return None
-
-        mml_math_id = self.data.get("mml_math_id")
-        is_valid = mml_math_id.startswith("m")
-        expected = "id starting with 'm'"
-        item_id = self.data.get("id")
-
-        return build_response(
-            title="mml:math @id prefix",
-            parent=self.data,
-            item="mml:math @id",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected=expected,
-            obtained=mml_math_id,
-            advice='The @id of <mml:math> must start with prefix "m". Change {mml_id} to m{mml_id} in <mml:math id="{mml_id}"> inside <disp-formula id="{formula_id}">. Consult SPS documentation for more detail.'.format(mml_id=mml_math_id, formula_id=item_id),
-            data=self.data,
-            error_level=self.rules["mml_math_id_prefix_error_level"],
-            advice_text=i18n._('The @id of <mml:math> must start with prefix "m". Change {mml_id} to m{mml_id} in <mml:math id="{mml_id}"> inside <disp-formula id="{formula_id}">. Consult SPS documentation for more detail.'),
-            advice_params={"mml_id": mml_math_id, "formula_id": item_id},
-        )
-
-    def validate_mathml_recommendation(self):
-        """
-        Validates and recommends MathML when only TeX math is present for accessibility.
-
-        Returns:
-            dict: A validation result dictionary.
-        """
-        has_mml_math = bool(self.data.get("mml_math"))
-        has_tex_math = bool(self.data.get("tex_math"))
-        item_id = self.data.get("id")
-        
-        # No codification found - return OK response reflecting this condition
-        if not has_mml_math and not has_tex_math:
-            return build_response(
-                title="MathML recommendation",
-                parent=self.data,
-                item="mml:math",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=True,
-                expected="mml:math or tex-math",
-                obtained="no codification found",
-                advice=None,
-                data=self.data,
-                error_level=self.rules["mathml_error_level"],
-                advice_text=None,
-                advice_params=None,
-            )
-        
-        # Only warn if there's tex-math but no mml:math
-        if has_tex_math and not has_mml_math:
-            is_valid = False
-            expected = "mml:math"
-            obtained = "tex-math"
-            
-            return build_response(
-                title="MathML recommendation",
-                parent=self.data,
-                item="mml:math",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=is_valid,
-                expected=expected,
-                obtained=obtained,
-                advice='For accessibility, consider adding <mml:math> in <disp-formula id="{formula_id}">. MathML improves accessibility for screen readers. Consult SPS documentation for more detail.'.format(formula_id=item_id),
-                data=self.data,
-                error_level=self.rules["mathml_error_level"],
-                advice_text=i18n._('For accessibility, consider adding <mml:math> in <disp-formula id="{formula_id}">. MathML improves accessibility for screen readers. Consult SPS documentation for more detail.'),
-                advice_params={"formula_id": item_id},
-            )
-        
-        # Otherwise, it's valid (has mml:math or both)
-        return build_response(
-            title="MathML recommendation",
-            parent=self.data,
-            item="mml:math",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=True,
-            expected="mml:math",
-            obtained="mml:math",
-            advice=None,
-            data=self.data,
-            error_level=self.rules["mathml_error_level"],
-            advice_text=None,
-            advice_params=None,
-        )
-
-    def validate_alternatives(self):
-        """
-        Validates the presence of the 'alternatives' attribute in a <disp-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        mml = 1 if self.data.get("mml_math") else 0
-        tex = 1 if self.data.get("tex_math") else 0
-        graphic = self.data.get("graphic") or []
-        alternatives = self.data.get("alternative_elements")
-
-        found = "tex-math" if tex else "mml:math"
-
-        if mml + tex + len(graphic) > 1 and len(alternatives) == 0:
-            expected = "alternatives"
-            obtained = None
-            advice = 'Wrap <tex-math> and <mml:math> with <alternatives> inside <disp-formula>'
-            advice_text = i18n._('Wrap <tex-math> and <mml:math> with <alternatives> inside <disp-formula>')
-            advice_params = {}
-            valid = False
-        elif mml + tex + len(graphic) == 1 and len(alternatives) > 0:
-            expected = None
-            obtained = "alternatives"
-            advice = 'Remove the <alternatives> from <disp-formula> and keep <{found}> inside <disp-formula>'.format(found=found)
-            advice_text = i18n._('Remove the <alternatives> from <disp-formula> and keep <{found}> inside <disp-formula>')
-            advice_params = {"found": found}
-            valid = False
-        elif len(alternatives) == 1:
-            expected = None
-            obtained = "alternatives"
-            advice = 'Remove the <alternatives> from <disp-formula> and keep <{found}> inside <disp-formula>'.format(found=found)
-            advice_text = i18n._('Remove the <alternatives> from <disp-formula> and keep <{found}> inside <disp-formula>')
-            advice_params = {"found": found}
-            valid = False
-        else:
-            expected = "alternatives"
-            obtained = "alternatives"
-            advice = None
-            advice_text = None
-            advice_params = None
-            valid = True
-
-        return build_response(
+def validate_formula_versions_are_inside_alternatives(formula, rules):
+    """Duas ou mais representações da fórmula devem estar em ``<alternatives>``."""
+    loose = formula.xpath(REPRESENTATIONS, namespaces=NAMESPACES)
+    if len(loose) > 1:
+        yield result(
+            loose[1],
             title="alternatives",
-            parent=self.data,
-            item="alternatives",
-            sub_item=None,
+            item=formula.tag,
+            sub_item="alternatives",
             validation_type="exist",
-            is_valid=valid,
-            expected=expected,
-            obtained=obtained,
-            advice=advice,
-            data=self.data,
-            error_level=self.rules["alternatives_error_level"],
-            advice_text=advice_text,
-            advice_params=advice_params or {},
+            is_valid=False,
+            error_level=rules["alternatives_error_level"],
+            expected="<alternatives>",
+            obtained=", ".join(start_tag(node) for node in loose),
+            related=[formula, *[node for node in loose if node is not loose[1]]],
+            problem=N_("{container} has {count} versions of the same formula ({versions}) outside <alternatives>"),
+            advice=N_("Put {versions} inside <alternatives>, in {container}"),
+            params={
+                "container": start_tag(formula),
+                "count": len(loose),
+                "versions": ", ".join(tag(node) for node in loose),
+            },
         )
 
 
-class ArticleInlineFormulaValidation:
+def validate_document_has_formula(xml_tree, formula_tag, rules):
     """
-    Validates the presence and attributes of <inline-formula> elements in an XML tree.
-
-    Attributes:
-        xml_tree (ElementTree): The XML tree representing the article.
-        rules (dict): Validation rules specifying error levels and expected criteria.
-        elements (list): A list of dictionaries containing data of <inline-formula> elements.
+    Documentos dos tipos em ``rules["article_types_requires"]`` devem ter
+    ``formula_tag`` (``disp-formula`` ou ``inline-formula``).
     """
+    root = root_of(xml_tree)
+    if article_type(root) in rules["article_types_requires"] and not formula_nodes(xml_tree, formula_tag):
+        yield checks.required_element(
+            root,
+            f".//{formula_tag}",
+            rules["absent_error_level"],
+            title=formula_tag,
+            item=formula_tag,
+            problem=N_("{element} has no {child}, but documents of type {article_type} usually have formulas"),
+            advice=N_("If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"),
+            params={"article_type": article_type(root)},
+        )
 
-    def __init__(self, xml_tree, rules):
-        if not hasattr(xml_tree, "get"):
-            raise ValueError("xml_tree must be a valid XML object.")
-        if not isinstance(rules, dict):
-            raise ValueError("rules must be a dictionary containing error levels.")
-        try:
-            self.elements = list(ArticleFormulas(xml_tree).inline_formula_items)
-        except Exception as e:
-            raise RuntimeError(f"Error processing formula: {e}")
+
+class _ArticleFormulaValidation:
+    tag = None
+
+    def __init__(self, xml_tree, rules=None):
         self.xml_tree = xml_tree
-        self.rules = rules
-        self.article_type = xml_tree.find(".").get("article-type")
+        self.rules = {**DEFAULT_RULES, **(rules or {})}
 
     def validate(self):
-        """
-        Performs validation for <inline-formula> elements in the article.
-
-        Yields:
-            dict: A dictionary containing the validation results for each <inline-formula> element.
-        """
-
-        if not self.elements:
-            yield build_response(
-                title="inline-formula",
-                parent={"parent": "article", "parent_id": None, "parent_article_type": self.xml_tree.get("article-type"), "parent_lang": self.xml_tree.get("{http://www.w3.org/XML/1998/namespace}lang")},
-                item="inline-formula",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=False,
-                expected="inline-formula",
-                obtained=None,
-                advice='No <inline-formula> found in XML',
-                data=None,
-                error_level=self.rules["absent_error_level"],
-                advice_text=i18n._('No <inline-formula> found in XML'),
-                advice_params={},
-            )
-        else:
-            for data in self.elements:
-                yield from InlineFormulaValidation(data, self.rules).validate()
+        for formula in formula_nodes(self.xml_tree, self.tag):
+            yield from validate_formula_has_id(formula, self.rules)
+            yield from validate_formula_id_format(formula, self.rules)
+            yield from validate_disp_formula_has_label(formula, self.rules)
+            yield from validate_formula_has_mml_math_or_tex_math(formula, self.rules)
+            for math in formula.xpath(".//mml:math", namespaces=NAMESPACES):
+                yield from validate_mml_math_has_id(math, self.rules)
+                yield from validate_mml_math_id_format(math, self.rules)
+            yield from validate_formula_has_mml_math_with_tex_math(formula, self.rules)
+            yield from validate_formula_versions_are_inside_alternatives(formula, self.rules)
+        yield from validate_document_has_formula(self.xml_tree, self.tag, self.rules)
 
 
-class InlineFormulaValidation:
-    """
-    Validates individual <formula> elements and their attributes.
+class ArticleDispFormulaValidation(_ArticleFormulaValidation):
+    """Valida os ``<disp-formula>`` do artigo e dos ``<sub-article>``."""
 
-    Attributes:
-        data (dict): Data associated with a specific <formula> element or group.
-        rules (dict): Validation rules specifying error levels and expected criteria.
-    """
-    def __init__(self, data, rules):
-        if not isinstance(data, dict):
-            raise ValueError("data must be a dictionary.")
-        self.data = data
-        self.rules = self.get_default_params()
-        self.rules.update(rules or {})
+    tag = "disp-formula"
 
-    def get_default_params(self):
-        try:
-            data = get_group_rules("formula")
-            return data["inline_formula_rules"]
-        except Exception as e:
-            logging.exception(e)
-            return {
-                "absent_error_level": "WARNING",
-                "id_error_level": "CRITICAL",
-                "id_prefix_error_level": "ERROR",
-                "label_error_level": "WARNING",
-                "codification_error_level": "CRITICAL",
-                "mml_math_id_error_level": "CRITICAL",
-                "mml_math_id_prefix_error_level": "ERROR",
-                "mathml_error_level": "WARNING",
-                "alternatives_error_level": "CRITICAL"
-            }
 
-    def validate(self):
-        """
-        Validates <inline-formula> elements according to specified rules.
+class ArticleInlineFormulaValidation(_ArticleFormulaValidation):
+    """Valida os ``<inline-formula>`` do artigo e dos ``<sub-article>``."""
 
-        Returns:
-            list: A list of validation results for specific <inline-formula> attributes.
-        """
-
-        validations = [
-            self.validate_id,
-            self.validate_id_prefix,
-            self.validate_codification,
-            self.validate_mml_math_id,
-            self.validate_mml_math_id_prefix,
-            self.validate_mathml_recommendation,
-            self.validate_alternatives
-        ]
-        return [response for validate in validations if (response := validate())]
-
-    def validate_id(self):
-        """
-        Validates the presence of the '@id' attribute in an <inline-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        formula_id = self.data.get("id")
-        is_valid = bool(formula_id)
-        return build_response(
-            title="@id",
-            parent=self.data,
-            item="@id",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="@id",
-            obtained=formula_id,
-            advice='Add the formula ID with id="" in <inline-formula>: <inline-formula id="">. Consult SPS documentation for more detail.',
-            data=self.data,
-            error_level=self.rules["id_error_level"],
-            advice_text=i18n._('Add the formula ID with id="" in <inline-formula>: <inline-formula id="">. Consult SPS documentation for more detail.'),
-            advice_params={},
-        )
-
-    def validate_id_prefix(self):
-        """
-        Validates that the '@id' attribute in an <inline-formula> element starts with prefix 'e'.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        formula_id = self.data.get("id")
-
-        # Se não há ID, não valida prefixo (já validado em validate_id)
-        if not formula_id:
-            return None
-
-        is_valid = formula_id.startswith("e")
-        expected = "id starting with 'e'"
-
-        return build_response(
-            title="@id prefix",
-            parent=self.data,
-            item="@id",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected=expected,
-            obtained=formula_id,
-            advice='The @id of <inline-formula> must start with prefix "e". Change {id} to e{id} in <inline-formula id="{id}">. Consult SPS documentation for more detail.'.format(id=formula_id),
-            data=self.data,
-            error_level=self.rules["id_prefix_error_level"],
-            advice_text=i18n._('The @id of <inline-formula> must start with prefix "e". Change {id} to e{id} in <inline-formula id="{id}">. Consult SPS documentation for more detail.'),
-            advice_params={"id": formula_id},
-        )
-
-    def validate_codification(self):
-        """
-        Validates the presence of codification (mml:math or tex-math) in a <inline-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        count = 0
-        found = []
-        if self.data.get("mml_math"):
-            count += 1
-            found.append("mml:math")
-        if self.data.get("tex_math"):
-            count += 1
-            found.append("tex-math")
-
-        obtained = " and ".join(found) if found else "not found codification formula"
-
-        alternatives = self.data.get("alternative_elements") or []
-        is_valid = (count == 1) or ((count == len(alternatives)) and (count > 1))
-
-        return build_response(
-            title="mml:math or tex-math",
-            parent=self.data,
-            item="mml:math or tex-math",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="mml:math or tex-math",
-            obtained=obtained,
-            advice='Mark each formula codification with <mml:math> or <tex-math> inside <inline-formula>. Consult SPS documentation for more detail.',
-            data=self.data,
-            error_level=self.rules["codification_error_level"],
-            advice_text=i18n._('Mark each formula codification with <mml:math> or <tex-math> inside <inline-formula>. Consult SPS documentation for more detail.'),
-            advice_params={},
-        )
-
-    def validate_mml_math_id(self):
-        """
-        Validates the presence of '@id' attribute in <mml:math> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        # Só valida se houver mml:math
-        if not self.data.get("mml_math"):
-            return None
-
-        mml_math_id = self.data.get("mml_math_id")
-        is_valid = bool(mml_math_id)
-        item_id = self.data.get("id")
-
-        return build_response(
-            title="mml:math @id",
-            parent=self.data,
-            item="mml:math @id",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=is_valid,
-            expected="@id in mml:math",
-            obtained=mml_math_id,
-            advice='Add the @id attribute in <mml:math> inside <inline-formula id="{formula_id}">: <mml:math id="">. Consult SPS documentation for more detail.'.format(formula_id=item_id),
-            data=self.data,
-            error_level=self.rules["mml_math_id_error_level"],
-            advice_text=i18n._('Add the @id attribute in <mml:math> inside <inline-formula id="{formula_id}">: <mml:math id="">. Consult SPS documentation for more detail.'),
-            advice_params={"formula_id": item_id},
-        )
-
-    def validate_mml_math_id_prefix(self):
-        """
-        Validates that the '@id' attribute in <mml:math> starts with prefix 'm'.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-        # Só valida se houver mml:math com id
-        if not self.data.get("mml_math") or not self.data.get("mml_math_id"):
-            return None
-
-        mml_math_id = self.data.get("mml_math_id")
-        is_valid = mml_math_id.startswith("m")
-        expected = "id starting with 'm'"
-        item_id = self.data.get("id")
-
-        return build_response(
-            title="mml:math @id prefix",
-            parent=self.data,
-            item="mml:math @id",
-            sub_item=None,
-            validation_type="format",
-            is_valid=is_valid,
-            expected=expected,
-            obtained=mml_math_id,
-            advice='The @id of <mml:math> must start with prefix "m". Change {mml_id} to m{mml_id} in <mml:math id="{mml_id}"> inside <inline-formula id="{formula_id}">. Consult SPS documentation for more detail.'.format(mml_id=mml_math_id, formula_id=item_id),
-            data=self.data,
-            error_level=self.rules["mml_math_id_prefix_error_level"],
-            advice_text=i18n._('The @id of <mml:math> must start with prefix "m". Change {mml_id} to m{mml_id} in <mml:math id="{mml_id}"> inside <inline-formula id="{formula_id}">. Consult SPS documentation for more detail.'),
-            advice_params={"mml_id": mml_math_id, "formula_id": item_id},
-        )
-
-    def validate_mathml_recommendation(self):
-        """
-        Validates and recommends MathML when only TeX math is present for accessibility.
-
-        Returns:
-            dict: A validation result dictionary.
-        """
-        has_mml_math = bool(self.data.get("mml_math"))
-        has_tex_math = bool(self.data.get("tex_math"))
-        item_id = self.data.get("id")
-        
-        # No codification found - return OK response reflecting this condition
-        if not has_mml_math and not has_tex_math:
-            return build_response(
-                title="MathML recommendation",
-                parent=self.data,
-                item="mml:math",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=True,
-                expected="mml:math or tex-math",
-                obtained="no codification found",
-                advice=None,
-                data=self.data,
-                error_level=self.rules["mathml_error_level"],
-                advice_text=None,
-                advice_params=None,
-            )
-        
-        # Only warn if there's tex-math but no mml:math
-        if has_tex_math and not has_mml_math:
-            is_valid = False
-            expected = "mml:math"
-            obtained = "tex-math"
-            
-            return build_response(
-                title="MathML recommendation",
-                parent=self.data,
-                item="mml:math",
-                sub_item=None,
-                validation_type="exist",
-                is_valid=is_valid,
-                expected=expected,
-                obtained=obtained,
-                advice='For accessibility, consider adding <mml:math> in <inline-formula id="{formula_id}">. MathML improves accessibility for screen readers. Consult SPS documentation for more detail.'.format(formula_id=item_id),
-                data=self.data,
-                error_level=self.rules["mathml_error_level"],
-                advice_text=i18n._('For accessibility, consider adding <mml:math> in <inline-formula id="{formula_id}">. MathML improves accessibility for screen readers. Consult SPS documentation for more detail.'),
-                advice_params={"formula_id": item_id},
-            )
-        
-        # Otherwise, it's valid (has mml:math or both)
-        return build_response(
-            title="MathML recommendation",
-            parent=self.data,
-            item="mml:math",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=True,
-            expected="mml:math",
-            obtained="mml:math",
-            advice=None,
-            data=self.data,
-            error_level=self.rules["mathml_error_level"],
-            advice_text=None,
-            advice_params=None,
-        )
-
-    def validate_alternatives(self):
-        """
-        Validates the presence of alternatives in a <inline-formula> element.
-
-        Returns:
-            dict or None: A validation result dictionary if the validation fails; otherwise, None.
-        """
-
-        mml = 1 if self.data.get("mml_math") else 0
-        tex = 1 if self.data.get("tex_math") else 0
-        graphic = self.data.get("graphic") or []
-        alternatives = self.data.get("alternative_elements")
-
-        found = "tex-math" if tex else "mml:math"
-
-        if mml + tex + len(graphic) > 1 and len(alternatives) == 0:
-            expected = "alternatives"
-            obtained = None
-            advice = 'Wrap <tex-math> and <mml:math> with <alternatives> inside <inline-formula>'
-            advice_text = i18n._('Wrap <tex-math> and <mml:math> with <alternatives> inside <inline-formula>')
-            advice_params = {}
-            valid = False
-        elif mml + tex + len(graphic) == 1 and len(alternatives) > 0:
-            expected = None
-            obtained = "alternatives"
-            advice = 'Remove the <alternatives> from <inline-formula> and keep <{found}> inside <inline-formula>'.format(found=found)
-            advice_text = i18n._('Remove the <alternatives> from <inline-formula> and keep <{found}> inside <inline-formula>')
-            advice_params = {"found": found}
-            valid = False
-        elif len(alternatives) == 1:
-            expected = None
-            obtained = "alternatives"
-            advice = 'Remove the <alternatives> from <inline-formula> and keep <{found}> inside <inline-formula>'.format(found=found)
-            advice_text = i18n._('Remove the <alternatives> from <inline-formula> and keep <{found}> inside <inline-formula>')
-            advice_params = {"found": found}
-            valid = False
-        else:
-            expected = "alternatives"
-            obtained = "alternatives"
-            advice = None
-            advice_text = None
-            advice_params = None
-            valid = True
-
-        return build_response(
-            title="alternatives",
-            parent=self.data,
-            item="alternatives",
-            sub_item=None,
-            validation_type="exist",
-            is_valid=valid,
-            expected=expected,
-            obtained=obtained,
-            advice=advice,
-            data=self.data,
-            error_level=self.rules["alternatives_error_level"],
-            advice_text=advice_text,
-            advice_params=advice_params or {},
-        )
+    tag = "inline-formula"
