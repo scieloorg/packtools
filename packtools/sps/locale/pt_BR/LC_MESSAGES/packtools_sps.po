@@ -2354,6 +2354,106 @@ msgstr "Remova {element} de cada <list-item> e indique o tipo de marcador em @li
 msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
 msgstr "Escreva o conteúdo do item em <p>, dentro de {element}, ou remova o {element} vazio"
 
+#: packtools/sps/validation/visual_resource_base.py
+#, python-brace-format
+msgid "In {element}, the file \"{value}\" does not have an accepted extension"
+msgstr "Em {element}, o arquivo \"{value}\" não tem uma extensão aceita"
+
+#: packtools/sps/validation/visual_resource_base.py
+#, python-brace-format
+msgid "Use a file with one of the accepted extensions ({format}) and write its name with the extension in {attribute}. Example: {example}"
+msgstr "Use um arquivo com uma das extensões aceitas ({format}) e escreva o nome dele com a extensão em {attribute}. Exemplo: {example}"
+
+#: packtools/sps/validation/graphic.py
+#, python-brace-format
+msgid "{element} uses the SVG file \"{value}\", but SVG files are accepted only inside <alternatives>"
+msgstr "{element} usa o arquivo SVG \"{value}\", mas arquivos SVG só são aceitos dentro de <alternatives>"
+
+#: packtools/sps/validation/graphic.py
+#, python-brace-format
+msgid "Put {element} inside <alternatives>, together with the same image in another format, or convert the file to one of these formats: {formats}"
+msgstr "Coloque {element} dentro de <alternatives>, junto com a mesma imagem em outro formato, ou converta o arquivo para um destes formatos: {formats}"
+
+#: packtools/sps/validation/media.py
+#, python-brace-format
+msgid "In {element}, the file type mimetype=\"{mimetype}\" mime-subtype=\"{mime_subtype}\" is not accepted"
+msgstr "Em {element}, o tipo de arquivo mimetype=\"{mimetype}\" mime-subtype=\"{mime_subtype}\" não é aceito"
+
+#: packtools/sps/validation/media.py
+#, python-brace-format
+msgid "Fill in @mimetype and @mime-subtype with one of the accepted combinations (mimetype/mime-subtype): {allowed}. Example: {example}"
+msgstr "Preencha @mimetype e @mime-subtype com uma das combinações aceitas (mimetype/mime-subtype): {allowed}. Exemplo: {example}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} does not have <media> or <graphic> to indicate the file of the material"
+msgstr "{element} não tem <media> nem <graphic> para indicar o arquivo do material"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Add <graphic xlink:href=\"image.jpg\"/> (for images) or <media xlink:href=\"file.pdf\"/> (for other files) inside {element}"
+msgstr "Acrescente <graphic xlink:href=\"image.jpg\"/> (para imagens) ou <media xlink:href=\"file.pdf\"/> (para outros arquivos) dentro de {element}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} contains <supplementary-material>, but its sec-type is \"{value}\""
+msgstr "{element} contém <supplementary-material>, mas o sec-type é \"{value}\""
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Use sec-type=\"supplementary-material\" in {element}"
+msgstr "Use sec-type=\"supplementary-material\" em {element}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} is inside {container}, where it is not allowed"
+msgstr "{element} está dentro de {container}, onde não é permitido"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Move {element} out of {container}, to a section with sec-type=\"supplementary-material\" at the end of <body> or in <back>"
+msgstr "Mova {element} para fora de {container}, para uma seção com sec-type=\"supplementary-material\" no fim de <body> ou em <back>"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} is not allowed"
+msgstr "{element} não é permitido"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Remove {element}. Identify the material with <supplementary-material id=\"suppl1\"> in a section with sec-type=\"supplementary-material\" and cite it with <xref ref-type=\"supplementary-material\" rid=\"suppl1\">"
+msgstr "Remova {element}. Identifique o material com <supplementary-material id=\"suppl1\"> em uma seção com sec-type=\"supplementary-material\" e cite-o com <xref ref-type=\"supplementary-material\" rid=\"suppl1\">"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} must be the last section of <body> or be inside <back>"
+msgstr "{element} deve ser a última seção de <body> ou estar dentro de <back>"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Move {element} to the end of <body>, after the other sections, or into <back>"
+msgstr "Mova {element} para o fim de <body>, depois das outras seções, ou para dentro de <back>"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tem o atributo {attribute} sem valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Preencha o valor de {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Preencha o valor de {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escreva o conteúdo de {element}. Exemplo: {example}"
+
 #: packtools/sps/validation/sec.py
 #, python-brace-format
 msgid "Replace \"{value}\" with one of the allowed values: {allowed}. To combine types, separate them with \"|\", for example sec-type=\"materials|methods\""
