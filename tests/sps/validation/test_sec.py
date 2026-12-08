@@ -264,6 +264,63 @@ class SecSupplementaryMaterialContentTest(unittest.TestCase):
             validate(back='<sec sec-type="supplementary-material"><title>Supplementary Materials</title></sec>')
         )
         self.assertEqual(["supplementary material sec content"], [r["title"] for r in results])
+        self.assertEqual(4, results[0]["line"])
+        self.assertEqual(
+            'Line 4: The supplementary material section <sec sec-type="supplementary-material"> has 0'
+            " <supplementary-material>; expected one for each supplementary item",
+            results[0]["message"],
+        )
+        self.assertEqual(
+            "Mark each supplementary item with <supplementary-material> inside this section",
+            results[0]["advice"],
+        )
+
+    def test_review_1583_examples(self):
+        # casos da revisão do #1583: seção de material suplementar só com <p>,
+        # só com título, e seção comum só com título
+        xml = (
+            '<article article-type="research-article" xml:lang="pt">\n'
+            "<body>\n"
+            "<sec><title>Resultados</title></sec>\n"
+            "</body>\n"
+            "<back>\n"
+            '<sec sec-type="supplementary-material">\n'
+            "  <title>Material suplementar</title>\n"
+            "  <p>Ver apêndice.</p>\n"
+            "</sec>\n"
+            '<sec sec-type="supplementary-material"><title>Material suplementar</title></sec>\n'
+            "</back>\n"
+            "</article>"
+        )
+        results = problems(XMLSecValidation(etree.fromstring(xml), RULES).validate())
+        self.assertEqual(
+            [
+                ("sec content", "WARNING", 3, "/article/body/sec"),
+                ("supplementary material sec content", "WARNING", 6, "/article/back/sec[1]"),
+                ("supplementary material sec content", "WARNING", 10, "/article/back/sec[2]"),
+            ],
+            [(r["title"], r["response"], r["line"], r["xpath"]) for r in results],
+        )
+        self.assertEqual(
+            [
+                (
+                    "Line 3: The section <sec> has 0 paragraphs <p> and 0 subsections <sec>;"
+                    " expected at least one paragraph or one subsection",
+                    "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>",
+                ),
+                (
+                    'Line 6: The supplementary material section <sec sec-type="supplementary-material"> has 0'
+                    " <supplementary-material>; expected one for each supplementary item",
+                    "Mark each supplementary item with <supplementary-material> inside this section",
+                ),
+                (
+                    'Line 10: The supplementary material section <sec sec-type="supplementary-material"> has 0'
+                    " <supplementary-material>; expected one for each supplementary item",
+                    "Mark each supplementary item with <supplementary-material> inside this section",
+                ),
+            ],
+            [(r["message"], r["advice"]) for r in results],
+        )
 
 
 class SecInSubArticlesTest(unittest.TestCase):
