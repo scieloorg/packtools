@@ -2401,3 +2401,13 @@ msgstr "Marque cada número de contrato em um <award-id> próprio: {numbers}"
 #: packtools/sps/validation/funding_group.py
 msgid "Mark the contract number in <award-id> or remove the element"
 msgstr "Marque o número de contrato em <award-id> ou remova o elemento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", but <award-id> has \"{award_id}\". Different characters (text × <award-id>): {difference}"
+msgstr "{element} cita \"{number}\", mas <award-id> tem \"{award_id}\". Caracteres diferentes (texto × <award-id>): {difference}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Write the contract number with exactly the same characters in the text and in <award-id>, including dashes and letter case. If \"{number}\" is correct, use <award-id>{number}</award-id>; otherwise, write \"{award_id}\" in the text"
+msgstr "Escreva o número de contrato com exatamente os mesmos caracteres no texto e em <award-id>, inclusive traços e maiúsculas/minúsculas. Se \"{number}\" está correto, use <award-id>{number}</award-id>; senão, escreva \"{award_id}\" no texto"
