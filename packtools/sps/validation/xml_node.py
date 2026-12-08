@@ -93,10 +93,30 @@ def article_type(document):
     """
     Retorna o tipo do documento. Para uma tradução, o tipo do documento
     traduzido.
+
+    Uma tradução dentro de outra tradução (ex.: a tradução de um parecer
+    dentro da tradução do artigo) traduz um ``<sub-article>`` do documento
+    original: a n-ésima tradução dentro da tradução corresponde ao n-ésimo
+    ``<sub-article>`` do original que não é tradução. Sem esse correspondente,
+    o tipo é desconhecido (``None``).
     """
-    if is_translation(document):
-        return article_type(document.getparent())
-    return document.get("article-type")
+    if not is_translation(document):
+        return document.get("article-type")
+    parent = document.getparent()
+    if parent is None or parent.tag not in DOCUMENT_TAGS:
+        return None
+    if not is_translation(parent):
+        return article_type(parent)
+    original = parent.getparent()
+    if original is None:
+        return None
+    position = translations(parent).index(document)
+    candidates = [
+        node for node in original.findall("sub-article") if not is_translation(node)
+    ]
+    if position < len(candidates):
+        return article_type(candidates[position])
+    return None
 
 
 def context(node):

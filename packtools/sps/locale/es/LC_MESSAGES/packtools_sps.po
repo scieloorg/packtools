@@ -2719,3 +2719,23 @@ msgstr "Verifique que \"{rid}\" sea el id de la sección de transcripción: <sec
 #, python-brace-format
 msgid "Identify who speaks by adding {example} at the beginning of {element}"
 msgstr "Identifique quién habla agregando {example} al inicio de {element}"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} is inside {container}, but every <app> must be inside <app-group>, even if there is only one"
+msgstr "{element} está dentro de {container}, pero todo <app> debe estar dentro de <app-group>, aunque haya solo uno"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "Put {element} inside <app-group>. Example: <app-group><app id=\"app1\"><label>Appendix 1</label>...</app></app-group>"
+msgstr "Ponga {element} dentro de <app-group>. Ejemplo: <app-group><app id=\"app1\"><label>Apéndice 1</label>...</app></app-group>"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} has no <app>, but documents of type {article_type} usually have appendices"
+msgstr "{element} no tiene <app>, pero los documentos del tipo {article_type} suelen tener apéndices"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene apéndices o anexos, identifique cada uno con <app> dentro de <app-group>, en <back>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
