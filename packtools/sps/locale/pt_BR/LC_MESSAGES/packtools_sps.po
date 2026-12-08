@@ -2408,3 +2408,13 @@ msgstr "Para specific-use=\"{sps_version}\", use dtd-version com um destes valor
 #, python-brace-format
 msgid "{element} uses {declared}, an earlier SPS version"
 msgstr "{element} usa {declared}, uma versão SPS anterior"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a number from 1 to 99999, with up to 5 digits"
+msgstr "O conteúdo \"{value}\" de {element} não é um número de 1 a 99999, com até 5 dígitos"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Correct \"{value}\" with a number from 1 to 99999, with up to 5 digits. Example: {example}"
+msgstr "Corrija \"{value}\" com um número de 1 a 99999, com até 5 dígitos. Exemplo: {example}"
