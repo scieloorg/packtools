@@ -158,6 +158,55 @@ class CodedAndImageTest(unittest.TestCase):
         )
         self.assertEqual('Remove <alt-text> from <graphic xlink:href="t.svg">', results[0]["advice"])
 
+    def test_alt_text_kept_when_coded_version_is_missing(self):
+        # dois <graphic> sem <table>: aponta só a falta da versão codificada;
+        # não pede para remover <alt-text>, que é a única descrição da tabela
+        results = problems(
+            validate(
+                '<table-wrap id="t1"><alternatives>\n'
+                '<graphic xlink:href="a.svg"><alt-text>Table</alt-text></graphic>\n'
+                '<graphic xlink:href="b.svg"><long-desc>Long</long-desc></graphic>\n'
+                "</alternatives></table-wrap>"
+            )
+        )
+        self.assertEqual(["Both versions in alternatives"], titles(results))
+        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(3, results[0]["line"])
+        self.assertEqual(
+            "Line 3: <alternatives> of <table-wrap> does not have <table>", results[0]["message"]
+        )
+        self.assertEqual(
+            "In <alternatives> of <table-wrap>, put the coded version "
+            "(<table>) and its image (<graphic>)",
+            results[0]["advice"],
+        )
+
+    def test_alt_text_in_formula_without_coded_version(self):
+        results = validate(
+            '<disp-formula id="e1"><alternatives>'
+            '<graphic xlink:href="a.svg"><alt-text>x</alt-text></graphic>'
+            '<graphic xlink:href="b.svg"/></alternatives></disp-formula>'
+        )
+        self.assertEqual([], [t for t in titles(results) if t.startswith("No ")])
+
+    def test_alt_text_not_needed_when_mathml_is_present(self):
+        results = problems(
+            validate(
+                '<disp-formula id="e1"><alternatives><mml:math id="m1"/>\n'
+                '<graphic xlink:href="e.svg"><alt-text>x</alt-text></graphic>'
+                "</alternatives></disp-formula>"
+            )
+        )
+        self.assertEqual(["No alt-text in alternatives"], titles(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(4, results[0]["line"])
+        self.assertEqual(
+            "Line 4: <alt-text> is not needed in the image of <alternatives>, "
+            "because the coded version is already accessible",
+            results[0]["message"],
+        )
+        self.assertEqual('Remove <alt-text> from <graphic xlink:href="e.svg">', results[0]["advice"])
+
 
 if __name__ == "__main__":
     unittest.main()
