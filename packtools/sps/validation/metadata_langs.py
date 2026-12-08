@@ -12,6 +12,8 @@ Para cada idioma:
 - deve haver título;
 - resumo e palavras-chave andam juntos: resumo sem ``<kwd-group>`` ou
   ``<kwd-group>`` sem resumo no mesmo idioma é erro.
+  ``<kwd-group>`` sem ``<kwd>`` (vazio ou só com ``<title>``) não conta como
+  palavras-chave do idioma.
 """
 
 from packtools.sps.validation.result import N_, result
@@ -28,7 +30,8 @@ TITLE_XPATH = "title-group/article-title"
 TRANS_TITLE_XPATH = "title-group/trans-title-group[@xml:lang]"
 ABSTRACT_XPATH = "abstract[not(@abstract-type)]"
 TRANS_ABSTRACT_XPATH = "trans-abstract[not(@abstract-type)][@xml:lang]"
-KWD_GROUP_XPATH = "kwd-group"
+# <kwd-group> sem <kwd> com texto (vazio ou só com <title>) não conta
+KWD_GROUP_XPATH = "kwd-group[kwd[normalize-space()]]"
 
 
 def _lang(node, default):
