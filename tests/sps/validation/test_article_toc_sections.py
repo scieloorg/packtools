@@ -40,7 +40,7 @@ class ValidSectionTest(unittest.TestCase):
         results = validate(categories(HEADING.format("Health Sciences")) + TITLE)
         self.assertEqual([], problems(results))
         self.assertEqual(
-            ["@subj-group-type", "table of contents section", "table of contents section",
+            ["@subj-group-type", "table of contents section", "registered table of contents section",
              "document title must be meaningful"],
             [r["title"] for r in results],
         )
@@ -179,7 +179,7 @@ class SubsectionTest(unittest.TestCase):
         )
         titles = [r["title"] for r in results]
         self.assertEqual(
-            ["table of contents section with subsection", "table of contents section"], titles
+            ["table of contents section with subsection", "registered table of contents section"], titles
         )
         result = results[0]
         self.assertEqual(
@@ -205,7 +205,13 @@ class RegisteredSectionTest(unittest.TestCase):
         results = problems(validate(categories(HEADING.format("Health Science"))))
         self.assertEqual(1, len(results))
         result = results[0]
+        self.assertEqual("registered table of contents section", result["title"])
         self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual(
+            "/article/front/article-meta/article-categories/subj-group/subject",
+            result["xpath"],
+        )
         self.assertEqual(
             'Line 3: "Health Science" is not a table of contents section of the journal '
             'in the language "en"',
@@ -219,6 +225,36 @@ class RegisteredSectionTest(unittest.TestCase):
         )
         self.assertNotIn("Ciências", result["advice"])
 
+    def test_registered_section_has_its_own_error_level(self):
+        # revisão do #1585 / #1534: o nível da seção não cadastrada é
+        # configurado à parte dos problemas do XML (sem <subj-group>, <subject> vazio)
+        params = {
+            "toc_sections": TOC,
+            "value_error_level": "ERROR",
+            "registered_section_error_level": "WARNING",
+        }
+        not_registered = problems(validate(categories(HEADING.format("Health Science")), params=params))
+        self.assertEqual(
+            [("registered table of contents section", "WARNING")],
+            [(r["title"], r["response"]) for r in not_registered],
+        )
+        without_subj_group = problems(validate(TITLE, params=params))
+        self.assertEqual(
+            [("table of contents section", "ERROR")],
+            [(r["title"], r["response"]) for r in without_subj_group],
+        )
+        empty_subject = problems(validate(categories(HEADING.format(" ")), params=params))
+        self.assertEqual(
+            [("table of contents section", "ERROR")],
+            [(r["title"], r["response"]) for r in empty_subject],
+        )
+
+    def test_registered_section_rule_in_json(self):
+        from packtools.sps.validation.xml_validator_rules import get_default_rules
+
+        rules = get_default_rules()["article_toc_section_rules"]
+        self.assertEqual("CRITICAL", rules["registered_section_error_level"])
+
     def test_no_sections_for_language(self):
         results = problems(validate(categories(HEADING.format("Sección")), lang="es"))
         self.assertEqual(1, len(results))
@@ -227,7 +263,7 @@ class RegisteredSectionTest(unittest.TestCase):
     def test_journal_sections_not_informed(self):
         results = validate(categories(HEADING.format("Anything")), params={})
         self.assertEqual([], problems(results))
-        self.assertNotIn("table of contents section", [r["title"] for r in results][2:])
+        self.assertNotIn("registered table of contents section", [r["title"] for r in results])
 
     def test_sections_from_journal_data(self):
         results = problems(
