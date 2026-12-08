@@ -128,7 +128,7 @@ class LinkTextTest(unittest.TestCase):
         self.assertEqual(
             'Replace "Clique aqui." with a text that describes the destination of the link, '
             'or describe it in @xlink:title. Example: <ext-link ext-link-type="uri" '
-            'xlink:href="https://a.org" xlink:title="SciELO Brazil website">Clique aqui.</ext-link>',
+            'xlink:href="https://a.org" xlink:title="description of the link destination">Clique aqui.</ext-link>',
             results[0]["advice"],
         )
 
@@ -153,31 +153,34 @@ class LinkTextTest(unittest.TestCase):
         self.assertTrue(is_generic("  LEIA   MAIS... ", ["leia mais"]))
         self.assertFalse(is_generic("Leia mais sobre a SciELO", ["leia mais"]))
 
-    def test_url_as_text_without_title(self):
-        results = problems(
-            validate('<ext-link ext-link-type="uri" xlink:href="https://a.org">https://a.org</ext-link>')
-        )
-        self.assertEqual(1, len(results))
-        self.assertEqual("@xlink:title for URL text", results[0]["title"])
-        self.assertEqual("WARNING", results[0]["response"])
-        self.assertEqual(
-            'Line 2: The text of <ext-link ext-link-type="uri" xlink:href="https://a.org"> '
-            "is the URL itself, which does not say where the link leads",
-            results[0]["message"],
-        )
-
-    def test_url_as_text_with_title(self):
-        results = validate(
-            '<ext-link ext-link-type="uri" xlink:href="https://a.org" '
-            'xlink:title="Portal A">https://a.org</ext-link>'
-        )
+    def test_url_as_text_is_not_checked(self):
+        # @xlink:title é opcional no SPS; texto igual à URL não é cobrado (#1506)
+        results = validate('<ext-link ext-link-type="uri" xlink:href="https://a.org">https://a.org</ext-link>')
         self.assertEqual([], problems(results))
-
-    def test_text_contained_in_url_is_not_url_text(self):
-        results = validate(
-            '<ext-link ext-link-type="uri" xlink:href="https://www.nature.com">Nature</ext-link>'
+        self.assertEqual(
+            ["@ext-link-type", "@xlink:href URL format"], [r["title"] for r in results]
         )
-        self.assertNotIn("@xlink:title for URL text", [r["title"] for r in results])
+
+    def test_url_as_text_in_ref_from_review(self):
+        # exemplo "hyperlink text doi" do SPS, citado na revisão do #1577
+        xml = etree.fromstring(
+            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'article-type="research-article" xml:lang="pt">\n'
+            "<back><ref-list><ref id=\"B1\"><mixed-citation>Autor. Título. 2025.\n"
+            '<ext-link ext-link-type="doi" '
+            'xlink:href="https://doi.org/10.1590/1806-9584-2025v33n1103677">'
+            "https://doi.org/10.1590/1806-9584-2025v33n1103677</ext-link>"
+            "</mixed-citation></ref></ref-list></back></article>"
+        )
+        results = list(ExtLinkValidation(xml).validate())
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            ["@ext-link-type", "@xlink:href URL format"], [r["title"] for r in results]
+        )
+        self.assertEqual([3, 3], [r["line"] for r in results])
+
+    def test_xlink_title_rule_is_gone(self):
+        self.assertNotIn("xlink_title_error_level", get_default_rules()["ext_link_rules"])
 
 
 class SubArticleTest(unittest.TestCase):
