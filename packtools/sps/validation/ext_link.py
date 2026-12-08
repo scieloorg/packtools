@@ -6,8 +6,12 @@ Cada ``<ext-link>`` do artigo e dos ``<sub-article>`` deve ter:
 - ``@ext-link-type`` com um dos valores permitidos;
 - ``@xlink:href`` com a URL completa, começando por http:// ou https://;
 - texto que descreva o destino do link (acessibilidade). Se o texto é
-  genérico ("clique aqui", "leia mais"...) ou é a própria URL, o
-  ``@xlink:title`` deve descrever o destino.
+  genérico ("clique aqui", "leia mais"...), o texto deve ser reescrito ou
+  o ``@xlink:title`` deve descrever o destino.
+
+``@xlink:title`` é opcional no SPS: o texto do link pode ser a própria URL
+(exemplos doi, pmcid e pmid do SPS, referências bibliográficas) sem
+``@xlink:title``.
 
 Referência: https://docs.google.com/document/d/1GTv4Inc2LS_AXY-ToHT3HmO66UT0VAHWJNOIqzBNSgA/edit?tab=t.0#heading=h.n2z5yrri2aba
 """
@@ -44,7 +48,6 @@ DEFAULT_RULES = {
     "xlink_href_error_level": "CRITICAL",
     "xlink_href_format_error_level": "ERROR",
     "descriptive_text_error_level": "WARNING",
-    "xlink_title_error_level": "WARNING",
     "allowed_ext_link_types": ALLOWED_EXT_LINK_TYPES,
     "generic_phrases": GENERIC_PHRASES,
 }
@@ -115,7 +118,8 @@ def validate_ext_link_xlink_href_format(ext_link, rules):
 def validate_ext_link_text_is_descriptive(ext_link, rules):
     """
     O texto de ``<ext-link>`` descreve o destino do link: se o texto é
-    genérico ou é a própria URL, ``@xlink:title`` deve descrever o destino.
+    genérico, deve ser reescrito ou ``@xlink:title`` deve descrever o destino.
+    Texto igual à URL não é cobrado (``@xlink:title`` é opcional no SPS).
     """
     text = node_text(ext_link)
     if not text:
@@ -135,22 +139,7 @@ def validate_ext_link_text_is_descriptive(ext_link, rules):
             expected="descriptive text or @xlink:title",
             obtained=title or text,
             problem=N_('The text "{text}" of {element} is generic and does not say where the link leads'),
-            advice=N_('Replace "{text}" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type="uri" xlink:href="{href}" xlink:title="SciELO Brazil website">{text}</ext-link>'),
-            params=params,
-        )
-    if href and text == href:
-        return result(
-            ext_link,
-            title="@xlink:title for URL text",
-            item="ext-link",
-            sub_item="@xlink:title",
-            validation_type="exist",
-            is_valid=bool(title),
-            error_level=rules["xlink_title_error_level"],
-            expected="@xlink:title",
-            obtained=title,
-            problem=N_("The text of {element} is the URL itself, which does not say where the link leads"),
-            advice=N_('Add @xlink:title describing the destination of the link. Example: <ext-link ext-link-type="uri" xlink:href="{href}" xlink:title="SciELO Brazil website">{href}</ext-link>'),
+            advice=N_('Replace "{text}" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type="uri" xlink:href="{href}" xlink:title="description of the link destination">{text}</ext-link>'),
             params=params,
         )
     return None
