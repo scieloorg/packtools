@@ -465,7 +465,8 @@ def validate_element_citation_ext_link_is_inside_comment(element_citation, rules
         validation_type="exist",
         is_valid=False,
         error_level=rules["comment_error_level"],
-        expected=f"<comment>{text or ''} {params['ext_link']}</comment>",
+        # sem texto antes do link, o esperado é só o <ext-link> (sem <comment>)
+        expected=f"<comment>{text} {params['ext_link']}</comment>" if text else params["ext_link"],
         obtained=start_tag(node),
         problem=problem,
         advice=advice,
