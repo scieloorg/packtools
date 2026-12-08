@@ -647,6 +647,46 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(message, results[0]["message"])
                 self.assertEqual(advice, results[0]["advice"])
 
+    def test_catalogs_translate_reference_publisher_name_advice(self):
+        # revisão do #1597: <publisher-name> exigido em referências de livro
+        from packtools.sps.validation.references import ReferencesValidation
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>\n'
+            '<ref id="B1"><mixed-citation>Silva J. Saúde. 2010.</mixed-citation>\n'
+            '<element-citation publication-type="book"><person-group>'
+            "<collab>OMS</collab></person-group><source>Saúde</source>"
+            "<year>2010</year></element-citation></ref></ref-list></back></article>"
+        )
+        ec = '<element-citation publication-type="book">'
+        example = "<publisher-name>Editora Fiocruz</publisher-name>"
+        expected = {
+            "pt_BR": (
+                f"Linha 3: {ec} não tem <publisher-name>",
+                f"Acrescente {example} dentro de {ec}",
+            ),
+            "es": (
+                f"Línea 3: {ec} no tiene <publisher-name>",
+                f"Agregue {example} dentro de {ec}",
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree).validate()
+                        if item["title"] == "reference publisher-name"
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(1, len(results))
+                self.assertEqual("ERROR", results[0]["response"])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
