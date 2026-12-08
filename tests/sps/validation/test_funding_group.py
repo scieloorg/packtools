@@ -94,7 +94,7 @@ class SameFormTest(unittest.TestCase):
                 back=f'<fn-group><fn fn-type="financial-disclosure"><p>{text}</p></fn></fn-group>',
             )
         )
-        return [r for r in results if r["title"] == "award-id"]
+        return [r for r in results if r["title"] == "contract number in <award-id>"]
 
     def test_award_id_written_differently_from_text_is_not_missing(self):
         for award_id, text in (
@@ -213,7 +213,7 @@ class FundingGroupTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("funding-statement", result["title"])
+        self.assertEqual("<funding-statement> matches ack or funding note", result["title"])
         self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
         self.assertEqual(
             "Line 3: <funding-statement> does not match the funding texts of the document",
@@ -238,7 +238,7 @@ class FundingGroupTest(unittest.TestCase):
             ),
         )
         self.assertEqual([], problems(results))
-        self.assertIn("funding-statement", [r["title"] for r in results])
+        self.assertIn("<funding-statement> matches ack or funding note", [r["title"] for r in results])
 
     def test_label_and_title_not_allowed(self):
         results = problems(
@@ -272,7 +272,7 @@ class FundingStatementCombinedTextsTest(unittest.TestCase):
             f"<funding-statement>{statement}</funding-statement></funding-group>",
             back=self.BACK,
         )
-        return [r for r in results if r["title"] == "funding-statement"]
+        return [r for r in results if r["title"] == "<funding-statement> matches ack or funding note"]
 
     def test_ack_and_financial_disclosure_sps_example_8(self):
         statement = (
@@ -337,7 +337,7 @@ class FundingStatementCombinedTextsTest(unittest.TestCase):
                 ),
             )
         )
-        (result,) = [r for r in results if r["title"] == "funding-statement"]
+        (result,) = [r for r in results if r["title"] == "<funding-statement> matches ack or funding note"]
         self.assertEqual(("sub-article", "s1", "en"), (result["parent"], result["parent_id"], result["parent_lang"]))
         self.assertEqual(7, result["line"])
         self.assertTrue(result["advice"].endswith(f'Texts found: <ack>: "{self.ACK}"'))
@@ -513,7 +513,7 @@ class AwardIdMentionedTest(unittest.TestCase):
         results = problems(validate("", back="<ack><p>Project funded by grant 123.456-7</p></ack>"))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("award-id", result["title"])
+        self.assertEqual("contract number in <award-id>", result["title"])
         self.assertEqual("CRITICAL", result["response"])
         self.assertEqual("/article/back/ack/p", result["xpath"])
         self.assertEqual(
@@ -535,7 +535,7 @@ class AwardIdMentionedTest(unittest.TestCase):
         ):
             with self.subTest(back=back):
                 results = problems(validate("", back=back))
-                self.assertEqual(["award-id"], [r["title"] for r in results])
+                self.assertEqual(["contract number in <award-id>"], [r["title"] for r in results])
 
     def test_number_in_statement(self):
         results = problems(
