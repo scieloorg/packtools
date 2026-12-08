@@ -1,437 +1,202 @@
 import unittest
+
 from lxml import etree
 
 from packtools.sps.validation.fig import ArticleFigValidation
 
 
-class FigValidationTest(unittest.TestCase):
-    """Test suite for fig validation according to SPS 1.10 specification"""
+RULES = {
+    "article_types_requires": ["research-article"],
+    "absent_error_level": "WARNING",
+    "id_error_level": "CRITICAL",
+    "graphic_error_level": "CRITICAL",
+    "fig_type_error_level": "ERROR",
+    "xml_lang_in_fig_group_error_level": "ERROR",
+    "allowed_fig_types": ["graphic", "chart", "diagram", "drawing", "illustration", "map"],
+}
 
-    def setUp(self):
-        """Set up common test rules"""
-        self.maxDiff = None
-        self.rules = {
-            "article_types_requires": ["research-article"],
-            "absent_error_level": "WARNING",
-            "id_error_level": "CRITICAL",
-            "graphic_error_level": "CRITICAL",
-            "xlink_href_error_level": "CRITICAL",
-            "file_extension_error_level": "ERROR",
-            "fig_type_error_level": "ERROR",
-            "xml_lang_in_fig_group_error_level": "ERROR",
-            "accessibility_error_level": "WARNING",
-            "alt_text_length_error_level": "WARNING",
-            "allowed_file_extensions": ["jpg", "jpeg", "png", "tif", "tiff"],
-            "allowed_fig_types": ["graphic", "chart", "diagram", "drawing", "illustration", "map"],
-            "alt_text_max_length": 120
-        }
 
-    def test_fig_validation_no_fig_when_required(self):
-        """Test validation when fig is required but absent"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            "<p>Some text content without figures.</p>"
-            "</body>"
-            "</article>"
+def validate(body, article_type="research-article", rules=None, sub_articles=""):
+    xml = (
+        '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'article-type="{article_type}" xml:lang="pt">\n'
+        f"<body>{body}</body>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
+    return list(ArticleFigValidation(etree.fromstring(xml), rules or RULES).validate())
+
+
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+class FigPresenceTest(unittest.TestCase):
+    def test_no_fig_when_required(self):
+        results = validate("<p>Text without figures.</p>")
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("fig presence", result["title"])
+        self.assertEqual("fig", result["item"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("/article", result["xpath"])
+        self.assertEqual(
+            'Line 1: <article article-type="research-article" xml:lang="pt"> has no <fig>, '
+            "but documents of type research-article usually have figures",
+            result["message"],
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Should return one validation error
-        self.assertEqual(len(obtained), 1)
-        self.assertEqual(obtained[0]["title"], "fig presence")
-        self.assertEqual(obtained[0]["response"], "WARNING")
-        self.assertEqual(obtained[0]["item"], "fig")
-
-    def test_fig_validation_complete_valid_fig(self):
-        """Test validation with a complete valid figure"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test figure</title></caption>"
-            '<graphic xlink:href="image.jpg">'
-            "<alt-text>Brief description</alt-text>"
-            "</graphic>"
-            "</fig>"
-            "</body>"
-            "</article>"
+        self.assertEqual(
+            "If the document has figures, identify each one with <fig>. "
+            'If it has none, check whether article-type="research-article" is correct',
+            result["advice"],
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
 
-        # All validations should pass
-        for result in obtained:
-            self.assertEqual(result["response"], "OK", 
-                           f"Validation '{result['title']}' failed: {result.get('advice')}")
+    def test_no_fig_when_not_required(self):
+        self.assertEqual([], validate("<p>Text.</p>", article_type="editorial"))
 
-    def test_fig_validation_missing_id(self):
-        """Test Rule 1: Validate @id presence (CRITICAL)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig>'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_fig_only_in_sub_article_satisfies_presence(self):
+        results = validate(
+            "<p>Text.</p>",
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="en">'
+                '<body><fig id="f1"><graphic xlink:href="a.jpg"/></fig></body>'
+                "</sub-article>"
+            ),
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
+        self.assertNotIn("fig presence", [r["title"] for r in results])
 
-        # Find the @id validation
-        id_validation = [v for v in obtained if v["title"] == "@id"][0]
-        self.assertEqual(id_validation["response"], "CRITICAL")
-        self.assertEqual(id_validation["sub_item"], "@id")
-        self.assertIsNone(id_validation["got_value"])
 
-    def test_fig_validation_missing_graphic(self):
-        """Test Rule 2: Validate <graphic> presence (CRITICAL)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            "</fig>"
-            "</body>"
-            "</article>"
+class FigTest(unittest.TestCase):
+    def test_valid_fig(self):
+        results = validate(
+            '<fig id="f01" fig-type="chart"><label>Figure 1</label>'
+            '<graphic xlink:href="image.jpg"/></fig>'
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find the <graphic> validation
-        graphic_validation = [v for v in obtained if v["title"] == "<graphic>"][0]
-        self.assertEqual(graphic_validation["response"], "CRITICAL")
-        self.assertEqual(graphic_validation["sub_item"], "graphic")
-        self.assertIsNone(graphic_validation["got_value"])
-
-    def test_fig_validation_missing_xlink_href(self):
-        """Test Rule 3: Validate @xlink:href in <graphic> (CRITICAL)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            ["@id", "<graphic>", "@fig-type"], [r["title"] for r in results]
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
 
-        # Find the @xlink:href validation
-        xlink_validation = [v for v in obtained if v["title"] == "@xlink:href"][0]
-        self.assertEqual(xlink_validation["response"], "CRITICAL")
-        self.assertEqual(xlink_validation["sub_item"], "@xlink:href")
+    def test_does_not_validate_graphic_content_or_accessibility(self):
+        # validados por graphic.py e accessibility_data.py
+        results = validate('<fig id="f01"><graphic xlink:href="image.svg"/></fig>')
+        self.assertEqual([], problems(results))
 
-    def test_fig_validation_invalid_file_extension(self):
-        """Test Rule 4: Validate file extension (ERROR)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.bmp"/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_missing_id(self):
+        results = problems(validate('<fig><graphic xlink:href="image.jpg"/></fig>'))
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("/article/body/fig", results[0]["xpath"])
+        self.assertEqual("Line 2: <fig> does not have the attribute @id", results[0]["message"])
+        self.assertEqual(
+            'Add the attribute @id to <fig>. Example: <fig id="f1">', results[0]["advice"]
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
 
-        # Find the file extension validation
-        ext_validation = [v for v in obtained if v["title"] == "file extension"][0]
-        self.assertEqual(ext_validation["response"], "ERROR")
-        self.assertEqual(ext_validation["got_value"], "bmp")
-
-    def test_fig_validation_svg_outside_alternatives(self):
-        """Test Rule 4: SVG is only allowed inside <alternatives>"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.svg"/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_missing_graphic(self):
+        results = problems(validate('<fig id="f1"><label>Figure 1</label></fig>'))
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual('Line 2: <fig id="f1"> does not have <graphic>', results[0]["message"])
+        self.assertEqual(
+            'Add <graphic xlink:href="image.jpg"/> inside <fig id="f1">',
+            results[0]["advice"],
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
 
-        # Find the file extension validation
-        ext_validation = [v for v in obtained if v["title"] == "file extension"][0]
-        self.assertEqual(ext_validation["response"], "ERROR")
-        self.assertEqual(ext_validation["got_value"], "svg")
-        self.assertIn("only allowed inside <alternatives>", ext_validation["advice"])
-
-    def test_fig_validation_svg_inside_alternatives(self):
-        """Test Rule 4: SVG is allowed inside <alternatives>"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            "<alternatives>"
-            '<graphic xlink:href="image.svg"/>'
-            '<graphic xlink:href="image.jpg"/>'
-            "</alternatives>"
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_graphic_inside_alternatives(self):
+        results = validate(
+            '<fig id="f1"><alternatives><graphic xlink:href="a.svg"/>'
+            '<graphic xlink:href="a.png"/></alternatives></fig>'
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
+        self.assertEqual([], problems(results))
 
-        # Find the file extension validation - should be OK
-        ext_validation = [v for v in obtained if v["title"] == "file extension"][0]
-        self.assertEqual(ext_validation["response"], "OK")
-
-    def test_fig_validation_invalid_fig_type(self):
-        """Test Rule 5: Validate @fig-type values (ERROR)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01" fig-type="photo">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_invalid_fig_type(self):
+        results = problems(
+            validate('<fig id="f1" fig-type="photo"><graphic xlink:href="a.jpg"/></fig>')
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
+        self.assertEqual(1, len(results))
+        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(
+            'Line 2: In <fig id="f1" fig-type="photo">, the value "photo" of @fig-type is not allowed',
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Replace "photo" with one of the allowed values: '
+            "graphic, chart, diagram, drawing, illustration, map",
+            results[0]["advice"],
+        )
 
-        # Find the @fig-type validation
-        fig_type_validation = [v for v in obtained if v["title"] == "@fig-type"][0]
-        self.assertEqual(fig_type_validation["response"], "ERROR")
-        self.assertEqual(fig_type_validation["got_value"], "photo")
-
-    def test_fig_validation_valid_fig_types(self):
-        """Test Rule 5: All valid @fig-type values"""
-        valid_types = ["graphic", "chart", "diagram", "drawing", "illustration", "map"]
-        
-        for fig_type in valid_types:
+    def test_valid_fig_types(self):
+        for fig_type in RULES["allowed_fig_types"]:
             with self.subTest(fig_type=fig_type):
-                xml_tree = etree.fromstring(
-                    f'<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-                    'article-type="research-article" xml:lang="pt">'
-                    "<body>"
-                    f'<fig id="f01" fig-type="{fig_type}">'
-                    "<label>Figure 1</label>"
-                    "<caption><title>Test</title></caption>"
-                    '<graphic xlink:href="image.jpg"/>'
-                    "</fig>"
-                    "</body>"
-                    "</article>"
+                results = validate(
+                    f'<fig id="f1" fig-type="{fig_type}"><graphic xlink:href="a.jpg"/></fig>'
                 )
-                obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
+                self.assertEqual([], problems(results))
 
-                # Find the @fig-type validation
-                fig_type_validation = [v for v in obtained if v["title"] == "@fig-type"][0]
-                self.assertEqual(fig_type_validation["response"], "OK")
-
-    def test_fig_validation_missing_xml_lang_in_fig_group(self):
-        """Test Rule 6: Validate @xml:lang in <fig> within <fig-group> (ERROR)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig-group id="fg01">'
-            '<fig id="f01">'
-            "<label>Figura 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            "</fig-group>"
-            "</body>"
-            "</article>"
+    def test_missing_xml_lang_in_fig_group(self):
+        results = problems(
+            validate(
+                '<fig-group id="fg1">'
+                '<fig id="f1" xml:lang="pt"><graphic xlink:href="a.jpg"/></fig>'
+                '<fig id="f2"><graphic xlink:href="b.jpg"/></fig>'
+                "</fig-group>"
+            )
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find the @xml:lang validation
-        xml_lang_validation = [v for v in obtained if v["title"] == "@xml:lang in fig-group"][0]
-        self.assertEqual(xml_lang_validation["response"], "ERROR")
-        self.assertIsNone(xml_lang_validation["got_value"])
-
-    def test_fig_validation_with_xml_lang_in_fig_group(self):
-        """Test Rule 6: @xml:lang present in <fig> within <fig-group>"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="en">'
-            "<body>"
-            '<fig-group id="fg01">'
-            '<fig id="f01" xml:lang="pt">'
-            "<label>Figura 1</label>"
-            "<caption><title>Test PT</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            '<fig id="f02" xml:lang="en">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test EN</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            "</fig-group>"
-            "</body>"
-            "</article>"
+        self.assertEqual(1, len(results))
+        self.assertEqual("@xml:lang in fig-group", results[0]["title"])
+        self.assertEqual("/article/body/fig-group/fig[2]", results[0]["xpath"])
+        self.assertEqual(
+            'Line 2: <fig id="f2"> is inside <fig-group> and does not have the attribute '
+            "@xml:lang, which identifies the language of each version of the figure",
+            results[0]["message"],
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find all @xml:lang validations - both should pass
-        xml_lang_validations = [v for v in obtained if v["title"] == "@xml:lang in fig-group"]
-        for validation in xml_lang_validations:
-            self.assertEqual(validation["response"], "OK")
-
-    def test_fig_validation_missing_accessibility(self):
-        """Test Rule 7: Validate presence of alt-text or long-desc (WARNING)"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg"/>'
-            "</fig>"
-            "</body>"
-            "</article>"
+        self.assertEqual(
+            'Add the attribute @xml:lang to <fig id="f2">. Example: <fig xml:lang="en">',
+            results[0]["advice"],
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
 
-        # Find the accessibility validation
-        accessibility_validation = [v for v in obtained if v["title"] == "accessibility"][0]
-        self.assertEqual(accessibility_validation["response"], "WARNING")
-        self.assertIsNone(accessibility_validation["got_value"])
+    def test_xml_lang_not_required_outside_fig_group(self):
+        results = validate('<fig id="f1"><graphic xlink:href="a.jpg"/></fig>')
+        self.assertNotIn("@xml:lang in fig-group", [r["title"] for r in results])
 
-    def test_fig_validation_with_alt_text(self):
-        """Test Rule 7: Figure with alt-text"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg">'
-            "<alt-text>Brief description</alt-text>"
-            "</graphic>"
-            "</fig>"
-            "</body>"
-            "</article>"
+
+class FigInSubArticlesTest(unittest.TestCase):
+    def test_context_and_location_of_fig_in_sub_article(self):
+        results = problems(
+            validate(
+                '<fig id="f1"><graphic xlink:href="a.jpg"/></fig>',
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<body>\n"
+                    '<fig><graphic xlink:href="a.jpg"/></fig>\n'
+                    "</body>\n"
+                    "</sub-article>\n"
+                ),
+            )
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/sub-article/body/fig", result["xpath"])
+        self.assertEqual("sub-article", result["parent"])
+        self.assertEqual("s1", result["parent_id"])
+        self.assertEqual("translation", result["parent_article_type"])
+        self.assertEqual("en", result["parent_lang"])
 
-        # Find the accessibility validation
-        accessibility_validation = [v for v in obtained if v["title"] == "accessibility"][0]
-        self.assertEqual(accessibility_validation["response"], "OK")
-
-    def test_fig_validation_with_long_desc(self):
-        """Test Rule 7: Figure with long-desc"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg">'
-            "<long-desc>Long detailed description for accessibility</long-desc>"
-            "</graphic>"
-            "</fig>"
-            "</body>"
-            "</article>"
+    def test_fig_in_nested_sub_article_is_validated_once(self):
+        results = validate(
+            '<fig id="f1"><graphic xlink:href="a.jpg"/></fig>',
+            sub_articles=(
+                '<sub-article article-type="reviewer-report" id="s1" xml:lang="en">'
+                "<body><p/></body>"
+                '<sub-article article-type="translation" id="s2" xml:lang="pt">'
+                '<body><fig><graphic xlink:href="a.jpg"/></fig></body>'
+                "</sub-article>"
+                "</sub-article>"
+            ),
         )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find the accessibility validation
-        accessibility_validation = [v for v in obtained if v["title"] == "accessibility"][0]
-        self.assertEqual(accessibility_validation["response"], "OK")
-
-    def test_fig_validation_alt_text_exceeds_length(self):
-        """Test Rule 8: Validate alt-text character limit (WARNING)"""
-        long_alt_text = (
-            "This is a very long alt text that exceeds the 120 character limit. "
-            "It should trigger a warning because it's too long for accessibility purposes."
-        )
-        
-        xml_tree = etree.fromstring(
-            f'<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg">'
-            f"<alt-text>{long_alt_text}</alt-text>"
-            "</graphic>"
-            "</fig>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find the alt-text length validation
-        alt_text_validation = [v for v in obtained if v["title"] == "alt-text length"][0]
-        self.assertEqual(alt_text_validation["response"], "WARNING")
-        self.assertIn("characters", alt_text_validation["got_value"])
-
-    def test_fig_validation_alt_text_within_length(self):
-        """Test Rule 8: alt-text within character limit"""
-        xml_tree = etree.fromstring(
-            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-            'article-type="research-article" xml:lang="pt">'
-            "<body>"
-            '<fig id="f01">'
-            "<label>Figure 1</label>"
-            "<caption><title>Test</title></caption>"
-            '<graphic xlink:href="image.jpg">'
-            "<alt-text>Brief description within limit</alt-text>"
-            "</graphic>"
-            "</fig>"
-            "</body>"
-            "</article>"
-        )
-        obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-        # Find the alt-text length validation
-        alt_text_validation = [v for v in obtained if v["title"] == "alt-text length"][0]
-        self.assertEqual(alt_text_validation["response"], "OK")
-
-    def test_fig_validation_all_file_extensions(self):
-        """Test Rule 4: All allowed file extensions"""
-        valid_extensions = ["jpg", "jpeg", "png", "tif", "tiff"]
-        
-        for ext in valid_extensions:
-            with self.subTest(extension=ext):
-                xml_tree = etree.fromstring(
-                    f'<article xmlns:xlink="http://www.w3.org/1999/xlink" '
-                    'article-type="research-article" xml:lang="pt">'
-                    "<body>"
-                    '<fig id="f01">'
-                    "<label>Figure 1</label>"
-                    "<caption><title>Test</title></caption>"
-                    f'<graphic xlink:href="image.{ext}"/>'
-                    "</fig>"
-                    "</body>"
-                    "</article>"
-                )
-                obtained = list(ArticleFigValidation(xml_tree, self.rules).validate())
-
-                # Find the file extension validation
-                ext_validation = [v for v in obtained if v["title"] == "file extension"][0]
-                self.assertEqual(ext_validation["response"], "OK", 
-                               f"Extension '{ext}' should be valid")
+        self.assertEqual(1, len(problems(results)))
+        self.assertEqual("s2", problems(results)[0]["parent_id"])
 
 
 if __name__ == "__main__":

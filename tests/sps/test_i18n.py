@@ -13,6 +13,12 @@ from packtools.sps import i18n
 from packtools.sps.validation.article_license import ArticleLicenseValidation
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.product import ProductValidation
+from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
+from packtools.sps.validation.journal_meta import (
+    ISSNFormatValidation,
+    JournalMetaPresenceValidation,
+)
+from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
 
@@ -578,12 +584,12 @@ class I18nTest(unittest.TestCase):
         )
         expected = {
             "pt_BR": (
-                "Obtido {obtained}, mas não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
-                "Não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
+                'Linha {line}: {element} indica a licença "{code}", que não foi comparada com a licença do periódico porque o código de licença do periódico não foi informado',
+                'Verifique se "{code}" é a licença adotada pelo periódico',
             ),
             "es": (
-                "Se obtuvo {obtained}, pero no se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
-                "No se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
+                'Línea {line}: {element} indica la licencia "{code}", que no se comparó con la licencia de la revista porque no se informó el código de licencia de la revista',
+                'Verifique si "{code}" es la licencia adoptada por la revista',
             ),
         }
         for locale, (msg_text, adv_text) in expected.items():
@@ -591,12 +597,12 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return next(ArticleLicenseValidation(xmltree).validate_license_code(None))
+                    return next(validate_license_code_is_checked_against_journal(xmltree, PERMISSIONS_RULES))
 
                 result = Context().run(validate)
-                self.assertEqual(msg_text, result["msg_text"])
-                self.assertEqual(adv_text, result["adv_text"])
-                self.assertEqual({"obtained": "by"}, result["msg_params"])
+                params = {"line": result["line"], "element": result["xml"], "code": "by"}
+                self.assertEqual(msg_text.format(**params), result["message"])
+                self.assertEqual(adv_text.format(**params), result["advice"])
 
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
@@ -671,13 +677,11 @@ class I18nTest(unittest.TestCase):
         )
 
     def test_product_and_parameterized_advice_contract_in_supported_locales(self):
-        product_data = {
-            "product_type": None,
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "book-review",
-            "parent_lang": "en",
-        }
+        product_xml = etree.fromstring(
+            '<article article-type="book-review" xml:lang="en"><front>'
+            "<article-meta><product><source>Book</source></product>"
+            "</article-meta></front></article>"
+        )
         issn_xml = etree.fromstring(
             """
             <article>
@@ -691,14 +695,14 @@ class I18nTest(unittest.TestCase):
         )
         expectations = {
             "pt_BR": {
-                "product": 'Adicione o atributo @product-type="book" a <product>.',
+                "product": "Acrescente o atributo {attribute} em {element}. Exemplo: {example}",
                 "issn": (
                     'Corrija "{value}": o ISSN tem 4 dígitos, um hífen e mais'
                     " 4 caracteres (dígitos, ou X como o último), por exemplo 1234-567X"
                 ),
             },
             "es": {
-                "product": 'Agregue el atributo @product-type="book" a <product>.',
+                "product": "Agregue el atributo {attribute} a {element}. Ejemplo: {example}",
                 "issn": (
                     'Corrija "{value}": el ISSN tiene 4 dígitos, un guion y 4'
                     " caracteres más (dígitos, o X como el último), por ejemplo 1234-567X"
@@ -723,8 +727,13 @@ class I18nTest(unittest.TestCase):
 
                 product, issn = Context().run(validate)
 
+                # resultados de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    'Add @product-type="book" attribute to <product>.',
+                    translated["product"].format(
+                        attribute="@product-type",
+                        element="<product>",
+                        example='<product product-type="book">',
+                    ),
                     product["advice"],
                 )
                 self.assertEqual(translated["product"], product["adv_text"])
