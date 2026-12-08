@@ -2090,6 +2090,65 @@ msgstr "{element} no está permitido en {container}"
 msgid "Remove {element} from {container}"
 msgstr "Elimine {element} de {container}"
 
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "In {element}, \"{value}\" is not a valid country code"
+msgstr "En {element}, \"{value}\" no es un código de país válido"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the two-letter country code of ISO 3166-1, in capital letters, for example <country country=\"BR\">Brasil</country>"
+msgstr "Sustituya \"{value}\" por el código de país de dos letras de la ISO 3166-1, en mayúsculas, por ejemplo <country country=\"BR\">Brasil</country>"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation (<institution content-type=\"original\">)"
+msgstr "{element} tiene \"{value}\", que no está en la afiliación original (<institution content-type=\"original\">)"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Add \"{value}\" to <institution content-type=\"original\">: the email marked with <email> must also be in the original text of the affiliation"
+msgstr "Agregue \"{value}\" a <institution content-type=\"original\">: el correo electrónico marcado con <email> también debe estar en el texto original de la afiliación"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation: \"{original}\""
+msgstr "{element} tiene \"{value}\", que no está en la afiliación original: \"{original}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Copy the text of {element} from the original affiliation, exactly as it is there"
+msgstr "Copie el texto de {element} de la afiliación original, exactamente como está allí"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has text that is not identified by the other elements of <aff>: \"{leftover}\""
+msgstr "{element} tiene texto que no está identificado por los demás elementos de <aff>: \"{leftover}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "If \"{leftover}\" is part of the affiliation, identify it in <aff> with {missing}, using the same text as in the original"
+msgstr "Si \"{leftover}\" forma parte de la afiliación, identifíquelo en <aff> con {missing}, usando el mismo texto del original"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} does not seem to be the translation of {main} (line {main_line}). Different: {differences}"
+msgstr "{element} no parece ser la traducción de {main} (línea {main_line}). Diferentes: {differences}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Check that the affiliations of the translation are in the same order as in the original document and that {element} is the translation of {main}"
+msgstr "Compruebe que las afiliaciones de la traducción estén en el mismo orden que en el documento original y que {element} sea la traducción de {main}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has {obtained} <aff>, but the translated document has {expected}"
+msgstr "{element} tiene {obtained} <aff>, pero el documento traducido tiene {expected}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"
+msgstr "Cada <aff> del documento traducido (líneas {lines}) debe tener su traducción en {element}, en el mismo orden"
 #: packtools/sps/validation/journal_meta.py
 #, python-brace-format
 msgid "{element} has \"{value}\", but the journal is registered with \"{expected}\""
