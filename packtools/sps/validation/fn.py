@@ -96,13 +96,23 @@ def validate_note_has_label(note, rules, label_required=True):
 
     Em ``<corresp>`` (``label_required=False``), ``<label>`` é opcional e
     ``<bold>`` ao lado de ``<label>`` é só destaque (por exemplo, do nome).
+
+    ``<label/>`` vazio não conta como rótulo: em ``<fn>`` gera o aviso de
+    rótulo vazio e, em ``<corresp>``, o ``<bold>`` continua apontado. Só o
+    primeiro ``<bold>`` pode ser o rótulo da nota; os seguintes (por exemplo,
+    "E-mail:") são destaque de outras partes.
     """
     name = note.tag
-    has_label = note.find("label") is not None
+    has_label = any(
+        node_text(label) or len(label) or label.attrib
+        for label in note.findall("label")
+    )
+    bold = note.find("bold")
     wrong = [
         node
         for node in note.xpath("title | bold")
-        if node.tag == "title" or label_required or not has_label
+        if node.tag == "title"
+        or (node is bold and (label_required or not has_label))
     ]
     for node in wrong:
         if name == "corresp" and node.tag == "bold":
@@ -130,6 +140,7 @@ def validate_note_has_label(note, rules, label_required=True):
             "label",
             rules[f"{name}_label_error_level"],
             example="<label>1</label>",
+            require_content=True,
             title="label",
         )
 
