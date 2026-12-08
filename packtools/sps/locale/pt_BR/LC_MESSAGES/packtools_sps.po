@@ -2615,3 +2615,107 @@ msgstr "Converta a imagem para SVG e atualize o nome do arquivo em {element}"
 #, python-brace-format
 msgid "{element} is not needed in the image of <alternatives>, because the coded version is already accessible"
 msgstr "{element} não é necessário na imagem de <alternatives>, porque a versão codificada já é acessível"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} does not have <alt-text>, a short description of the image for people who cannot see it"
+msgstr "{element} não tem <alt-text>, uma descrição curta da imagem para quem não pode vê-la"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add inside {element} a short description of the image (up to {max_length} characters). Example: {example}. If the image is only decorative, use <alt-text>null</alt-text>"
+msgstr "Acrescente dentro de {element} uma descrição curta da imagem (até {max_length} caracteres). Exemplo: {example}. Se a imagem for apenas decorativa, use <alt-text>null</alt-text>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has {length} characters, more than the {max_length} allowed"
+msgstr "{element} tem {length} caracteres, mais que os {max_length} permitidos"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Shorten the text of {element} to up to {max_length} characters. If a longer description is needed, keep the short one in <alt-text> and put the detailed one in <long-desc>"
+msgstr "Reduza o texto de {element} para até {max_length} caracteres. Se for necessária uma descrição maior, mantenha a curta em <alt-text> e coloque a detalhada em <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a short description of the image (up to {max_length} characters), or use <alt-text>null</alt-text> if the image is only decorative"
+msgstr "Escreva em {element} uma descrição curta da imagem (até {max_length} caracteres), ou use <alt-text>null</alt-text> se a imagem for apenas decorativa"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has only {length} characters, but <long-desc> is for descriptions longer than {max_length} characters"
+msgstr "{element} tem apenas {length} caracteres, mas <long-desc> é para descrições com mais de {max_length} caracteres"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Put this short description in <alt-text>, or complete {element} with more details"
+msgstr "Coloque esta descrição curta em <alt-text>, ou complete {element} com mais detalhes"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a detailed description (more than {max_length} characters), or remove it"
+msgstr "Escreva em {element} uma descrição detalhada (mais de {max_length} caracteres), ou remova-o"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "The text of {element} is the same as {duplicated} (line {duplicated_line})"
+msgstr "O texto de {element} é igual ao de {duplicated} (linha {duplicated_line})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} must not repeat {duplicated}: describe what the image or file shows, for people who cannot see or hear it"
+msgstr "{element} não deve repetir {duplicated}: descreva o que a imagem ou o arquivo mostra, para quem não pode vê-lo ou ouvi-lo"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is used in {container}, but <alt-text> and <long-desc> are only used in audio and video files ({allowed})"
+msgstr "{element} está em {container}, mas <alt-text> e <long-desc> só são usados em arquivos de áudio e vídeo ({allowed})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Remove {element} from {container}. To describe the file, use <label> and <caption>"
+msgstr "Remova {element} de {container}. Para descrever o arquivo, use <label> e <caption>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "<alt-text>null</alt-text> indicates a decorative image, but {container} also has <long-desc> (line {long_desc_line}), which describes important content"
+msgstr "<alt-text>null</alt-text> indica uma imagem decorativa, mas {container} também tem <long-desc> (linha {long_desc_line}), que descreve conteúdo importante"
+
+#: packtools/sps/validation/accessibility_data.py
+msgid "If the image is decorative, remove <long-desc>. Otherwise, replace null with a short description of the image, or remove <alt-text> and keep only <long-desc>"
+msgstr "Se a imagem for decorativa, remova <long-desc>. Caso contrário, substitua null por uma descrição curta da imagem, ou remova <alt-text> e mantenha apenas <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is inside {container}, but it is only allowed in {allowed}"
+msgstr "{element} está dentro de {container}, mas só é permitido em {allowed}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Move {element} into the {allowed_or} that it describes"
+msgstr "Mova {element} para dentro do {allowed_or} que ele descreve"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is an audio or video file and is not linked to a transcript"
+msgstr "{element} é um arquivo de áudio ou vídeo e não está ligado a uma transcrição"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add the transcript of the audio or video in a section {transcript} and link it inside {element} with {xref}"
+msgstr "Acrescente a transcrição do áudio ou vídeo em uma seção {transcript} e ligue-a dentro de {element} com {xref}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no transcript section <sec sec-type=\"transcript\"> with id=\"{rid}\""
+msgstr "{element} se refere a \"{rid}\", mas não há seção de transcrição <sec sec-type=\"transcript\"> com id=\"{rid}\""
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is the id of the transcript section: <sec sec-type=\"transcript\" id=\"{rid}\">"
+msgstr "Verifique se \"{rid}\" é o id da seção de transcrição: <sec sec-type=\"transcript\" id=\"{rid}\">"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Identify who speaks by adding {example} at the beginning of {element}"
+msgstr "Identifique quem fala acrescentando {example} no início de {element}"
