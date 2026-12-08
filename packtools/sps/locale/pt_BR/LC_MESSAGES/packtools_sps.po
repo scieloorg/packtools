@@ -2408,3 +2408,13 @@ msgstr "{element} é uma declaração de disponibilidade de dados, que não é e
 #, python-brace-format
 msgid "Remove {element}, or check whether article-type=\"{article_type}\" is correct"
 msgstr "Remova {element} ou verifique se article-type=\"{article_type}\" está correto"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement in {document}, which is not expected: the statement belongs only to the article and its translations"
+msgstr "{element} é uma declaração de disponibilidade de dados em {document}, o que não é esperado: a declaração pertence só ao artigo e às suas traduções"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Move {element} to <back> of <article> or of the article translation (<sub-article article-type=\"translation\">), or remove it"
+msgstr "Mova {element} para o <back> de <article> ou da tradução do artigo (<sub-article article-type=\"translation\">), ou remova-o"
