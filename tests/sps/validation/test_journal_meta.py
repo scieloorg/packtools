@@ -1,1609 +1,261 @@
-from unittest import TestCase
+import unittest
+
 from lxml import etree
 
-from packtools.sps.validation.journal_meta import (
-    AcronymValidation,
-    ISSNFormatValidation,
-    ISSNValidation,
-    JournalIdValidation,
-    JournalMetaAttributeValidation,
-    JournalMetaPresenceValidation,
-    JournalMetaValidation,
-    PublisherNameValidation,
-    TitleValidation,
-)
+from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
+from packtools.sps.validation.xml_validations import validate_journal_meta
+
+JOURNAL_META = """<journal-meta>
+<journal-id journal-id-type="publisher-id">rsp</journal-id>
+<journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id>
+<journal-title-group>
+<journal-title>Revista de Saúde Pública</journal-title>
+<abbrev-journal-title abbrev-type="publisher">Rev. Saúde Pública</abbrev-journal-title>
+</journal-title-group>
+<issn pub-type="ppub">0034-8910</issn>
+<issn pub-type="epub">1518-8787</issn>
+<publisher>
+<publisher-name>Faculdade de Saúde Pública da Universidade de São Paulo</publisher-name>
+</publisher>
+</journal-meta>
+"""
+
+JOURNAL_DATA = {
+    "abbrev_journal_title": "Rev. Saúde Pública",
+    "publisher_name_list": ["Faculdade de Saúde Pública da Universidade de São Paulo"],
+    "nlm_journal_title": "Rev Saude Publica",
+}
 
 
-class ISSNTest(TestCase):
-    def setUp(self):
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="ppub">0103-5053</issn>
-                        <issn pub-type="epub">1678-4790</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        self.issns = ISSNValidation(self.xmltree)
-
-    def test_validate_issn_ok(self):
-        self.maxDiff = None
-        obtained = self.issns.validate_issn(
-            {
-                'ppub': '0103-5053',
-                'epub': '1678-4790'
-            }
-        )
-
-        expected = [
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': '<issn pub-type="ppub">0103-5053</issn>',
-                'got_value': '<issn pub-type="ppub">0103-5053</issn>',
-                'message': 'Got <issn pub-type="ppub">0103-5053</issn>, expected <issn pub-type="ppub">0103-5053</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="ppub">0103-5053</issn>',
-                    'expected': '<issn pub-type="ppub">0103-5053</issn>',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            },
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': '<issn pub-type="epub">1678-4790</issn>',
-                'got_value': '<issn pub-type="epub">1678-4790</issn>',
-                'message': 'Got <issn pub-type="epub">1678-4790</issn>, expected <issn pub-type="epub">1678-4790</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="epub">1678-4790</issn>',
-                    'expected': '<issn pub-type="epub">1678-4790</issn>',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            }
-        ]
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-    def test_validate_issn_not_ok(self):
-        self.maxDiff = None
-        obtained = self.issns.validate_issn(
-            {
-                'ppub': '0103-5054',
-                'epub': '1678-4791'
-            }
-        )
-
-        expected = [
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': '<issn pub-type="ppub">0103-5054</issn>',
-                'got_value': '<issn pub-type="ppub">0103-5053</issn>',
-                'message': 'Got <issn pub-type="ppub">0103-5053</issn>, expected <issn pub-type="ppub">0103-5054</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="ppub">0103-5053</issn>',
-                    'expected': '<issn pub-type="ppub">0103-5054</issn>',
-                },
-                'advice': 'Mark print ISSN with <issn pub-type="ppub">0103-5054</issn> inside <journal-meta>',
-                'adv_text': (
-                    'Mark {name} ISSN with <issn pub-type="{tp}">{issn}</issn> '
-                    'inside <journal-meta>'
-                ),
-                'adv_params': {
-                    'name': 'print',
-                    'tp': 'ppub',
-                    'issn': '0103-5054',
-                },
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            },
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': '<issn pub-type="epub">1678-4791</issn>',
-                'got_value': '<issn pub-type="epub">1678-4790</issn>',
-                'message': 'Got <issn pub-type="epub">1678-4790</issn>, expected <issn pub-type="epub">1678-4791</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="epub">1678-4790</issn>',
-                    'expected': '<issn pub-type="epub">1678-4791</issn>',
-                },
-                'advice': 'Mark electronic ISSN with <issn pub-type="epub">1678-4791</issn> inside <journal-meta>',
-                'adv_text': (
-                    'Mark {name} ISSN with <issn pub-type="{tp}">{issn}</issn> '
-                    'inside <journal-meta>'
-                ),
-                'adv_params': {
-                    'name': 'electronic',
-                    'tp': 'epub',
-                    'issn': '1678-4791',
-                },
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            }
-        ]
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
+def validate(journal_meta=JOURNAL_META, journal_data=None, rules=None, sub_articles=""):
+    xml = (
+        '<article article-type="research-article" xml:lang="en">\n'
+        f"<front>\n{journal_meta}</front>\n{sub_articles}</article>"
+    )
+    return list(
+        XMLJournalMetaValidation(etree.fromstring(xml), rules, journal_data).validate()
+    )
 
 
-class AcronymTest(TestCase):
-    def setUp(self):
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" 
-            article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="pt">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="nlm-ta">Hist Cienc Saude Manguinhos</journal-id>
-                        <journal-id journal-id-type="publisher-id">hcsm</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        self.acronym = AcronymValidation(self.xmltree)
-
-    def test_acronym_validation_success(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal acronym',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'pt',
-                'item': 'journal-id',
-                'sub_item': '@journal-id-type="publisher-id"',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'hcsm',
-                'got_value': 'hcsm',
-                'message': 'Got hcsm, expected hcsm',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {'obtained': 'hcsm', 'expected': 'hcsm'},
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {'acronym': 'hcsm'},
-            }
-        ]
-        obtained = self.acronym.acronym_validation('hcsm')
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-    def test_acronym_validation_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal acronym',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'pt',
-                'item': 'journal-id',
-                'sub_item': '@journal-id-type="publisher-id"',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'hcs',
-                'got_value': 'hcsm',
-                'message': 'Got hcsm, expected hcs',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {'obtained': 'hcsm', 'expected': 'hcs'},
-                'advice': 'Mark journal acronym with <journal-id journal-id-type="publisher-id">hcs</journal-id> inside <journal-meta>',
-                'adv_text': (
-                    'Mark journal acronym with <journal-id '
-                    'journal-id-type="publisher-id">{acronym}</journal-id> inside '
-                    '<journal-meta>'
-                ),
-                'adv_params': {'acronym': 'hcs'},
-                'data': {'acronym': 'hcsm'},
-            }
-        ]
-        obtained = self.acronym.acronym_validation('hcs')
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
 
 
-class TitleTest(TestCase):
-    def setUp(self):
-        self.xmltree = etree.fromstring(
-            """
-            <!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN" 
-            "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">
-                <article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" 
-                article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="pt">
-                    <front>
-                        <journal-meta>
-                            <journal-title-group>
-                                <journal-title>História, Ciências, Saúde-Manguinhos</journal-title>
-                                <abbrev-journal-title abbrev-type="publisher">Hist. cienc. saude-Manguinhos</abbrev-journal-title>
-                            </journal-title-group>
-                        </journal-meta>
-                    </front>
-                </article>
-            """
-        )
-        self.title = TitleValidation(self.xmltree)
-
-    def test_journal_title_validation_success(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal title',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'pt',
-                'item': 'journal-title-group',
-                'sub_item': 'journal-title',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'História, Ciências, Saúde-Manguinhos',
-                'got_value': 'História, Ciências, Saúde-Manguinhos',
-                'message': 'Got História, Ciências, Saúde-Manguinhos, expected História, Ciências, Saúde-Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'História, Ciências, Saúde-Manguinhos',
-                    'expected': 'História, Ciências, Saúde-Manguinhos',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos',
-                },
-            }
-        ]
-        obtained = self.title.journal_title_validation('História, Ciências, Saúde-Manguinhos')
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-    def test_journal_title_validation_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal title',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'pt',
-                'item': 'journal-title-group',
-                'sub_item': 'journal-title',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'História, Ciências, Saúde Manguinhos',
-                'got_value': 'História, Ciências, Saúde-Manguinhos',
-                'message': 'Got História, Ciências, Saúde-Manguinhos, expected História, Ciências, Saúde Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'História, Ciências, Saúde-Manguinhos',
-                    'expected': 'História, Ciências, Saúde Manguinhos',
-                },
-                'advice': 'Mark journal title with <journal-title> inside <journal-title-group>',
-                'adv_text': 'Mark journal title with <journal-title> inside <journal-title-group>',
-                'adv_params': {},
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos',
-                },
-            }
-        ]
-        obtained = self.title.journal_title_validation('História, Ciências, Saúde Manguinhos')
-        for i, item in enumerate(obtained):
-            with self.subTest(i):
-                self.assertDictEqual(expected[i], item)
-
-    def test_abbreviated_journal_title_validation_success(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Abbreviated journal title element validation',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'journal-title-group',
-                'sub_item': 'abbrev-journal-title',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Hist. cienc. saude-Manguinhos',
-                'got_value': 'Hist. cienc. saude-Manguinhos',
-                'message': 'Got Hist. cienc. saude-Manguinhos, expected Hist. cienc. saude-Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Hist. cienc. saude-Manguinhos',
-                    'expected': 'Hist. cienc. saude-Manguinhos',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos'
-                },
-            }
-        ]
-        obtained = list(self.title.abbreviated_journal_title_validation('Hist. cienc. saude-Manguinhos'))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-    def test_abbreviated_journal_title_validation_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Abbreviated journal title element validation',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'journal-title-group',
-                'sub_item': 'abbrev-journal-title',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'Hist. cienc. saude Manguinhos',
-                'got_value': 'Hist. cienc. saude-Manguinhos',
-                'message': 'Got Hist. cienc. saude-Manguinhos, expected Hist. cienc. saude Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Hist. cienc. saude-Manguinhos',
-                    'expected': 'Hist. cienc. saude Manguinhos',
-                },
-                'advice': 'Mark abbreviated journal title with <abbrev-journal-title> inside <journal-title-group>',
-                'adv_text': 'Mark abbreviated journal title with <abbrev-journal-title> inside <journal-title-group>',
-                'adv_params': {},
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos'
-                },
-            }
-        ]
-        obtained = list(self.title.abbreviated_journal_title_validation('Hist. cienc. saude Manguinhos'))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
+def by_title(results, title):
+    return [r for r in results if r["title"] == title]
 
 
-class PublisherTest(TestCase):
-    def setUp(self):
-        self.xmltree_one_publisher = etree.fromstring(
-            """
-            <!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN" 
-            "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">
-                <article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" 
-                article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="pt">
-                    <front>
-                        <journal-meta>
-                            <publisher>
-                                <publisher-name>Fundação Oswaldo Cruz</publisher-name>
-                            </publisher>
-                        </journal-meta>
-                    </front>
-                </article>
-            """
-        )
-        self.xmltree_more_than_one_publisher = etree.fromstring(
-            """
-            <!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN" 
-            "https://jats.nlm.nih.gov/publishing/1.1/JATS-journalpublishing1.dtd">
-                <article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" 
-                article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="pt">
-                    <front>
-                        <journal-meta>
-                            <publisher>
-                                <publisher-name>Fundação Oswaldo Cruz</publisher-name>
-                                <publisher-name>UNESP</publisher-name>
-                            </publisher>
-                        </journal-meta>
-                    </front>
-                </article>
-            """
-        )
-        self.one_publisher = PublisherNameValidation(self.xmltree_one_publisher)
-        self.more_than_one_publisher = PublisherNameValidation(self.xmltree_more_than_one_publisher)
+class JournalMetaTest(unittest.TestCase):
+    def test_valid(self):
+        results = validate(journal_data=JOURNAL_DATA)
+        self.assertEqual([], problems(results))
+        self.assertIn("publisher-name value", [r["title"] for r in results])
+        self.assertEqual("article", results[0]["parent"])
 
-    def test_validate_publisher_names_one_success(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Fundação Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fundação Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fundação Oswaldo Cruz',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            }
-        ]
-        obtained = list(self.one_publisher.validate_publisher_names(['Fundação Oswaldo Cruz']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
+    def test_without_journal_data_only_structure_is_validated(self):
+        titles = [r["title"] for r in validate()]
+        self.assertNotIn("abbrev-journal-title value", titles)
+        self.assertNotIn("publisher-name value", titles)
+        self.assertNotIn("nlm-ta value", titles)
 
-    def test_validate_publisher_names_one_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'Fund. Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fund. Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fund. Oswaldo Cruz',
-                },
-                'advice': 'Mark publisher name with <publisher><publisher-name>Fund. Oswaldo Cruz</publisher-name></publisher> inside <journal-meta>',
-                'adv_text': (
-                    'Mark publisher name with '
-                    '<publisher><publisher-name>{name}</publisher-name></publisher> '
-                    'inside <journal-meta>'
-                ),
-                'adv_params': {'name': 'Fund. Oswaldo Cruz'},
-                'data': None,
-            }
-        ]
-        obtained = list(self.one_publisher.validate_publisher_names(['Fund. Oswaldo Cruz']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
+    def test_missing_journal_meta(self):
+        results = validate("")
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("Line 2: <front> does not have <journal-meta>", results[0]["message"])
+        self.assertEqual("/article/front", results[0]["xpath"])
 
-    def test_validate_publisher_names_more_than_one_sucess(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Fundação Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fundação Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fundação Oswaldo Cruz',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            },
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'UNESP',
-                'got_value': 'UNESP',
-                'message': 'Got UNESP, expected UNESP',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'UNESP',
-                    'expected': 'UNESP',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            }
-        ]
-        obtained = list(self.more_than_one_publisher.validate_publisher_names(['Fundação Oswaldo Cruz', 'UNESP']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
+    def test_more_than_one_journal_meta(self):
+        results = validate(JOURNAL_META + "<journal-meta/>\n")
+        result = by_title(results, "<journal-meta> occurrence")[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("/article/front/journal-meta[2]", result["xpath"])
+        self.assertEqual([3], [r["line"] for r in result["related"]])
 
-    def test_validate_publisher_names_more_than_one_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'Fund. Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fund. Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fund. Oswaldo Cruz',
-                },
-                'advice': 'Mark publisher name with <publisher><publisher-name>Fund. Oswaldo Cruz</publisher-name></publisher> inside <journal-meta>',
-                'adv_text': (
-                    'Mark publisher name with '
-                    '<publisher><publisher-name>{name}</publisher-name></publisher> '
-                    'inside <journal-meta>'
-                ),
-                'adv_params': {'name': 'Fund. Oswaldo Cruz'},
-                'data': None,
-            },
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'UNIFESP',
-                'got_value': 'UNESP',
-                'message': 'Got UNESP, expected UNIFESP',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'UNESP',
-                    'expected': 'UNIFESP',
-                },
-                'advice': 'Mark publisher name with <publisher><publisher-name>UNIFESP</publisher-name></publisher> inside <journal-meta>',
-                'adv_text': (
-                    'Mark publisher name with '
-                    '<publisher><publisher-name>{name}</publisher-name></publisher> '
-                    'inside <journal-meta>'
-                ),
-                'adv_params': {'name': 'UNIFESP'},
-                'data': None,
-            }
-        ]
-        obtained = list(self.more_than_one_publisher.validate_publisher_names(['Fund. Oswaldo Cruz', 'UNIFESP']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-    def test_validate_publisher_names_XML_has_not_expected_items(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Fundação Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fundação Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fundação Oswaldo Cruz',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            },
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': ['Fundação Oswaldo Cruz'],
-                'got_value': ['Fundação Oswaldo Cruz', 'UNESP'],
-                'message': "Got ['Fundação Oswaldo Cruz', 'UNESP'], expected ['Fundação Oswaldo Cruz']",
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': "['Fundação Oswaldo Cruz', 'UNESP']",
-                    'expected': "['Fundação Oswaldo Cruz']",
-                },
-                'advice': 'Remove the following items from the XML: UNESP',
-                'adv_text': (
-                    '{action} the following items {in_from} the XML: {items}'
-                ),
-                'adv_params': {
-                    'action': 'Remove',
-                    'in_from': 'from',
-                    'items': 'UNESP',
-                },
-                'data': None,
-            }
-        ]
-        obtained = list(self.more_than_one_publisher.validate_publisher_names(['Fundação Oswaldo Cruz']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-    def test_validate_publisher_names_function_has_not_expected_items(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Fundação Oswaldo Cruz',
-                'got_value': 'Fundação Oswaldo Cruz',
-                'message': 'Got Fundação Oswaldo Cruz, expected Fundação Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Fundação Oswaldo Cruz',
-                    'expected': 'Fundação Oswaldo Cruz',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            },
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': ['Fundação Oswaldo Cruz', 'UNESP'],
-                'got_value': ['Fundação Oswaldo Cruz'],
-                'message': "Got ['Fundação Oswaldo Cruz'], expected ['Fundação Oswaldo Cruz', 'UNESP']",
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': "['Fundação Oswaldo Cruz']",
-                    'expected': "['Fundação Oswaldo Cruz', 'UNESP']",
-                },
-                'advice': 'Complete the following items in the XML: UNESP',
-                'adv_text': (
-                    '{action} the following items {in_from} the XML: {items}'
-                ),
-                'adv_params': {
-                    'action': 'Complete',
-                    'in_from': 'in',
-                    'items': 'UNESP',
-                },
-                'data': None,
-            }
-        ]
-        obtained = list(self.one_publisher.validate_publisher_names(['Fundação Oswaldo Cruz', 'UNESP']))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-
-class JournalIdValidationTest(TestCase):
-    def setUp(self):
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:mml="http://www.w3.org/1998/Math/MathML" xmlns:xlink="http://www.w3.org/1999/xlink" 
-            article-type="research-article" dtd-version="1.1" specific-use="sps-1.9" xml:lang="pt">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-
-    def test_nlm_ta_id_validation_success(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal ID',
-                'parent': 'article',
-                'parent_article_type': "research-article",
-                'parent_id': None,
-                'parent_lang': 'pt',
-                'item': 'journal-meta',
-                'sub_item': 'journal-id',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Rev Saude Publica',
-                'got_value': 'Rev Saude Publica',
-                'message': 'Got Rev Saude Publica, expected Rev Saude Publica',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Rev Saude Publica',
-                    'expected': 'Rev Saude Publica',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            }
-        ]
-        obtained = list(JournalIdValidation(self.xmltree).nlm_ta_id_validation('Rev Saude Publica'))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-    def test_nlm_ta_id_validation_fail(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal ID',
-                'parent': 'article',
-                'parent_article_type': "research-article",
-                'parent_id': None,
-                'parent_lang': "pt",
-                'item': 'journal-meta',
-                'sub_item': 'journal-id',
-                'validation_type': 'value',
-                'response': 'CRITICAL',
-                'expected_value': 'Rev de Saude Publica',
-                'got_value': 'Rev Saude Publica',
-                'message': 'Got Rev Saude Publica, expected Rev de Saude Publica',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Rev Saude Publica',
-                    'expected': 'Rev de Saude Publica',
-                },
-                'advice': 'Mark an nlm-ta value with <journal-id journal-id-type="nlm-ta">Rev de Saude Publica</journal-id> inside <journal-meta>',
-                'adv_text': (
-                    'Mark an nlm-ta value with <journal-id '
-                    'journal-id-type="nlm-ta">{nlm_ta}</journal-id> inside '
-                    '<journal-meta>'
-                ),
-                'adv_params': {
-                    'nlm_ta': 'Rev de Saude Publica',
-                },
-                'data': None,
-            }
-        ]
-        obtained = list(JournalIdValidation(self.xmltree).nlm_ta_id_validation('Rev de Saude Publica'))
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-
-class JournalMetaValidationTest(TestCase):
-    def setUp(self):
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="ppub">0103-5053</issn>
-                        <issn pub-type="epub">1678-4790</issn>
-                        <journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id>
-                        <journal-id journal-id-type="publisher-id">hcsm</journal-id>
-                        <journal-title-group>
-                                <journal-title>História, Ciências, Saúde-Manguinhos</journal-title>
-                                <abbrev-journal-title abbrev-type="publisher">Hist. cienc. saude-Manguinhos</abbrev-journal-title>
-                        </journal-title-group>
-                        <publisher>
-                                <publisher-name>Casa de Oswaldo Cruz, Fundação Oswaldo Cruz</publisher-name>
-                        </publisher>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        self.journal_meta = JournalMetaValidation(self.xmltree)
-
-    def test_journal_meta_match(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': '<issn pub-type="ppub">0103-5053</issn>',
-                'got_value': '<issn pub-type="ppub">0103-5053</issn>',
-                'message': 'Got <issn pub-type="ppub">0103-5053</issn>, expected <issn pub-type="ppub">0103-5053</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="ppub">0103-5053</issn>',
-                    'expected': '<issn pub-type="ppub">0103-5053</issn>',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            },
-            {
-                'title': 'Journal ISSN',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'issn',
-                'sub_item': 'pub-type',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': '<issn pub-type="epub">1678-4790</issn>',
-                'got_value': '<issn pub-type="epub">1678-4790</issn>',
-                'message': 'Got <issn pub-type="epub">1678-4790</issn>, expected <issn pub-type="epub">1678-4790</issn>',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': '<issn pub-type="epub">1678-4790</issn>',
-                    'expected': '<issn pub-type="epub">1678-4790</issn>',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': [
-                    {'type': 'ppub', 'value': '0103-5053'},
-                    {'type': 'epub', 'value': '1678-4790'},
-                ],
-            },
-            {
-                'title': 'Journal acronym',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'journal-id',
-                'sub_item': '@journal-id-type="publisher-id"',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'hcsm',
-                'got_value': 'hcsm',
-                'message': 'Got hcsm, expected hcsm',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {'obtained': 'hcsm', 'expected': 'hcsm'},
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {'acronym': 'hcsm'},
-            },
-            {
-                'title': 'Journal title',
-                'parent': 'article',
-                'parent_id': None,
-                'parent_article_type': 'research-article',
-                'parent_lang': 'en',
-                'item': 'journal-title-group',
-                'sub_item': 'journal-title',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'História, Ciências, Saúde-Manguinhos',
-                'got_value': 'História, Ciências, Saúde-Manguinhos',
-                'message': 'Got História, Ciências, Saúde-Manguinhos, expected História, Ciências, Saúde-Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'História, Ciências, Saúde-Manguinhos',
-                    'expected': 'História, Ciências, Saúde-Manguinhos',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos',
-                },
-            },
-            {
-                'title': 'Abbreviated journal title element validation',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'en',
-                'item': 'journal-title-group',
-                'sub_item': 'abbrev-journal-title',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Hist. cienc. saude-Manguinhos',
-                'got_value': 'Hist. cienc. saude-Manguinhos',
-                'message': 'Got Hist. cienc. saude-Manguinhos, expected Hist. cienc. saude-Manguinhos',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Hist. cienc. saude-Manguinhos',
-                    'expected': 'Hist. cienc. saude-Manguinhos',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': {
-                    'main': 'História, Ciências, Saúde-Manguinhos',
-                    'abbreviated': 'Hist. cienc. saude-Manguinhos'
-                },
-            },
-            {
-                'title': 'Publisher name',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': 'en',
-                'item': 'publisher',
-                'sub_item': 'publisher-name',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Casa de Oswaldo Cruz, Fundação Oswaldo Cruz',
-                'got_value': 'Casa de Oswaldo Cruz, Fundação Oswaldo Cruz',
-                'message': 'Got Casa de Oswaldo Cruz, Fundação Oswaldo Cruz, expected Casa de Oswaldo Cruz, Fundação Oswaldo Cruz',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Casa de Oswaldo Cruz, Fundação Oswaldo Cruz',
-                    'expected': 'Casa de Oswaldo Cruz, Fundação Oswaldo Cruz',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            },
-            {
-                'title': 'Journal ID',
-                'parent': 'article',
-                'parent_article_type': 'research-article',
-                'parent_id': None,
-                'parent_lang': "en",
-                'item': 'journal-meta',
-                'sub_item': 'journal-id',
-                'validation_type': 'value',
-                'response': 'OK',
-                'expected_value': 'Rev Saude Publica',
-                'got_value': 'Rev Saude Publica',
-                'message': 'Got Rev Saude Publica, expected Rev Saude Publica',
-                'msg_text': 'Got {obtained}, expected {expected}',
-                'msg_params': {
-                    'obtained': 'Rev Saude Publica',
-                    'expected': 'Rev Saude Publica',
-                },
-                'advice': None,
-                'adv_text': None,
-                'adv_params': None,
-                'data': None,
-            }
-        ]
-        obtained = list(self.journal_meta.validate({
-            'issns': {
-                'ppub': '0103-5053',
-                'epub': '1678-4790'
-            },
-            'acronym': 'hcsm',
-            'journal-title': 'História, Ciências, Saúde-Manguinhos',
-            'abbrev-journal-title': 'Hist. cienc. saude-Manguinhos',
-            'publisher-name': ['Casa de Oswaldo Cruz, Fundação Oswaldo Cruz'],
-            'nlm-ta': 'Rev Saude Publica'
-        }))
-
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(obtained[i], item)
-
-
-class JournalMetaPresenceTest(TestCase):
-    """Tests for JournalMetaPresenceValidation class"""
-    
-    def test_validate_journal_meta_presence_success(self):
-        """Test journal-meta presence validation when element exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_journal_meta_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-        self.assertEqual(result[0]['validation_type'], 'exist')
-
-    def test_validate_journal_meta_presence_failure(self):
-        """Test journal-meta presence validation when element is missing"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_journal_meta_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'CRITICAL')
-        self.assertIsNotNone(result[0]['advice'])
-
-    def test_validate_journal_meta_uniqueness_success(self):
-        """Test journal-meta uniqueness validation when exactly one exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_journal_meta_uniqueness())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-        self.assertEqual(result[0]['data']['count'], 1)
-
-    def test_validate_journal_meta_uniqueness_failure_multiple(self):
-        """Test journal-meta uniqueness validation when multiple exist"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">test1</journal-id>
-                    </journal-meta>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">test2</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_journal_meta_uniqueness())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'CRITICAL')
-        self.assertEqual(result[0]['data']['count'], 2)
-
-    def test_validate_publisher_id_presence_success(self):
-        """Test publisher-id presence validation when element exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">bjmbr</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_publisher_id_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-        self.assertEqual(result[0]['data']['publisher_id'], 'bjmbr')
-
-    def test_validate_publisher_id_presence_failure(self):
-        """Test publisher-id presence validation when element is missing"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="nlm-ta">Test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_publisher_id_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'CRITICAL')
-
-    def test_validate_journal_title_presence_success(self):
-        """Test journal-title presence validation when element exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-title-group>
-                            <journal-title>Test Journal</journal-title>
-                        </journal-title-group>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_journal_title_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-
-    def test_validate_abbrev_journal_title_presence_success(self):
-        """Test abbreviated journal title presence validation"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-title-group>
-                            <abbrev-journal-title abbrev-type="publisher">Test J.</abbrev-journal-title>
-                        </journal-title-group>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_abbrev_journal_title_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-
-    def test_validate_issn_presence_success(self):
-        """Test ISSN presence validation when at least one exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-5678</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_issn_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-
-    def test_validate_issn_presence_failure(self):
-        """Test ISSN presence validation when none exist"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_issn_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'CRITICAL')
-
-    def test_validate_publisher_name_presence_success(self):
-        """Test publisher-name presence validation when element exists"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <publisher>
-                            <publisher-name>Test Publisher</publisher-name>
-                        </publisher>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaPresenceValidation
-        validation = JournalMetaPresenceValidation(xmltree)
-        result = list(validation.validate_publisher_name_presence())
-        
-        self.assertEqual(len(result), 1)
-        self.assertEqual(result[0]['response'], 'OK')
-
-
-class ISSNFormatTest(TestCase):
-    """Tests for ISSNFormatValidation class"""
-    
-    def test_validate_issn_format_valid_standard(self):
-        """Test ISSN format validation with valid standard format"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-5678</issn>
-                        <issn pub-type="ppub">0103-5053</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import ISSNFormatValidation
-        validation = ISSNFormatValidation(xmltree)
-        results = list(validation.validate_issn_format())
-        
-        self.assertEqual(len(results), 2)
-        for result in results:
-            self.assertEqual(result['response'], 'OK')
-            self.assertEqual(result['validation_type'], 'format')
-
-    def test_validate_issn_format_valid_with_x(self):
-        """Test ISSN format validation with X as check digit"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-567X</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import ISSNFormatValidation
-        validation = ISSNFormatValidation(xmltree)
-        results = list(validation.validate_issn_format())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'OK')
-
-    def test_validate_issn_format_invalid_no_hyphen(self):
-        """Test ISSN format validation with missing hyphen"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">12345678</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import ISSNFormatValidation
-        validation = ISSNFormatValidation(xmltree)
-        results = list(validation.validate_issn_format())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'ERROR')
-
-    def test_validate_issn_format_invalid_wrong_length(self):
-        """Test ISSN format validation with wrong length"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">123-456</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import ISSNFormatValidation
-        validation = ISSNFormatValidation(xmltree)
-        results = list(validation.validate_issn_format())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'ERROR')
-
-    def test_validate_issn_format_invalid_lowercase_x(self):
-        """Test ISSN format validation rejects lowercase x (must be uppercase X)"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-567x</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import ISSNFormatValidation
-        validation = ISSNFormatValidation(xmltree)
-        results = list(validation.validate_issn_format())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'ERROR')
-
-
-
-
-class JournalMetaAttributeTest(TestCase):
-    """Tests for JournalMetaAttributeValidation class"""
-    
-    def test_validate_journal_id_type_valid(self):
-        """Test journal-id-type validation with valid values"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="publisher-id">bjmbr</journal-id>
-                        <journal-id journal-id-type="nlm-ta">Rev Test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_journal_id_type_values())
-        
-        self.assertEqual(len(results), 2)
-        for result in results:
-            self.assertEqual(result['response'], 'OK')
-
-    def test_validate_journal_id_type_invalid(self):
-        """Test journal-id-type validation with invalid value"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="invalid-type">test</journal-id>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_journal_id_type_values())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'ERROR')
-
-    def test_validate_issn_pub_type_valid(self):
-        """Test ISSN pub-type validation with valid values"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-5678</issn>
-                        <issn pub-type="ppub">0103-5053</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_issn_pub_type_values())
-        
-        self.assertEqual(len(results), 2)
-        for result in results:
-            self.assertEqual(result['response'], 'OK')
-
-    def test_validate_issn_pub_type_invalid(self):
-        """Test ISSN pub-type validation with invalid value"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="online">1234-5678</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_issn_pub_type_values())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'ERROR')
-
-    def test_validate_issn_type_uniqueness_success(self):
-        """Test ISSN type uniqueness with unique types"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-5678</issn>
-                        <issn pub-type="ppub">0103-5053</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_issn_type_uniqueness())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'OK')
-
-    def test_validate_issn_type_uniqueness_failure(self):
-        """Test ISSN type uniqueness with duplicate types"""
-        xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <issn pub-type="epub">1234-5678</issn>
-                        <issn pub-type="epub">8765-4321</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
-        )
-        from packtools.sps.validation.journal_meta import JournalMetaAttributeValidation
-        validation = JournalMetaAttributeValidation(xmltree)
-        results = list(validation.validate_issn_type_uniqueness())
-        
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]['response'], 'WARNING')
-        self.assertIn('epub', results[0]['data']['duplicates'])
-
-
-class JournalMetaI18nTest(TestCase):
-    def assert_i18n_advice(self, result):
-        self.assertIsNotNone(result["adv_text"])
-        self.assertIsInstance(result["adv_params"], dict)
+    def test_missing_children(self):
+        results = validate("<journal-meta>\n<journal-title-group><journal-title> </journal-title></journal-title-group>\n</journal-meta>\n")
         self.assertEqual(
+            [
+                'Line 3: <journal-meta> does not have <journal-id journal-id-type="publisher-id">',
+                "Line 3: <journal-meta> does not have <journal-title>",
+                'Line 3: <journal-meta> does not have <abbrev-journal-title abbrev-type="publisher">',
+                "Line 3: <journal-meta> does not have <issn>",
+                "Line 3: <journal-meta> does not have <publisher-name>",
+            ],
+            [r["message"] for r in problems(results)],
+        )
+        self.assertEqual(
+            {"CRITICAL"}, {r["response"] for r in problems(results)}
+        )
+        self.assertEqual(
+            '<issn pub-type="epub">1234-5678</issn> (electronic) or '
+            '<issn pub-type="ppub">1234-5678</issn> (print)',
+            problems(results)[3]["advice"][len("Add "):-len(" inside <journal-meta>")],
+        )
+
+    def test_missing_children_advice_uses_journal_data(self):
+        results = validate("<journal-meta/>\n", journal_data=JOURNAL_DATA)
+        advice = {r["title"]: r["advice"] for r in problems(results)}
+        self.assertIn(
+            '<abbrev-journal-title abbrev-type="publisher">Rev. Saúde Pública</abbrev-journal-title>',
+            advice["abbrev-journal-title"],
+        )
+        self.assertIn(
+            "<publisher-name>Faculdade de Saúde Pública da Universidade de São Paulo</publisher-name>",
+            advice["publisher-name"],
+        )
+        # a ausência não é informada de novo pela comparação
+        self.assertNotIn("abbrev-journal-title value", advice)
+        self.assertNotIn("publisher-name value", advice)
+
+
+class AttributesTest(unittest.TestCase):
+    def test_journal_id_type(self):
+        results = validate(
+            JOURNAL_META.replace('journal-id-type="nlm-ta"', 'journal-id-type="nlm"')
+        )
+        result = problems(results)[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(
+            'Line 5: In <journal-id journal-id-type="nlm">, the value "nlm" of @journal-id-type is not allowed',
+            result["message"],
+        )
+        self.assertEqual('Replace "nlm" with one of the allowed values: publisher-id, nlm-ta', result["advice"])
+
+    def test_issn_pub_type(self):
+        result = problems(validate(JOURNAL_META.replace('pub-type="ppub"', 'pub-type="print"')))[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(10, result["line"])
+        self.assertEqual('Replace "print" with one of the allowed values: epub, ppub', result["advice"])
+
+    def test_issn_without_pub_type(self):
+        result = problems(validate(JOURNAL_META.replace(' pub-type="ppub"', "")))[0]
+        self.assertEqual("Line 10: <issn> does not have the attribute @pub-type", result["message"])
+
+    def test_issn_format(self):
+        for value, expected in (
+            ("0034-8910", "OK"), ("1234-567X", "OK"), ("1234-567x", "ERROR"),
+            ("12345678", "ERROR"), ("1234-56789", "ERROR"),
+        ):
+            with self.subTest(value=value):
+                results = validate(JOURNAL_META.replace("0034-8910", value))
+                result = by_title(results, "ISSN format")[0]
+                self.assertEqual(expected, result["response"])
+        result = by_title(validate(JOURNAL_META.replace("0034-8910", "12345678")), "ISSN format")[0]
+        self.assertEqual(
+            'Line 10: The content "12345678" of <issn pub-type="ppub"> does not follow the format NNNN-NNNC',
+            result["message"],
+        )
+        self.assertIn("for example 1234-567X", result["advice"])
+
+    def test_repeated_issn_pub_type(self):
+        results = validate(JOURNAL_META.replace('pub-type="ppub"', 'pub-type="epub"'))
+        repeated = by_title(results, "unique ISSN @pub-type")
+        self.assertEqual(["WARNING", "WARNING"], [r["response"] for r in repeated])
+        self.assertEqual([10, 11], [r["line"] for r in repeated])
+        self.assertEqual([11], [r["line"] for r in repeated[0]["related"]])
+        self.assertTrue(repeated[0]["advice"].startswith('Keep only one <issn pub-type="epub">'))
+
+
+class JournalDataTest(unittest.TestCase):
+    def test_abbrev_journal_title_differs(self):
+        data = {**JOURNAL_DATA, "abbrev_journal_title": "Rev Saude Publ"}
+        result = problems(validate(journal_data=data))[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(
+            'Line 8: <abbrev-journal-title abbrev-type="publisher"> has "Rev. Saúde Pública", '
+            'but the journal is registered with "Rev Saude Publ"',
+            result["message"],
+        )
+        self.assertEqual('Replace "Rev. Saúde Pública" with "Rev Saude Publ"', result["advice"])
+
+    def test_empty_expected_values_are_ignored(self):
+        data = {"abbrev_journal_title": None, "publisher_name_list": [], "nlm_journal_title": ""}
+        results = validate(journal_data=data)
+        self.assertEqual([], problems(results))
+        self.assertNotIn("abbrev-journal-title value", [r["title"] for r in results])
+
+    def test_nlm_ta_differs(self):
+        data = {**JOURNAL_DATA, "nlm_journal_title": "Rev Saude"}
+        result = problems(validate(journal_data=data))[0]
+        self.assertEqual(5, result["line"])
+        self.assertEqual("nlm-ta value", result["title"])
+
+    def test_nlm_ta_missing(self):
+        journal_meta = JOURNAL_META.replace(
+            '<journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id>\n', ""
+        )
+        result = problems(validate(journal_meta, journal_data=JOURNAL_DATA))[0]
+        self.assertEqual(
+            'Line 3: <journal-meta> does not have <journal-id journal-id-type="nlm-ta">, '
+            'but the journal is registered with the NLM title "Rev Saude Publica"',
+            result["message"],
+        )
+        self.assertEqual(
+            'Add <journal-id journal-id-type="nlm-ta">Rev Saude Publica</journal-id> inside <journal-meta>',
             result["advice"],
-            result["adv_text"].format(**result["adv_params"]),
         )
 
-    def test_static_advices_have_templates(self):
-        xmltree = etree.fromstring(
-            """
-            <article article-type="research-article" xml:lang="en">
-                <front/>
-            </article>
-            """
+    def test_publishers_in_any_order(self):
+        journal_meta = JOURNAL_META.replace(
+            "<publisher-name>Faculdade",
+            "<publisher-name>Editora B</publisher-name>\n<publisher-name>Faculdade",
         )
-        validation = JournalMetaPresenceValidation(xmltree)
-        results = [
-            *validation.validate_journal_meta_presence(),
-            *validation.validate_journal_meta_uniqueness(),
-            *validation.validate_publisher_id_presence(),
-            *validation.validate_journal_title_presence(),
-            *validation.validate_abbrev_journal_title_presence(),
-            *validation.validate_issn_presence(),
-            *validation.validate_publisher_name_presence(),
-        ]
+        data = {**JOURNAL_DATA, "publisher_name_list": [*JOURNAL_DATA["publisher_name_list"], "Editora B"]}
+        results = by_title(validate(journal_meta, journal_data=data), "publisher-name value")
+        self.assertEqual(["OK", "OK"], [r["response"] for r in results])
 
-        self.assertEqual(7, len(results))
-
-        for result in results:
-            with self.subTest(title=result["title"]):
-                self.assert_i18n_advice(result)
-
-    def test_dynamic_advices_have_templates(self):
-        xmltree = etree.fromstring(
-            """
-            <article article-type="research-article" xml:lang="en">
-                <front>
-                    <journal-meta>
-                        <journal-id journal-id-type="invalid-type">test</journal-id>
-                        <issn pub-type="online">invalid</issn>
-                        <issn pub-type="online">invalid</issn>
-                    </journal-meta>
-                </front>
-            </article>
-            """
+    def test_publisher_not_registered_and_missing(self):
+        journal_meta = JOURNAL_META.replace("Faculdade de Saúde Pública", "FSP")
+        results = problems(validate(journal_meta, journal_data=JOURNAL_DATA))
+        self.assertEqual(2, len(results))
+        self.assertEqual(
+            'Line 13: <publisher-name> has "FSP da Universidade de São Paulo", which is not a '
+            "publisher registered for the journal (Faculdade de Saúde Pública da Universidade de São Paulo)",
+            results[0]["message"],
         )
-        format_validation = ISSNFormatValidation(xmltree)
-        attribute_validation = JournalMetaAttributeValidation(xmltree)
-        results = [
-            *format_validation.validate_issn_format(),
-            *attribute_validation.validate_journal_id_type_values(),
-            *attribute_validation.validate_issn_pub_type_values(),
-            *attribute_validation.validate_issn_type_uniqueness(),
-        ]
+        self.assertEqual(
+            'Line 12: <publisher> does not have the publisher "Faculdade de Saúde Pública da '
+            'Universidade de São Paulo", registered for the journal',
+            results[1]["message"],
+        )
+        self.assertEqual([13], [r["line"] for r in results[1]["related"]])
+        self.assertEqual(
+            "Add <publisher-name>Faculdade de Saúde Pública da Universidade de São Paulo"
+            "</publisher-name> inside <publisher>",
+            results[1]["advice"],
+        )
 
-        self.assertEqual(6, len(results))
+    def test_publisher_name_list_as_string(self):
+        data = {**JOURNAL_DATA, "publisher_name_list": JOURNAL_DATA["publisher_name_list"][0]}
+        self.assertEqual([], problems(validate(journal_data=data)))
 
-        for result in results:
-            with self.subTest(title=result["title"]):
-                self.assert_i18n_advice(result)
+
+class ScopeTest(unittest.TestCase):
+    def test_sub_article_is_not_validated(self):
+        results = validate(
+            sub_articles='<sub-article article-type="translation" id="s1" xml:lang="es"><front-stub/></sub-article>'
+        )
+        self.assertEqual([], problems(results))
+        self.assertEqual({"article"}, {r["parent"] for r in results})
+
+
+class XMLValidationsTest(unittest.TestCase):
+    def test_validate_journal_meta_does_not_change_params(self):
+        xmltree = etree.fromstring(f"<article><front>{JOURNAL_META}</front></article>")
+        params = {
+            "journal_rules": {"abbrev_journal_title_error_level": "ERROR"},
+            "journal_data": {"abbrev_journal_title": "X"},
+        }
+        results = list(validate_journal_meta(xmltree, params))
+        self.assertEqual(["ERROR"], [r["response"] for r in problems(results)])
+        self.assertEqual({"abbrev_journal_title_error_level": "ERROR"}, params["journal_rules"])
+
+    def test_validate_journal_meta_without_journal_data(self):
+        xmltree = etree.fromstring(f"<article><front>{JOURNAL_META}</front></article>")
+        results = list(validate_journal_meta(xmltree, {"journal_data": None}))
+        self.assertEqual([], problems(results))
+
+
+if __name__ == "__main__":
+    unittest.main()
