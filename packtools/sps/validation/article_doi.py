@@ -2,8 +2,10 @@
 Validação do DOI (``<article-id pub-id-type="doi">``) do artigo e de cada
 ``<sub-article>``/``<response>``.
 
-- presença: obrigatório no artigo e em todo ``<sub-article>`` (em
-  ``<response>``, só é validado se existir);
+- presença: obrigatório no artigo e nas suas traduções (``<sub-article
+  article-type="translation">``); os demais ``<sub-article>`` (parecer,
+  resposta etc.) e ``<response>`` ficam no PDF do artigo e não têm DOI
+  próprio (SPS 1.10), por isso o DOI deles só é validado se existir;
 - formato (``10.XXXX/sufixo``);
 - unicidade: cada documento tem o seu DOI;
 - registro no Crossref (opcional: ver ``skip_doi_check`` e ``doi_api_get``).
@@ -14,7 +16,12 @@ import re
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.utils import check_doi_is_registered
-from packtools.sps.validation.xml_node import documents, metadata, node_text
+from packtools.sps.validation.xml_node import (
+    documents,
+    is_translation,
+    metadata,
+    node_text,
+)
 
 DEFAULT_RULES = {
     "error_level": "ERROR",
@@ -40,9 +47,22 @@ def doi_nodes(meta):
     return meta.findall(DOI_XPATH)
 
 
+def requires_doi(document):
+    """
+    O documento precisa de DOI próprio: o ``<article>`` e as suas traduções.
+    Parecer, resposta e outros ``<sub-article>`` (e as traduções deles) ficam
+    no PDF do artigo e não recebem DOI (SPS 1.10, ``<sub-article>``).
+    """
+    if document.tag == "article":
+        return True
+    if is_translation(document):
+        return requires_doi(document.getparent())
+    return False
+
+
 def validate_document_has_doi(document, meta, rules):
-    """O artigo e todo ``<sub-article>`` têm DOI (não vazio)."""
-    if document.tag == "response":
+    """O artigo e as suas traduções têm DOI (não vazio)."""
+    if not requires_doi(document):
         return None
     nodes = [node for node in doi_nodes(meta) if node_text(node)]
     return result(
