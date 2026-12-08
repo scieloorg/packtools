@@ -73,8 +73,34 @@ def _has_digit(text):
     return any(c.isdigit() for c in text)
 
 
+# endereço de site ou e-mail: http://..., www3.unicentro.br/...,
+# unicentro.br/..., nome@dominio.br
+WEB_ADDRESS = re.compile(
+    r"(?:^[a-z][a-z0-9+.-]*://)|(?:^www\d*\.)|(?:^(?:[a-z][\w-]*\.)+[a-z]{2,}(?:/|$))|@",
+    re.IGNORECASE,
+)
+# ano isolado: 2023
+YEAR = re.compile(r"^\d{4}$")
+
+
+def _strip_surrounding_punctuation(word):
+    """Tira a pontuação em volta (``(``, ``)``, ``.``, ``,``, ``:``, aspas...)."""
+    start, end = 0, len(word)
+    while start < end and not word[start].isalnum():
+        start += 1
+    while end > start and not word[end - 1].isalnum():
+        end -= 1
+    return word[start:end]
+
+
 def _looks_like_contract_number(word):
-    return len(word) >= 5 and _has_digit(word) and "doi.org" not in word
+    return (
+        len(word) >= 5
+        and _has_digit(word)
+        and "doi.org" not in word
+        and not YEAR.match(word)
+        and not WEB_ADDRESS.search(word)
+    )
 
 
 def _clean_contract_number(word, special_chars):
@@ -83,78 +109,93 @@ def _clean_contract_number(word, special_chars):
     return "".join(chars).strip("".join(special_chars))
 
 
+def contract_number_key(number, special_chars):
+    """
+    Forma de comparação de um número de contrato: traços tipográficos viram
+    hífen e só ficam letras, dígitos e ``special_chars``. Serve só para
+    comparar o número do texto com o de ``<award-id>``; as mensagens mostram
+    o número como está escrito.
+    """
+    return _clean_contract_number(normalize_dashes(number), special_chars)
+
+
 def split_award_id_words(text):
     """
-    Palavras de ``text``, com os traços tipográficos trocados por hífen.
-    ``;`` separa palavras; ``,`` separa só quando há número de contrato dos
-    dois lados (``1,118/2024`` é um número só).
+    Palavras de ``text``, sem a pontuação em volta. ``;`` separa palavras;
+    ``,`` separa só quando há número de contrato dos dois lados
+    (``1,118/2024`` é um número só).
     """
     words = []
-    for word in normalize_dashes(text).replace(";", " ").split():
-        parts = [part for part in word.split(",") if part]
+    for word in (text or "").replace(";", " ").split():
+        parts = [_strip_surrounding_punctuation(part) for part in word.split(",")]
+        parts = [part for part in parts if part]
         if len(parts) > 1 and all(_looks_like_contract_number(part) for part in parts):
             words.extend(parts)
         else:
-            words.append(word)
+            word = _strip_surrounding_punctuation(word)
+            if word:
+                words.append(word)
     return words
 
 
 def looks_like_award_ids(text, special_chars):
     """
-    Retorna as palavras de ``text`` que parecem números de contrato: com
-    algum dígito, ao menos 5 caracteres e que não são DOI. Mantém letras,
-    dígitos e ``special_chars`` (exceto no início e no fim).
+    Retorna, como estão escritas em ``text``, as palavras que parecem
+    números de contrato: com algum dígito, ao menos 5 caracteres, e que não
+    são ano isolado (``2023``), DOI nem endereço de site ou e-mail. Só a
+    pontuação em volta é retirada (``(2023/12231–90).`` → ``2023/12231–90``).
     """
-    items = []
-    for word in split_award_id_words(text):
-        if not _looks_like_contract_number(word):
-            continue
-        number = _clean_contract_number(word, special_chars)
-        if number:
-            items.append(number)
-    return items
+    return [
+        word
+        for word in split_award_id_words(text)
+        if _looks_like_contract_number(word) and contract_number_key(word, special_chars)
+    ]
 
 
 def award_id_numbers(award_id, special_chars):
     """
-    Números de contrato de um ``<award-id>``, na mesma forma de
-    ``looks_like_award_ids``, para que o número citado no texto e o marcado
-    em ``<award-id>`` sejam comparados igualmente.
+    Números de contrato de um ``<award-id>``, como estão escritos: as
+    palavras com algum dígito, sem a pontuação em volta
+    (``PQ 309102/2022-7`` → ``309102/2022-7``).
     """
-    numbers = []
-    for word in split_award_id_words(award_id):
-        number = _clean_contract_number(word, special_chars) if _has_digit(word) else ""
-        if number:
-            numbers.append(number)
-    return numbers
+    return [
+        word
+        for word in split_award_id_words(award_id)
+        if _has_digit(word) and contract_number_key(word, special_chars)
+    ]
 
 
 def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     """
     Números que parecem de contrato nos textos de financiamento devem estar
     em algum ``<award-id>``. O número do texto e o de ``<award-id>`` são
-    comparados na mesma forma (``award_id_numbers``): traços tipográficos
+    comparados na mesma forma (``contract_number_key``): traços tipográficos
     viram hífen e ``<award-id>`` com texto além do número
-    (``PQ 309102/2022-7``) ou com mais de um número também conta. Um
-    resultado por número, apontando o primeiro parágrafo que o cita (os
-    demais em ``related``).
+    (``PQ 309102/2022-7``) ou com mais de um número também conta. A
+    mensagem mostra o número como está no texto. Um resultado por número,
+    apontando o primeiro parágrafo que o cita (os demais em ``related``).
     """
+    special_chars = rules["special_chars_award_id"]
     root = root_of(xmltree)
     award_ids = set()
     for node in root.xpath(".//funding-group/award-group/award-id"):
         text = node_text(node)
         if text:
-            award_ids.add(text)
-            award_ids.update(award_id_numbers(text, rules["special_chars_award_id"]))
+            award_ids.add(contract_number_key(text, special_chars))
+            award_ids.update(
+                contract_number_key(number, special_chars)
+                for number in award_id_numbers(text, special_chars)
+            )
     paragraphs = root.xpath(f"{FUNDING_TEXTS} | .//funding-group/funding-statement")
     missing = {}
     for node in paragraphs:
-        for number in looks_like_award_ids(node_text(node), rules["special_chars_award_id"]):
-            if number not in award_ids:
-                nodes = missing.setdefault(number, [])
+        for number in looks_like_award_ids(node_text(node), special_chars):
+            key = contract_number_key(number, special_chars)
+            if key not in award_ids:
+                written, nodes = missing.setdefault(key, (number, []))
                 if node not in nodes:
                     nodes.append(node)
-    for number, nodes in missing.items():
+    for number, nodes in missing.values():
         yield result(
             nodes[0],
             title="award-id",
@@ -186,11 +227,11 @@ def are_clearly_separated_numbers(award_id, numbers):
     """
     ``True`` se cada número aparece sem alteração em ``award_id`` e o que
     sobra são só separadores (espaço, ``;``, ``,``, ``#``, ``&``, "and",
-    "e", "y").
+    "e", "y"). Número com vírgula (``1,118/2024``) é ambíguo: ``False``.
     """
-    remainder = normalize_dashes(award_id)
+    remainder = award_id
     for number in sorted(numbers, key=len, reverse=True):
-        if number not in remainder:
+        if "," in number or number not in remainder:
             return False
         remainder = remainder.replace(number, " ")
     words = AWARD_ID_SEPARATORS.split(remainder.lower())
