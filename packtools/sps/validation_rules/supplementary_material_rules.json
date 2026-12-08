@@ -1,5 +1,6 @@
 {
     "supplementary_materials_rules": {
+        "id_error_level": "CRITICAL",
         "sec_type_error_level": "CRITICAL",
         "position_error_level": "CRITICAL",
         "label_error_level": "CRITICAL",
