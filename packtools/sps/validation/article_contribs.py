@@ -8,7 +8,8 @@ Percorre os ``<contrib>`` de ``<article-meta>`` (artigo) e de ``<front-stub>``
 (formato, registro) e a afiliação. Em cada documento, valida também o
 ``@content-type`` de ``<contrib-group>`` (``collab-list``), a presença de
 autor e o uso consistente da taxonomia CRediT; entre o documento e cada
-tradução dele, o uso da taxonomia CRediT. No XML todo, valida o ORCID
+tradução dele, o uso da taxonomia CRediT e os termos CRediT de cada
+contribuidor. No XML todo, valida o ORCID
 atribuído a pessoas diferentes e o ``@id``/``@rid`` de ``<contrib>`` de
 ``<sub-article>`` repetido do artigo.
 """
@@ -746,6 +747,34 @@ def _roles(document):
     ]
 
 
+def _credit_codes(contrib, rules):
+    """Termos CRediT (``@content-type`` de ``<role>``) do contribuidor."""
+    terms = {
+        _credit_uri_slug(item["uri"]): item["term"]
+        for item in rules["credit_taxonomy_terms_and_urls"] or []
+    }
+    codes = {}
+    for role in contrib.findall("role"):
+        uri = role.get("content-type")
+        if uri:
+            slug = _credit_uri_slug(uri)
+            codes[slug] = terms.get(slug, uri.strip())
+    return codes
+
+
+def _same_person(contrib, other):
+    """
+    Mesmo contribuidor no original e na tradução: mesmo ORCID (quando os dois
+    têm) ou, sem ORCID, mesmo nome.
+    """
+    orcid = node_text(get_orcid_node(contrib))
+    other_orcid = node_text(get_orcid_node(other))
+    if orcid and other_orcid:
+        return orcid == other_orcid
+    name = full_name(contrib) or node_text(contrib.find("collab"))
+    return bool(name) and name == (full_name(other) or node_text(other.find("collab")))
+
+
 def validate_translation_credit_is_consistent(original, translation, rules):
     """
     O original e a tradução usam (ou não) a taxonomia CRediT do mesmo jeito.
@@ -790,6 +819,46 @@ def validate_translation_credit_is_consistent(original, translation, rules):
     )
 
 
+def validate_translation_credit_roles_match(original, translation, rules):
+    """
+    Cada contribuidor tem os mesmos termos CRediT no original e na tradução.
+    Os contribuidores são casados pela posição e confirmados pelo ORCID (ou,
+    sem ORCID, pelo nome); os que não se casam não são comparados.
+    """
+    langs = {"original": original.get(XML_LANG), "translation": translation.get(XML_LANG)}
+    for contrib, other in zip(contribs(original), contribs(translation)):
+        if not _same_person(contrib, other):
+            continue
+        codes = _credit_codes(contrib, rules)
+        other_codes = _credit_codes(other, rules)
+        if not codes or not other_codes:
+            continue
+        only_original = [codes[code] for code in codes if code not in other_codes]
+        only_translation = [other_codes[code] for code in other_codes if code not in codes]
+        yield result(
+            other,
+            title="CRediT roles - translation",
+            item="role",
+            sub_item="@content-type",
+            validation_type="match",
+            is_valid=not (only_original or only_translation),
+            error_level=rules["credit_consistency_error_level"],
+            problem=N_("{contrib} has different CRediT terms in the original ({original_lang}, line {lines}) and in the translation ({lang}). Only in the original: {only_original}. Only in the translation: {only_translation}"),
+            advice=N_("Check the roles of {contrib} and use the same CRediT terms (@content-type of <role>) in the original and in the translation"),
+            params={
+                "contrib": contrib_label(other),
+                "original_lang": langs["original"],
+                "lang": langs["translation"],
+                "lines": contrib.sourceline,
+                "only_original": ", ".join(only_original) or "-",
+                "only_translation": ", ".join(only_translation) or "-",
+            },
+            expected=", ".join(codes.values()),
+            obtained=", ".join(other_codes.values()),
+            related=[contrib],
+        )
+
+
 def validate_translations_credit(document, rules):
     """
     Compara o uso da taxonomia CRediT entre o documento e cada tradução dele.
@@ -800,6 +869,7 @@ def validate_translations_credit(document, rules):
         response = validate_translation_credit_is_consistent(document, translation, rules)
         if response:
             yield response
+        yield from validate_translation_credit_roles_match(document, translation, rules)
 
 
 # ---------------------------------------------------------------------------
