@@ -38,6 +38,7 @@ DEFAULT_RULES = {
     "year_max_years_after_citing_year": 1,
     "source_error_level": "CRITICAL",
     "article_title_error_level": "ERROR",
+    "publisher_name_error_level": "ERROR",
     "authors_error_level": "ERROR",
     "publication_type_error_level": "CRITICAL",
     "comment_error_level": "ERROR",
@@ -67,7 +68,7 @@ DEFAULT_RULES = {
         "reviewer-report",
     ],
     "publication_type_requires": {
-        "book": ["year", "source", "person-group"],
+        "book": ["year", "source", "person-group", "publisher-name"],
         "confproc": ["year", "source", "person-group"],
         "data": ["year", "source", "person-group"],
         "database": ["source"],
@@ -95,6 +96,7 @@ REQUIRED_PART_EXAMPLES = {
     "source": "<source>Cadernos de Saúde Pública</source>",
     "article-title": None,
     "year": "<year>2019</year>",
+    "publisher-name": "<publisher-name>Editora Fiocruz</publisher-name>",
 }
 
 PAGE_VALUE_PATTERNS = (
@@ -250,8 +252,9 @@ def validate_element_citation_publication_type_is_allowed(element_citation, rule
 def validate_element_citation_has_required_parts(element_citation, rules):
     """
     ``<element-citation>`` tem os elementos exigidos para o tipo de
-    publicação (``<source>``, ``<article-title>``, ``<year>``, autores).
-    ``<source/>``, ``<article-title/>`` e ``<year/>`` vazios não bastam.
+    publicação (``<source>``, ``<article-title>``, ``<year>``,
+    ``<publisher-name>``, autores). ``<source/>``, ``<article-title/>``,
+    ``<year/>`` e ``<publisher-name/>`` vazios não bastam.
     """
     requires = _requires(rules, element_citation.get("publication-type"))
     for name, example in REQUIRED_PART_EXAMPLES.items():
