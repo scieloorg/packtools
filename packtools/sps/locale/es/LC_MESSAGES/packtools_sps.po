@@ -2393,3 +2393,13 @@ msgstr "{element} marca la subsección \"{subsection}\" dentro de otro <subj-gro
 #, python-brace-format
 msgid "{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"
 msgstr "{element} no tiene la sección del sumario (<subj-group subj-group-type=\"heading\">)"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <issn pub-type=\"{pub_type}\">, but the journal is registered with the ISSN \"{expected}\""
+msgstr "{element} no tiene <issn pub-type=\"{pub_type}\">, pero la revista está registrada con el ISSN \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <issn pub-type=\"{pub_type}\">{expected}</issn> inside {element}"
+msgstr "Agregue <issn pub-type=\"{pub_type}\">{expected}</issn> dentro de {element}"
