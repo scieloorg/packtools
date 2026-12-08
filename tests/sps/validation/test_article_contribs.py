@@ -495,6 +495,200 @@ class CreditConsistencyTest(unittest.TestCase):
         self.assertEqual([], problems(validate(article(sub_articles=sub))))
 
 
+
+SAUSOC = """<article article-type="research-article" xml:lang="pt">
+<front><article-meta>
+<contrib-group>
+<contrib contrib-type="author">
+<contrib-id contrib-id-type="orcid">0000-0003-3343-414X</contrib-id>
+<name><surname>Silva</surname><given-names>Ana</given-names></name>
+<role>contribui com a conceituação</role>
+<xref ref-type="aff" rid="aff1"/>
+</contrib>
+</contrib-group>
+<aff id="aff1"><institution>USP</institution></aff>
+</article-meta></front>
+<sub-article article-type="translation" id="s1" xml:lang="en">
+<front-stub>
+<contrib-group>
+<contrib contrib-type="author">
+<contrib-id contrib-id-type="orcid">0000-0003-3343-414X</contrib-id>
+<name><surname>Silva</surname><given-names>Ana</given-names></name>
+<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">contributed to the conceptualization</role>
+<xref ref-type="aff" rid="aff1"/>
+</contrib>
+</contrib-group>
+</front-stub>
+</sub-article>
+</article>"""
+
+
+def credit_role(slug, text="Role"):
+    return f'<role content-type="https://credit.niso.org/contributor-roles/{slug}/">{text}</role>'
+
+
+def translation(contribs, id="s1", lang="pt"):
+    return (
+        f'<sub-article article-type="translation" id="{id}" xml:lang="{lang}">\n'
+        f"<front-stub><contrib-group>{''.join(contribs)}</contrib-group></front-stub>\n"
+        "</sub-article>\n"
+    )
+
+
+class TranslationCreditConsistencyTest(unittest.TestCase):
+    TITLE = "CRediT taxonomy consistency - translation"
+
+    def test_only_translation_uses_credit(self):
+        # revisão do #1596: 0104-1290-sausoc-35-01-e250472.xml (e
+        # 1982-5765-aval-31-e026011.xml): o original não usa CRediT e a
+        # tradução usa
+        results = validate(SAUSOC)
+        result = problems(results, self.TITLE)
+        self.assertEqual(1, len(result))
+        result = result[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(7, result["line"])
+        self.assertEqual("/article/front/article-meta/contrib-group/contrib/role", result["xpath"])
+        self.assertEqual("article", result["parent"])
+        self.assertEqual(
+            "Line 7: The contributors of the original (pt) do not use the CRediT taxonomy "
+            "in <role>, but those of the translation (en) use it (line 19)",
+            result["message"],
+        )
+        self.assertEqual(
+            "Use the CRediT taxonomy in the original (pt) as in the translation (en): add to "
+            "each <role> of the original the @content-type with the URI of the corresponding "
+            "CRediT term. Example: "
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+            "Conceptualization</role>",
+            result["advice"],
+        )
+        self.assertEqual(
+            ["/article/sub-article/front-stub/contrib-group/contrib/role"],
+            [r["xpath"] for r in result["related"]],
+        )
+        # cada versão, sozinha, é consistente
+        self.assertEqual(
+            [], problems(results, "CRediT taxonomy consistency - document level")
+        )
+
+    def test_only_original_uses_credit(self):
+        sub = translation([contrib(role="<role>Conceituação</role>")])
+        result = problems(validate(article(sub_articles=sub)), self.TITLE)
+        self.assertEqual(1, len(result))
+        self.assertEqual("s1", result[0]["parent_id"])
+        self.assertEqual("/article/sub-article/front-stub/contrib-group/contrib/role", result[0]["xpath"])
+        self.assertEqual(
+            "Line 7: The contributors of the translation (pt) do not use the CRediT taxonomy "
+            "in <role>, but those of the original (en) use it (line 3)",
+            result[0]["message"],
+        )
+
+    def test_both_use_credit(self):
+        results = validate(article(sub_articles=translation([contrib()])))
+        consistency = [r for r in results if r["title"] == self.TITLE]
+        self.assertEqual(["OK"], [r["response"] for r in consistency])
+
+    def test_translation_without_roles_is_not_compared(self):
+        sub = translation([contrib(role="")])
+        results = validate(article(sub_articles=sub))
+        self.assertEqual([], [r for r in results if r["title"] == self.TITLE])
+
+    def test_reviewer_report_is_not_compared_with_article(self):
+        report = (
+            '<sub-article article-type="reviewer-report" id="s2" xml:lang="en">'
+            "<front-stub><contrib-group>"
+            + contrib(
+                name="<name><surname>Silva</surname></name>",
+                orcid="0000-0002-1694-233X",
+                role='<role specific-use="reviewer">Reviewer</role>',
+            )
+            + "</contrib-group></front-stub>"
+            + translation(
+                [
+                    contrib(
+                        name="<name><surname>Silva</surname></name>",
+                        orcid="0000-0002-1694-233X",
+                        role='<role specific-use="reviewer">Parecerista</role>',
+                    )
+                ],
+                id="s3",
+            )
+            + "</sub-article>"
+        )
+        results = validate(article(sub_articles=translation([contrib()]) + report))
+        # o artigo é comparado com a sua tradução (s1) e o parecer, com a
+        # tradução dele (s3); o parecer sem CRediT não é comparado com o artigo
+        consistency = [r for r in results if r["title"] == self.TITLE]
+        self.assertEqual(
+            [("OK", "s1"), ("OK", "s3")],
+            [(r["response"], r["parent_id"]) for r in consistency],
+        )
+
+
+class TranslationCreditRolesTest(unittest.TestCase):
+    TITLE = "CRediT roles - translation"
+
+    def test_same_terms(self):
+        roles = credit_role("conceptualization") + credit_role("methodology")
+        # mesma URI com http e sem a barra final
+        other = (
+            '<role content-type="http://credit.niso.org/contributor-roles/methodology">Metodologia</role>'
+            + credit_role("conceptualization")
+        )
+        results = validate(
+            article([contrib(role=roles)], sub_articles=translation([contrib(role=other)]))
+        )
+        self.assertEqual(["OK"], [r["response"] for r in results if r["title"] == self.TITLE])
+
+    def test_different_terms(self):
+        original = contrib(role=credit_role("conceptualization") + credit_role("methodology"))
+        translated = contrib(
+            role=credit_role("conceptualization") + credit_role("writing-review-editing")
+        )
+        result = problems(
+            validate(article([original], sub_articles=translation([translated]))), self.TITLE
+        )
+        self.assertEqual(1, len(result))
+        result = result[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("s1", result["parent_id"])
+        self.assertEqual("/article/sub-article/front-stub/contrib-group/contrib", result["xpath"])
+        self.assertEqual(7, result["line"])
+        self.assertEqual(
+            'Line 7: <contrib contrib-type="author"> (John Smith) has different CRediT terms in '
+            "the original (en, line 3) and in the translation (pt). Only in the original: "
+            "Methodology. Only in the translation: Writing – review & editing",
+            result["message"],
+        )
+        self.assertEqual(
+            'Check the roles of <contrib contrib-type="author"> (John Smith) and use the same '
+            "CRediT terms (@content-type of <role>) in the original and in the translation",
+            result["advice"],
+        )
+        self.assertEqual(
+            ["/article/front/article-meta/contrib-group/contrib"],
+            [r["xpath"] for r in result["related"]],
+        )
+
+    def test_different_people_are_not_compared(self):
+        original = contrib(role=credit_role("methodology"))
+        other = contrib(
+            name="<name><surname>Silva</surname><given-names>Ana</given-names></name>",
+            orcid="0000-0002-1694-233X",
+            role=credit_role("software"),
+        )
+        results = validate(article([original], sub_articles=translation([other])))
+        self.assertEqual([], [r for r in results if r["title"] == self.TITLE])
+
+    def test_same_name_without_orcid(self):
+        original = contrib(orcid=None, role=credit_role("methodology"))
+        translated = contrib(orcid=None, role=credit_role("software"))
+        result = problems(
+            validate(article([original], sub_articles=translation([translated]))), self.TITLE
+        )
+        self.assertEqual(["ERROR"], [r["response"] for r in result])
+
 class SubArticleIdTest(unittest.TestCase):
     def test_repeated_id(self):
         sub = (
