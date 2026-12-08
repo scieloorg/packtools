@@ -179,6 +179,76 @@ class PubDateLimitsTest(unittest.TestCase):
         self.assertEqual([], problems(results))
 
 
+class ReviewTest(unittest.TestCase):
+    """Casos da revisão do PR #1580."""
+
+    def test_invalid_collection_year_is_reported_and_group_continues(self):
+        tree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">\n'
+            "  <front>\n"
+            "    <article-meta>\n"
+            '      <pub-date date-type="pub" publication-format="electronic">\n'
+            "        <day>15</day><month>01</month><year>2025</year>\n"
+            "      </pub-date>\n"
+            '      <pub-date date-type="collection" publication-format="electronic">\n'
+            "        <year>0000</year>\n"
+            "      </pub-date>\n"
+            "    </article-meta>\n"
+            "  </front>\n"
+            "</article>"
+        )
+        results = validate(tree)
+        errors = problems(results)
+        self.assertEqual(["year value"], [r["title"] for r in errors])
+        self.assertEqual("CRITICAL", errors[0]["response"])
+        self.assertEqual(8, errors[0]["line"])
+        self.assertEqual("/article/front/article-meta/pub-date[2]/year", errors[0]["xpath"])
+        self.assertEqual(
+            'Line 8: The year "0000" of <pub-date date-type="collection" '
+            'publication-format="electronic"> does not exist',
+            errors[0]["message"],
+        )
+        self.assertEqual(
+            'Correct <year> of <pub-date date-type="collection" '
+            'publication-format="electronic"> with the year with 4 digits. Example: 2024',
+            errors[0]["advice"],
+        )
+        # sem comparação com o ano do fascículo
+        titles = [r["title"] for r in results]
+        self.assertNotIn("pub-date pub not too far before collection", titles)
+        self.assertIn("pub-date pub not in future", titles)
+
+    def test_valid_collection_year_is_compared(self):
+        results = validate(xml(PUB + COLLECTION.replace("2025", "0001")))
+        self.assertIn(
+            "pub-date pub not too far before collection",
+            [r["title"] for r in results if r["response"] == "OK"],
+        )
+
+    def test_superscript_year_is_format_error(self):
+        results = problems(validate(xml(PUB + COLLECTION.replace("2025", "202²"))))
+        self.assertEqual(["year format"], [r["title"] for r in results])
+
+    def test_day_and_month_format_are_both_reported(self):
+        meta = PUB.replace("<day>15</day><month>01</month>", "<day>5</day><month>2</month>") + COLLECTION
+        results = problems(validate(xml(meta)))
+        self.assertEqual(["month format", "day format"], [r["title"] for r in results])
+        self.assertEqual(
+            [
+                'Line 2: The content "2" of <month> does not follow the format MM',
+                'Line 2: The content "5" of <day> does not follow the format DD',
+            ],
+            [r["message"] for r in results],
+        )
+        self.assertEqual(
+            [
+                'Correct "2" following the format MM. Example: 03',
+                'Correct "5" following the format DD. Example: 15',
+            ],
+            [r["advice"] for r in results],
+        )
+
+
 class SubArticleTest(unittest.TestCase):
     def test_sub_article_pub_date_is_validated_once_with_context(self):
         sub = (
