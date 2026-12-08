@@ -186,9 +186,7 @@ def validate_article_dates(xmltree, params):
 
 
 def validate_figs(xmltree, params):
-    rules = params["fig_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleFigValidation(xmltree, rules)
+    validator = ArticleFigValidation(xmltree, params["fig_rules"])
     yield from validator.validate()
 
 
