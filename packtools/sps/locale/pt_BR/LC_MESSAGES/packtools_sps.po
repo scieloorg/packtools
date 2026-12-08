@@ -2090,6 +2090,21 @@ msgstr "{element} não é permitido em {container}"
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
 
+#: packtools/sps/validation/fig.py
+#, python-brace-format
+msgid "{element} is inside <fig-group> and does not have the attribute {attribute}, which identifies the language of each version of the figure"
+msgstr "{element} está dentro de <fig-group> e não tem o atributo {attribute}, que identifica o idioma de cada versão da figura"
+
+#: packtools/sps/validation/fig.py
+#, python-brace-format
+msgid "{element} has no <fig>, but documents of type {article_type} usually have figures"
+msgstr "{element} não tem <fig>, mas documentos do tipo {article_type} costumam ter figuras"
+
+#: packtools/sps/validation/fig.py
+#, python-brace-format
+msgid "If the document has figures, identify each one with <fig>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Se o documento tem figuras, identifique cada uma com <fig>. Se não tem, verifique se article-type=\"{article_type}\" está correto"
+
 #: packtools/sps/validation/visual_resource_base.py
 #, python-brace-format
 msgid "In {element}, the file \"{value}\" does not have an accepted extension"

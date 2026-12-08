@@ -6,7 +6,7 @@ from lxml import etree
 from packtools.sps import i18n
 from packtools.sps.validation.aff import AffiliationValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
-from packtools.sps.validation.fig import FigValidation
+from packtools.sps.validation.fig import ArticleFigValidation
 from packtools.sps.validation.references import ReferenceValidation
 from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.supplementary_material import (
@@ -333,10 +333,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
     def test_observed_messages_are_localized_and_keep_technical_tokens(self):
         expectations = {
             "pt_BR": {
-                "fig": (
-                    "Nenhuma descrição de acessibilidade foi encontrada; "
-                    "esperado <alt-text> ou <long-desc>"
-                ),
+                "fig": 'Linha 1: <fig id="f1"> não tem <graphic>',
                 "url": "O URL ftp://example.org/file deve começar com http:// ou https://",
                 "title": (
                     "O atributo @xlink:title é obrigatório quando o texto "
@@ -345,10 +342,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                 "inline": "Linha 4: <inline-supplementary-material> não é permitido",
             },
             "es": {
-                "fig": (
-                    "No se encontró ninguna descripción de accesibilidad; "
-                    "se esperaba <alt-text> o <long-desc>"
-                ),
+                "fig": 'Línea 1: <fig id="f1"> no tiene <graphic>',
                 "url": (
                     "La URL ftp://example.org/file debe comenzar con "
                     "http:// o https://"
@@ -360,6 +354,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                 "inline": "Línea 4: <inline-supplementary-material> no está permitido",
             },
         }
+        fig_xml = etree.fromstring('<article><body><fig id="f1"/></body></article>')
         ext_link_xml = etree.fromstring(
             """
             <article xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -388,14 +383,11 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     i18n.set_locale(locale)
                     ext_link_validator = ExtLinkValidation(ext_link_xml)
                     return {
-                        "fig": FigValidation(
-                            {
-                                "parent": "article",
-                                "graphic_alt_text": None,
-                                "graphic_long_desc": None,
-                            },
-                            {"accessibility_error_level": "WARNING"},
-                        ).validate_accessibility(),
+                        "fig": [
+                            item
+                            for item in ArticleFigValidation(fig_xml).validate()
+                            if item["title"] == "<graphic>"
+                        ][0],
                         "url": next(
                             ext_link_validator.validate_xlink_href_format()
                         ),
@@ -417,7 +409,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     self.assertNotIn("None", render_message(result))
 
                 self.assertEqual(
-                    "<alt-text> or <long-desc>",
+                    "<graphic>",
                     results["fig"]["expected_value"],
                 )
                 self.assertEqual(
