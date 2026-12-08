@@ -8,8 +8,8 @@ conforme o tipo do documento (``article-types``): se a declaração é
 obrigatória (``required``), opcional (``optional``) ou não esperada
 (``unexpected``); e, em cada declaração, o valor de ``@specific-use``.
 
-A seção sem a declaração também é cobrada em ``sec.py``
-(``validate_data_availability_presence``).
+A falta da declaração é informada só por este módulo: o ``sec.py``
+refatorado (#1583) não tem mais essa verificação.
 """
 
 from packtools.sps.validation import checks
