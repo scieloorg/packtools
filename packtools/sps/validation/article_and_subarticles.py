@@ -196,6 +196,17 @@ class ArticleTypeValidation:
         )
 
 
+ARTICLE_ORDER = re.compile(r"[0-9]{1,5}")
+
+
+def is_article_order(value):
+    """
+    Ordem do artigo no sumário: de 1 a 99999, com até 5 dígitos de 0 a 9
+    (``isdigit`` aceitaria "²", que ``int`` não converte).
+    """
+    return bool(ARTICLE_ORDER.fullmatch(value)) and int(value) > 0
+
+
 class ArticleIdValidation:
     """Ordem do artigo no sumário: ``<article-id pub-id-type="other">``."""
 
@@ -211,13 +222,16 @@ class ArticleIdValidation:
             response = checks.valid_format(
                 node,
                 None,
-                lambda value: value.isdigit() and len(value) <= 5 and 0 < int(value),
+                is_article_order,
                 self.params["id_other_error_level"],
                 expected_format="a number from 1 to 99999, with up to 5 digits",
                 example='<article-id pub-id-type="other">00012</article-id>',
                 title="table of contents article order",
                 item="article-id",
                 sub_item='@pub-id-type="other"',
+                # a descrição do formato faz parte das mensagens traduzidas
+                problem=N_('The content "{value}" of {element} is not a number from 1 to 99999, with up to 5 digits'),
+                advice=N_('Correct "{value}" with a number from 1 to 99999, with up to 5 digits. Example: {example}'),
             )
             if response:
                 yield response
