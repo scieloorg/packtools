@@ -2354,6 +2354,173 @@ msgstr "Remova {element} de cada <list-item> e indique o tipo de marcador em @li
 msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
 msgstr "Escreva o conteúdo do item em <p>, dentro de {element}, ou remova o {element} vazio"
 
+#: packtools/sps/validation/visual_resource_base.py
+#, python-brace-format
+msgid "In {element}, the file \"{value}\" does not have an accepted extension"
+msgstr "Em {element}, o arquivo \"{value}\" não tem uma extensão aceita"
+
+#: packtools/sps/validation/visual_resource_base.py
+#, python-brace-format
+msgid "Use a file with one of the accepted extensions ({format}) and write its name with the extension in {attribute}. Example: {example}"
+msgstr "Use um arquivo com uma das extensões aceitas ({format}) e escreva o nome dele com a extensão em {attribute}. Exemplo: {example}"
+
+#: packtools/sps/validation/graphic.py
+#, python-brace-format
+msgid "{element} uses the SVG file \"{value}\", but SVG files are accepted only inside <alternatives>"
+msgstr "{element} usa o arquivo SVG \"{value}\", mas arquivos SVG só são aceitos dentro de <alternatives>"
+
+#: packtools/sps/validation/graphic.py
+#, python-brace-format
+msgid "Put {element} inside <alternatives>, together with the same image in another format, or convert the file to one of these formats: {formats}"
+msgstr "Coloque {element} dentro de <alternatives>, junto com a mesma imagem em outro formato, ou converta o arquivo para um destes formatos: {formats}"
+
+#: packtools/sps/validation/media.py
+#, python-brace-format
+msgid "In {element}, the file type mimetype=\"{mimetype}\" mime-subtype=\"{mime_subtype}\" is not accepted"
+msgstr "Em {element}, o tipo de arquivo mimetype=\"{mimetype}\" mime-subtype=\"{mime_subtype}\" não é aceito"
+
+#: packtools/sps/validation/media.py
+#, python-brace-format
+msgid "Fill in @mimetype and @mime-subtype with one of the accepted combinations (mimetype/mime-subtype): {allowed}. Example: {example}"
+msgstr "Preencha @mimetype e @mime-subtype com uma das combinações aceitas (mimetype/mime-subtype): {allowed}. Exemplo: {example}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} does not have <media> or <graphic> to indicate the file of the material"
+msgstr "{element} não tem <media> nem <graphic> para indicar o arquivo do material"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Add <graphic xlink:href=\"image.jpg\"/> (for images) or <media xlink:href=\"file.pdf\"/> (for other files) inside {element}"
+msgstr "Acrescente <graphic xlink:href=\"image.jpg\"/> (para imagens) ou <media xlink:href=\"file.pdf\"/> (para outros arquivos) dentro de {element}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} contains <supplementary-material>, but its sec-type is \"{value}\""
+msgstr "{element} contém <supplementary-material>, mas o sec-type é \"{value}\""
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Use sec-type=\"supplementary-material\" in {element}"
+msgstr "Use sec-type=\"supplementary-material\" em {element}"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} is inside {container}, where it is not allowed"
+msgstr "{element} está dentro de {container}, onde não é permitido"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Move {element} out of {container}, to a section with sec-type=\"supplementary-material\" at the end of <body> or in <back>"
+msgstr "Mova {element} para fora de {container}, para uma seção com sec-type=\"supplementary-material\" no fim de <body> ou em <back>"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} is not allowed"
+msgstr "{element} não é permitido"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Remove {element}. Identify the material with <supplementary-material id=\"suppl1\"> in a section with sec-type=\"supplementary-material\" and cite it with <xref ref-type=\"supplementary-material\" rid=\"suppl1\">"
+msgstr "Remova {element}. Identifique o material com <supplementary-material id=\"suppl1\"> em uma seção com sec-type=\"supplementary-material\" e cite-o com <xref ref-type=\"supplementary-material\" rid=\"suppl1\">"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "{element} must be the last section of <body> or be inside <back>"
+msgstr "{element} deve ser a última seção de <body> ou estar dentro de <back>"
+
+#: packtools/sps/validation/supplementary_material.py
+#, python-brace-format
+msgid "Move {element} to the end of <body>, after the other sections, or into <back>"
+msgstr "Mova {element} para o fim de <body>, depois das outras seções, ou para dentro de <back>"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tem o atributo {attribute} sem valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Preencha o valor de {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Preencha o valor de {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escreva o conteúdo de {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is directly inside <table>, outside <thead> and <tbody>"
+msgstr "{element} está diretamente dentro de <table>, fora de <thead> e <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Put the header rows (<tr> with <th>) inside <thead> and the other rows (<tr> with <td>) inside <tbody>"
+msgstr "Coloque as linhas de cabeçalho (<tr> com <th>) dentro de <thead> e as demais linhas (<tr> com <td>) dentro de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <thead>"
+msgstr "{element} está fora de <thead>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <th> only in the header rows, inside <thead>. In the other rows, replace <th> with <td>"
+msgstr "Use <th> apenas nas linhas de cabeçalho, dentro de <thead>. Nas demais linhas, substitua <th> por <td>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} is outside <tbody>"
+msgstr "{element} está fora de <tbody>"
+
+#: packtools/sps/validation/tablewrap.py
+msgid "Use <td> only in the body rows, inside <tbody>. In the header rows, inside <thead>, replace <td> with <th>"
+msgstr "Use <td> apenas nas linhas do corpo, dentro de <tbody>. Nas linhas de cabeçalho, dentro de <thead>, substitua <td> por <th>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put the body rows of the table (<tr> with <td>) inside <tbody>, in {element}"
+msgstr "Coloque as linhas do corpo da tabela (<tr> com <td>) dentro de <tbody>, em {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} and <table> are both in {container}, but they are versions of the same table and must be inside <alternatives>"
+msgstr "{element} e <table> estão ambos em {container}, mas são versões da mesma tabela e devem estar dentro de <alternatives>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Put <table> and {element} inside <alternatives>, in {container}"
+msgstr "Coloque <table> e {element} dentro de <alternatives>, em {container}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} does not have <label> nor <caption> with <title>"
+msgstr "{element} não tem <label> nem <caption> com <title>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table number in <label> and/or the table title in <caption><title>, inside {element}. Example: <label>Table 1</label><caption><title>Title</title></caption>"
+msgstr "Acrescente o número da tabela em <label> e/ou o título da tabela em <caption><title>, dentro de {element}. Exemplo: <label>Table 1</label><caption><title>Title</title></caption>"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "Add the table coded as <table> (with <thead> and <tbody>) inside {element}"
+msgstr "Acrescente a tabela codificada como <table> (com <thead> e <tbody>) dentro de {element}"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "{element} has no <table-wrap>, but documents of type {article_type} usually have tables"
+msgstr "{element} não tem <table-wrap>, mas documentos do tipo {article_type} costumam ter tabelas"
+
+#: packtools/sps/validation/tablewrap.py
+#, python-brace-format
+msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Se o documento tem tabelas, identifique cada uma com <table-wrap>. Se não tem, verifique se article-type=\"{article_type}\" está correto"
+
 #: packtools/sps/validation/accessibility_data.py
 #, python-brace-format
 msgid "{element} does not have <alt-text>, a short description of the image for people who cannot see it"
