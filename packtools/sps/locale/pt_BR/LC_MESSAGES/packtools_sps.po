@@ -2371,15 +2371,5 @@ msgstr "O texto \"{text}\" de {element} é genérico e não diz para onde o link
 
 #: packtools/sps/validation/ext_link.py
 #, python-brace-format
-msgid "Replace \"{text}\" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"SciELO Brazil website\">{text}</ext-link>"
-msgstr "Substitua \"{text}\" por um texto que descreva o destino do link, ou descreva-o em @xlink:title. Exemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"Site da SciELO Brasil\">{text}</ext-link>"
-
-#: packtools/sps/validation/ext_link.py
-#, python-brace-format
-msgid "The text of {element} is the URL itself, which does not say where the link leads"
-msgstr "O texto de {element} é a própria URL, que não diz para onde o link leva"
-
-#: packtools/sps/validation/ext_link.py
-#, python-brace-format
-msgid "Add @xlink:title describing the destination of the link. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"SciELO Brazil website\">{href}</ext-link>"
-msgstr "Acrescente @xlink:title descrevendo o destino do link. Exemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"Site da SciELO Brasil\">{href}</ext-link>"
+msgid "Replace \"{text}\" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"description of the link destination\">{text}</ext-link>"
+msgstr "Substitua \"{text}\" por um texto que descreva o destino do link, ou descreva-o em @xlink:title. Exemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"descrição do destino do link\">{text}</ext-link>"
