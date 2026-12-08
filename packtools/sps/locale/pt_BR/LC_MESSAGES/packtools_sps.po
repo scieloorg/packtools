@@ -2139,3 +2139,41 @@ msgstr "{element} indica a licença \"{code}\", que não foi comparada com a lic
 #, python-brace-format
 msgid "Check that \"{code}\" is the license adopted by the journal"
 msgstr "Verifique se \"{code}\" é a licença adotada pelo periódico"
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "{element} identifies a reviewed book, but the document {document} is of type {article_type}, not book-review"
+msgstr "{element} identifica um livro resenhado, mas o documento {document} é do tipo {article_type}, e não book-review"
+
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "If the document is a book review, use article-type=\"book-review\" in {document}. Otherwise, remove {element}"
+msgstr "Se o documento é uma resenha, use article-type=\"book-review\" em {document}. Se não é, remova {element}"
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} a {element} com um dos valores: {allowed}. Exemplo: {example}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} has {count} <list-item>, but a list must have at least {min_items}"
+msgstr "{element} tem {count} <list-item>, mas uma lista deve ter pelo menos {min_items}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Put each item of the list in its own <list-item>, inside {element}. If the content is not a list, remove <list> and keep the content in a paragraph (<p>)"
+msgstr "Coloque cada item da lista em seu próprio <list-item>, dentro de {element}. Se o conteúdo não for uma lista, remova <list> e mantenha o conteúdo em um parágrafo (<p>)"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} is not used in <list-item>: the numbers, letters or bullets of the list are generated from @list-type"
+msgstr "{element} não é usado em <list-item>: os números, letras ou marcadores da lista são gerados a partir de @list-type"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Remove {element} from each <list-item> and indicate the type of marker in @list-type of {container} ({allowed})"
+msgstr "Remova {element} de cada <list-item> e indique o tipo de marcador em @list-type de {container} ({allowed})"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
+msgstr "Escreva o conteúdo do item em <p>, dentro de {element}, ou remova o {element} vazio"
