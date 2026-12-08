@@ -7,7 +7,8 @@ Percorre os ``<contrib>`` de ``<article-meta>`` (artigo) e de ``<front-stub>``
 ``<anonymous/>``), os ``<role>`` (``@specific-use`` e URI CRediT), o ORCID
 (formato, registro) e a afiliação. Em cada documento, valida também o
 ``@content-type`` de ``<contrib-group>`` (``collab-list``), a presença de
-autor e o uso consistente da taxonomia CRediT. No XML todo, valida o ORCID
+autor e o uso consistente da taxonomia CRediT; entre o documento e cada
+tradução dele, o uso da taxonomia CRediT. No XML todo, valida o ORCID
 atribuído a pessoas diferentes e o ``@id``/``@rid`` de ``<contrib>`` de
 ``<sub-article>`` repetido do artigo.
 """
@@ -17,6 +18,7 @@ import re
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import (
+    XML_LANG,
     article_type,
     document_of,
     documents,
@@ -25,6 +27,7 @@ from packtools.sps.validation.xml_node import (
     node_text,
     root_of,
     start_tag,
+    translations,
 )
 
 ORCID_BLOCKS = re.compile(r"^[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}-[0-9a-zA-Z]{4}$")
@@ -716,6 +719,90 @@ def validate_document_credit_taxonomy_is_consistent(document, rules):
 
 
 # ---------------------------------------------------------------------------
+# original x tradução
+# ---------------------------------------------------------------------------
+
+# Problema e orientação quando só uma das versões (original ou tradução) usa a
+# taxonomia CRediT; a chave é a versão em que falta a marcação.
+CREDIT_MISSING_IN_VERSION = {
+    "original": (
+        N_("The contributors of the original ({lang}) do not use the CRediT taxonomy in <role>, but those of the translation ({other_lang}) use it (line {lines})"),
+        N_("Use the CRediT taxonomy in the original ({lang}) as in the translation ({other_lang}): add to each <role> of the original the @content-type with the URI of the corresponding CRediT term. Example: {example}"),
+    ),
+    "translation": (
+        N_("The contributors of the translation ({lang}) do not use the CRediT taxonomy in <role>, but those of the original ({other_lang}) use it (line {lines})"),
+        N_("Use the CRediT taxonomy in the translation ({lang}) as in the original ({other_lang}): add to each <role> of the translation the @content-type with the URI of the corresponding CRediT term. Example: {example}"),
+    ),
+}
+
+
+def _roles(document):
+    """``<role>`` dos contribuidores identificados (sem ``<anonymous/>``)."""
+    return [
+        role
+        for contrib in contribs(document)
+        if contrib.find("anonymous") is None
+        for role in contrib.findall("role")
+    ]
+
+
+def validate_translation_credit_is_consistent(original, translation, rules):
+    """
+    O original e a tradução usam (ou não) a taxonomia CRediT do mesmo jeito.
+    Só compara quando os contribuidores das duas versões têm ``<role>``. O
+    resultado aponta a versão em que falta a marcação.
+    """
+    original_roles = _roles(original)
+    translation_roles = _roles(translation)
+    if not original_roles or not translation_roles:
+        return None
+    original_credit = [role for role in original_roles if role.get("content-type")]
+    translation_credit = [role for role in translation_roles if role.get("content-type")]
+    langs = {"original": original.get(XML_LANG), "translation": translation.get(XML_LANG)}
+    missing = None
+    if original_credit and not translation_credit:
+        missing, node, other = "translation", translation_roles[0], original_credit[0]
+    elif translation_credit and not original_credit:
+        missing, node, other = "original", original_roles[0], translation_credit[0]
+    else:
+        node, other = translation_roles[0], original_roles[0]
+    other_version = "original" if missing == "translation" else "translation"
+    problem, advice = CREDIT_MISSING_IN_VERSION[missing or "translation"]
+    return result(
+        node,
+        title="CRediT taxonomy consistency - translation",
+        item="role",
+        sub_item="@content-type",
+        validation_type="consistency",
+        is_valid=missing is None,
+        error_level=rules["credit_consistency_error_level"],
+        problem=problem,
+        advice=advice,
+        params={
+            "lang": langs[missing] if missing else langs["translation"],
+            "other_lang": langs[other_version] if missing else langs["original"],
+            "lines": other.sourceline,
+            "example": ROLE_EXAMPLE,
+        },
+        expected="CRediT in the original and in the translation, or in neither",
+        obtained=f"CRediT missing in the {missing}" if missing else None,
+        related=[other],
+    )
+
+
+def validate_translations_credit(document, rules):
+    """
+    Compara o uso da taxonomia CRediT entre o documento e cada tradução dele.
+    Pareceres (e outros ``<sub-article>``) são comparados com as suas
+    próprias traduções, não com o artigo.
+    """
+    for translation in translations(document):
+        response = validate_translation_credit_is_consistent(document, translation, rules)
+        if response:
+            yield response
+
+
+# ---------------------------------------------------------------------------
 # XML
 # ---------------------------------------------------------------------------
 
@@ -843,5 +930,7 @@ class XMLContribsValidation:
             if response:
                 yield response
             yield from validate_document_credit_taxonomy_is_consistent(doc, self.params)
+            if not is_translation(doc):
+                yield from validate_translations_credit(doc, self.params)
         yield from validate_sub_article_contrib_ids_are_unique(self.xmltree, self.params)
         yield from validate_orcid_is_unique(self.xmltree, self.params)
