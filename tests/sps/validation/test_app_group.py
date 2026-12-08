@@ -49,6 +49,23 @@ class AppTest(unittest.TestCase):
         self.assertEqual('Line 3: <app id="app1"> does not have <label>', results[0]["message"])
         self.assertEqual('Add <label>Appendix 1</label> inside <app id="app1">', results[0]["advice"])
 
+    def test_empty_label(self):
+        # XML da revisão do #1576
+        results = problems(validate('<app-group>\n<app id="app1"><label/><p>...</p></app></app-group>'))
+        self.assertEqual(1, len(results))
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("<app> <label> element", results[0]["title"])
+        self.assertEqual("/article/back/app-group/app/label", results[0]["xpath"])
+        self.assertEqual(4, results[0]["line"])
+        self.assertEqual("Line 4: <label> is empty", results[0]["message"])
+        self.assertEqual(
+            "Write the content of <label>. Example: <label>Appendix 1</label>", results[0]["advice"]
+        )
+
+    def test_blank_label(self):
+        results = problems(validate('<app-group><app id="app1"><label>  </label></app></app-group>'))
+        self.assertEqual(["Line 3: <label> is empty"], [r["message"] for r in results])
+
     def test_missing_id_and_label_has_no_none_in_message(self):
         results = problems(validate("<app-group><app><p>Text</p></app></app-group>"))
         self.assertEqual(2, len(results))
