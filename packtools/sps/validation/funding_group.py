@@ -198,7 +198,7 @@ def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     for number, nodes in missing.values():
         yield result(
             nodes[0],
-            title="award-id",
+            title="contract number in <award-id>",
             item="award-group",
             sub_item="award-id",
             validation_type="exist",
@@ -385,7 +385,7 @@ def validate_funding_statement_matches_ack_or_funding_note(funding_group, rules)
     found = found_funding_texts(document)
     return result(
         statement,
-        title="funding-statement",
+        title="<funding-statement> matches ack or funding note",
         item="funding-statement",
         validation_type="match",
         is_valid=bool(matches),
