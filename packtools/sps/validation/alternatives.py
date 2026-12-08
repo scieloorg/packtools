@@ -215,9 +215,14 @@ def validate_alternatives_graphic_has_no_alt_text_or_long_desc(graphic, rules):
     """
     Em tabelas e fórmulas, o ``<graphic>`` de ``<alternatives>`` não precisa
     de ``<alt-text>`` nem ``<long-desc>``: a versão codificada já é acessível.
+    Só se aplica quando a versão codificada está presente no mesmo
+    ``<alternatives>``; sem ela, a imagem é a única versão e a descrição é
+    necessária (a falta da versão codificada é apontada em
+    ``validate_alternatives_has_coded_version_and_graphic``).
     """
     alternatives = graphic.getparent()
-    if not _coded_versions(alternatives, rules):
+    coded = _coded_versions(alternatives, rules)
+    if not coded or not any(name(child) in coded for child in _children(alternatives)):
         return
     for description in ("alt-text", "long-desc"):
         yield from checks.forbidden(
