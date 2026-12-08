@@ -338,9 +338,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     'xlink:href="ftp://example.org/file"> é genérico e não diz '
                     "para onde o link leva"
                 ),
-                "inline": (
-                    "O elemento <inline-supplementary-material> não é permitido"
-                ),
+                "inline": "Linha 4: <inline-supplementary-material> não é permitido",
             },
             "es": {
                 "fig": 'Línea 1: <fig id="f1"> no tiene <graphic>',
@@ -354,9 +352,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     'xlink:href="ftp://example.org/file"> es genérico y no dice '
                     "adónde lleva el enlace"
                 ),
-                "inline": (
-                    "El elemento <inline-supplementary-material> no está permitido"
-                ),
+                "inline": "Línea 4: <inline-supplementary-material> no está permitido",
             },
         }
         fig_xml = etree.fromstring('<article><body><fig id="f1"/></body></article>')
@@ -398,10 +394,12 @@ class I18nMessageRenderingTest(unittest.TestCase):
                         ][0],
                         "url": ext_links["@xlink:href URL format"],
                         "title": ext_links["descriptive link text"],
-                        "inline": XmlSupplementaryMaterialValidation(
-                            inline_xml,
-                            {"inline_error_level": "CRITICAL"},
-                        ).validate_prohibited_inline(),
+                        "inline": next(
+                            XmlSupplementaryMaterialValidation(
+                                inline_xml,
+                                {"inline_error_level": "CRITICAL"},
+                            ).validate_prohibited_inline()
+                        ),
                     }
 
                 results = Context().run(validate)
