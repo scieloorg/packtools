@@ -2609,3 +2609,33 @@ msgstr "El @rid de {element} en {document} repite un valor ya usado en el artíc
 #, python-brace-format
 msgid "Use another value, for example \"{example}\""
 msgstr "Use otro valor, por ejemplo \"{example}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The contributors of the original ({lang}) do not use the CRediT taxonomy in <role>, but those of the translation ({other_lang}) use it (line {lines})"
+msgstr "Los contribuyentes del original ({lang}) no usan la taxonomía CRediT en <role>, pero los de la traducción ({other_lang}) sí la usan (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in the original ({lang}) as in the translation ({other_lang}): add to each <role> of the original the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT en el original ({lang}) como en la traducción ({other_lang}): agregue a cada <role> del original el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The contributors of the translation ({lang}) do not use the CRediT taxonomy in <role>, but those of the original ({other_lang}) use it (line {lines})"
+msgstr "Los contribuyentes de la traducción ({lang}) no usan la taxonomía CRediT en <role>, pero los del original ({other_lang}) sí la usan (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in the translation ({lang}) as in the original ({other_lang}): add to each <role> of the translation the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT en la traducción ({lang}) como en el original ({other_lang}): agregue a cada <role> de la traducción el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has different CRediT terms in the original ({original_lang}, line {lines}) and in the translation ({lang}). Only in the original: {only_original}. Only in the translation: {only_translation}"
+msgstr "{contrib} tiene términos CRediT diferentes en el original ({original_lang}, línea {lines}) y en la traducción ({lang}). Solo en el original: {only_original}. Solo en la traducción: {only_translation}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Check the roles of {contrib} and use the same CRediT terms (@content-type of <role>) in the original and in the translation"
+msgstr "Verifique las funciones de {contrib} y use los mismos términos CRediT (@content-type de <role>) en el original y en la traducción"
