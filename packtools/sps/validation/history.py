@@ -5,7 +5,9 @@ Em cada documento (``<article-meta>`` do artigo e ``<front-stub>`` de cada
 ``<sub-article>``/``<response>``):
 
 - no máximo um ``<history>``;
-- ``@date-type`` presente, com valor permitido e sem repetição;
+- ``@date-type`` presente, com valor permitido e sem repetição (exceto os
+  de ``review_round_events``: cada rodada de revisão tem seu
+  ``rev-request``/``rev-recd``);
 - ``<year>`` em toda data; dia, mês e ano nas datas de
   ``complete_date_required_types``; formato das partes e data existente
   (``dates.validate_date_parts_format_and_value``);
@@ -18,7 +20,8 @@ Em cada documento (``<article-meta>`` do artigo e ``<front-stub>`` de cada
   publicação; as demais até a data limite (``limit_date`` ou hoje mais
   ``limit_date_tolerance_days`` dias);
 - eventos em ordem cronológica (``pre_pub_ordered_events`` seguido de
-  ``pos_pub_ordered_events``).
+  ``pos_pub_ordered_events``); as rodadas de revisão
+  (``review_round_events``, na ordem do XML) seguem uma após a outra.
 
 ``<pub-date>`` é validado em ``dates.py``.
 """
@@ -124,6 +127,8 @@ DEFAULT_RULES = {
     "pos_pub_ordered_events": [
         "pub", "resubmitted", "corrected", "expression-of-concern", "retracted",
     ],
+    # eventos que se repetem a cada rodada de revisão, na ordem da rodada
+    "review_round_events": ["rev-request", "rev-recd"],
     "limit_date": None,
     "limit_date_tolerance_days": 60,
     "today": None,
@@ -320,14 +325,38 @@ def validate_history_has_required_dates(document, dates, rules):
         )
 
 
+def _event_positions(dates, order, rules):
+    """
+    Retorna ``[(posição, data, nó)]`` dos eventos com data válida.
+    ``posição`` é ``(índice em order, rodada, índice em order)``: os eventos
+    de ``review_round_events`` ficam no lugar do primeiro deles em ``order``
+    e a n-ésima ocorrência de cada um pertence à rodada n, de modo que
+    ``rev-request`` 1 < ``rev-recd`` 1 < ``rev-request`` 2 < ``rev-recd`` 2.
+    """
+    round_events = [event for event in rules["review_round_events"] if event in order]
+    round_place = min((order.index(event) for event in round_events), default=None)
+    rounds = {}
+    events = []
+    for node in dates:
+        date_type = node.get("date-type")
+        value = date_value(node)
+        if date_type not in order or not value:
+            continue
+        index = order.index(date_type)
+        if date_type in round_events:
+            number = rounds.get(date_type, 0)
+            rounds[date_type] = number + 1
+            position = (round_place, number, index)
+        else:
+            position = (index, 0, index)
+        events.append((position, value, node))
+    return events
+
+
 def validate_history_dates_are_chronological(history, dates, rules):
     """Os eventos devem seguir a ordem cronológica esperada."""
     order = rules["pre_pub_ordered_events"] + rules["pos_pub_ordered_events"]
-    events = [
-        (order.index(node.get("date-type")), date_value(node), node)
-        for node in dates
-        if node.get("date-type") in order and date_value(node)
-    ]
+    events = _event_positions(dates, order, rules)
     if len(events) < 2:
         return
     problems = 0
@@ -335,6 +364,12 @@ def validate_history_dates_are_chronological(history, dates, rules):
         for other_index, other_value, other in events:
             if other_index < index and other_value > value:
                 problems += 1
+                problem = N_('The date {date} of {element} is earlier than {other_date} of <date date-type="{other_type}">, but "{other_type}" comes before "{date_type}"')
+                advice = N_("Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}")
+                if other_index[1] < index[1] and other_index[0] == index[0]:
+                    # rodadas de revisão diferentes
+                    problem = N_('The date {date} of {element} (review round {round}) is earlier than {other_date} of <date date-type="{other_type}"> (review round {other_round}), but review round {other_round} comes before review round {round}')
+                    advice = N_("Check the dates of {element} and <date date-type=\"{other_type}\">. Each review round ({round_events}) comes after the previous one")
                 yield result(
                     node,
                     title="ordered events",
@@ -345,10 +380,13 @@ def validate_history_dates_are_chronological(history, dates, rules):
                     error_level=rules["history_order_error_level"],
                     expected=", ".join(order),
                     obtained=value.isoformat(),
-                    problem=N_('The date {date} of {element} is earlier than {other_date} of <date date-type="{other_type}">, but "{other_type}" comes before "{date_type}"'),
-                    advice=N_("Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}"),
+                    problem=problem,
+                    advice=advice,
                     params={
                         "date": value.isoformat(),
+                        "round": index[1] + 1,
+                        "other_round": other_index[1] + 1,
+                        "round_events": ", ".join(rules["review_round_events"]),
                         "other_date": other_value.isoformat(),
                         "other_type": other.get("date-type"),
                         "date_type": node.get("date-type"),
@@ -379,9 +417,12 @@ def validate_history_occurs_at_most_once(meta, rules):
 
 
 def validate_date_type_is_unique(dates, rules):
-    """Cada ``@date-type`` aparece uma só vez em ``<history>``."""
+    """
+    Cada ``@date-type`` aparece uma só vez em ``<history>``, exceto os de
+    ``review_round_events``, que se repetem a cada rodada de revisão.
+    """
     yield from checks.unique(
-        dates,
+        [node for node in dates if node.get("date-type") not in rules["review_round_events"]],
         lambda node: node.get("date-type"),
         rules["date_type_uniqueness_error_level"],
         label="date-type",
