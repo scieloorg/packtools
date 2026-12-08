@@ -60,6 +60,37 @@ class SupplementaryMaterialTest(unittest.TestCase):
             results[1]["advice"],
         )
 
+    def test_empty_label(self):
+        results = problems(
+            validate(
+                '<supplementary-material id="s1">\n<label/>\n'
+                '<media mimetype="application" mime-subtype="pdf" xlink:href="a-s1.pdf"/>'
+                "</supplementary-material>\n"
+            )
+        )
+        self.assertEqual(["<label>"], [r["title"] for r in results])
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(4, results[0]["line"])
+        self.assertEqual("Line 4: <label> is empty", results[0]["message"])
+        self.assertEqual(
+            "Write the content of <label>. Example: <label>Supplementary Material 1</label>",
+            results[0]["advice"],
+        )
+
+    def test_id_with_no_value(self):
+        results = problems(
+            validate(
+                '<supplementary-material id=""><label>1</label>'
+                '<media mimetype="application" mime-subtype="pdf" xlink:href="a-s1.pdf"/>'
+                "</supplementary-material>\n"
+            )
+        )
+        self.assertEqual(["@id"], [r["title"] for r in results])
+        self.assertEqual(
+            'Line 3: <supplementary-material id=""> has the attribute @id with no value',
+            results[0]["message"],
+        )
+
     def test_sec_type(self):
         result = problems(validate(f'<sec sec-type="methods">\n{SUPP}</sec>'))[0]
         self.assertEqual("@sec-type", result["title"])

@@ -56,6 +56,7 @@ def validate_supplementary_material_has_label(supp, rules):
         "label",
         rules["label_error_level"],
         example="<label>Supplementary Material 1</label>",
+        require_content=True,
     )
 
 

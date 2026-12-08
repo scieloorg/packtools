@@ -135,6 +135,124 @@ class PresenceTest(BaseTest):
         self.assertEqual("/article/body/fig[2]/graphic", response["xpath"])
 
 
+class EmptyTest(unittest.TestCase):
+    XML = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
+<body>
+<fig id=""><label/></fig>
+<fig id=" "><label>  </label></fig>
+<fig id="f3"><label/><label>Fig 3</label><graphic xlink:href=""/></fig>
+<fig id="f4"><graphic xlink:href="a.jpg"/></fig>
+</body>
+</article>
+"""
+
+    def setUp(self):
+        self.figs = etree.fromstring(self.XML).findall(".//fig")
+
+    def test_attribute_with_no_value(self):
+        response = checks.required_attribute(
+            self.figs[0], "id", "CRITICAL", example='<fig id="f1">'
+        )
+        self.assertEqual("CRITICAL", response["response"])
+        self.assertEqual("", response["got_value"])
+        self.assertEqual(3, response["line"])
+        self.assertEqual(
+            'Line 3: <fig id=""> has the attribute @id with no value',
+            response["message"],
+        )
+        self.assertEqual(
+            'Fill in the value of @id in <fig id="">. Example: <fig id="f1">',
+            response["advice"],
+        )
+
+    def test_attribute_with_only_spaces(self):
+        response = checks.required_attribute(self.figs[1], "id", "CRITICAL")
+        self.assertEqual("CRITICAL", response["response"])
+        self.assertEqual(
+            'Fill in the value of @id in <fig id=" ">', response["advice"]
+        )
+
+    def test_attribute_with_prefix_and_no_value(self):
+        graphic = self.figs[2].find("graphic")
+        response = checks.required_attribute(graphic, "xlink:href", "CRITICAL")
+        self.assertEqual("CRITICAL", response["response"])
+        self.assertEqual(
+            'Line 5: <graphic xlink:href=""> has the attribute @xlink:href with no value',
+            response["message"],
+        )
+
+    def test_empty_element_points_to_it(self):
+        response = checks.required_element(
+            self.figs[0], "label", "CRITICAL", example="<label>Figure 1</label>",
+            require_content=True,
+        )
+        self.assertEqual("CRITICAL", response["response"])
+        self.assertEqual("/article/body/fig[1]/label", response["xpath"])
+        self.assertEqual("<label>", response["got_value"])
+        self.assertEqual("Line 3: <label> is empty", response["message"])
+        self.assertEqual(
+            "Write the content of <label>. Example: <label>Figure 1</label>",
+            response["advice"],
+        )
+
+    def test_element_with_only_spaces_is_empty(self):
+        response = checks.required_element(
+            self.figs[1], "label", "CRITICAL", require_content=True
+        )
+        self.assertEqual("CRITICAL", response["response"])
+        self.assertEqual("Line 4: <label> is empty", response["message"])
+
+    def test_element_with_content_after_empty_one_is_valid(self):
+        response = checks.required_element(
+            self.figs[2], "label", "CRITICAL", require_content=True
+        )
+        self.assertEqual("OK", response["response"])
+        self.assertEqual("/article/body/fig[3]/label[2]", response["xpath"])
+
+    def test_element_with_attributes_only_is_not_empty(self):
+        response = checks.required_element(
+            self.figs[3], "graphic", "CRITICAL", require_content=True
+        )
+        self.assertEqual("OK", response["response"])
+
+    def test_empty_element_accepted_without_require_content(self):
+        response = checks.required_element(self.figs[0], "label", "CRITICAL")
+        self.assertEqual("OK", response["response"])
+
+    def test_messages_translated(self):
+        expected = {
+            "pt_BR": (
+                'Linha 3: <fig id=""> tem o atributo @id sem valor',
+                'Preencha o valor de @id em <fig id="">',
+                "Linha 3: <label> está vazio",
+                "Escreva o conteúdo de <label>. Exemplo: <label>",
+            ),
+            "es": (
+                'Línea 3: <fig id=""> tiene el atributo @id sin valor',
+                'Complete el valor de @id en <fig id="">',
+                "Línea 3: <label> está vacío",
+                "Escriba el contenido de <label>. Ejemplo: <label>",
+            ),
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return (
+                        checks.required_attribute(self.figs[0], "id", "CRITICAL"),
+                        checks.required_element(
+                            self.figs[0], "label", "CRITICAL", require_content=True
+                        ),
+                    )
+
+                attr, elem = Context().run(validate)
+                self.assertEqual(
+                    texts,
+                    (attr["message"], attr["advice"], elem["message"], elem["advice"]),
+                )
+
+
 class ValueTest(BaseTest):
     def test_allowed_value(self):
         response = checks.allowed_value(

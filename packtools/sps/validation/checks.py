@@ -16,6 +16,8 @@ Todas aceitam, além dos argumentos próprios:
 - ``data``: dados informados no resultado.
 """
 
+from lxml import etree
+
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import (
     NAMESPACES,
@@ -45,6 +47,13 @@ def _get_value(node, attribute):
     return node_text(node)
 
 
+def _is_empty(node):
+    """O nó não tem texto (só espaços), filhos nem atributos."""
+    if not isinstance(node, etree._Element):
+        return not str(node).strip()
+    return not (len(node) or node.attrib or node_text(node))
+
+
 def _lines(nodes):
     return ", ".join(str(node.sourceline) for node in nodes)
 
@@ -57,6 +66,21 @@ def _lines(nodes):
 def required_attribute(node, attribute, error_level, *, example=None, **overrides):
     """O atributo ``attribute`` é obrigatório em ``node``."""
     value = get_attribute(node, attribute)
+    empty = value is not None and not value.strip()
+    if empty:
+        problem = N_("{element} has the attribute {attribute} with no value")
+        advice = (
+            N_("Fill in the value of {attribute} in {element}. Example: {example}")
+            if example
+            else N_("Fill in the value of {attribute} in {element}")
+        )
+    else:
+        problem = N_("{element} does not have the attribute {attribute}")
+        advice = (
+            N_("Add the attribute {attribute} to {element}. Example: {example}")
+            if example
+            else N_("Add the attribute {attribute} to {element}")
+        )
     return _result(
         node,
         {
@@ -64,42 +88,54 @@ def required_attribute(node, attribute, error_level, *, example=None, **override
             "item": node.tag,
             "sub_item": f"@{attribute}",
             "validation_type": "exist",
-            "is_valid": bool(value),
+            "is_valid": bool(value) and not empty,
             "error_level": error_level,
             "expected": f"@{attribute}",
             "obtained": value,
-            "problem": N_("{element} does not have the attribute {attribute}"),
-            "advice": (
-                N_("Add the attribute {attribute} to {element}. Example: {example}")
-                if example
-                else N_("Add the attribute {attribute} to {element}")
-            ),
+            "problem": problem,
+            "advice": advice,
             "extra_params": {"attribute": f"@{attribute}", "example": example},
         },
         overrides,
     )
 
 
-def required_element(node, xpath, error_level, *, example=None, **overrides):
+def required_element(
+    node, xpath, error_level, *, example=None, require_content=False, **overrides
+):
     """
     ``node`` deve ter ``xpath`` (um filho ou descendente). Se faltar, o
     resultado aponta ``node``; se existir, o primeiro nó encontrado.
+
+    Com ``require_content=True``, um nó vazio (sem texto, sem filhos e sem
+    atributos, como ``<label/>`` ou ``<title> </title>``) não basta: se todos
+    os encontrados estão vazios, o resultado aponta o primeiro e diz que está
+    vazio. Use para elementos de texto, como ``<label>`` e ``<title>``.
     """
     found = node.xpath(xpath, namespaces=NAMESPACES)
     child = _tag_name(xpath)
+    filled = [item for item in found if not (require_content and _is_empty(item))]
+    if filled or not found:
+        target = filled[0] if filled else node
+        problem = N_("{element} does not have {child}")
+        advice = N_("Add {example} inside {element}")
+    else:
+        target = found[0]
+        problem = N_("{element} is empty")
+        advice = N_("Write the content of {element}. Example: {example}")
     return _result(
-        found[0] if found else node,
+        target,
         {
             "title": child,
             "item": node.tag,
             "sub_item": child.strip("<>"),
             "validation_type": "exist",
-            "is_valid": bool(found),
+            "is_valid": bool(filled),
             "error_level": error_level,
             "expected": child,
-            "obtained": start_tag(found[0]) if found else None,
-            "problem": N_("{element} does not have {child}"),
-            "advice": N_("Add {example} inside {element}"),
+            "obtained": start_tag(target) if found else None,
+            "problem": problem,
+            "advice": advice,
             "extra_params": {"child": child, "example": example or child},
         },
         overrides,

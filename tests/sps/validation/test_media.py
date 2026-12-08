@@ -52,6 +52,18 @@ class MediaTest(unittest.TestCase):
         result = by_title(validate('<media id="m1" mimetype="video" mime-subtype="mp4" xlink:href="v.avi"/>'))["@xlink:href"]
         self.assertEqual("CRITICAL", result["response"])
 
+    def test_xlink_href_with_no_value(self):
+        result = by_title(
+            validate('<media id="m1" mimetype="video" mime-subtype="mp4" xlink:href=""/>')
+        )["@xlink:href"]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(
+            'Line 3: <media id="m1" mimetype="video" mime-subtype="mp4" xlink:href=""> '
+            "has the attribute @xlink:href with no value",
+            result["message"],
+        )
+        self.assertTrue(result["advice"].startswith("Fill in the value of @xlink:href in <media"))
+
     def test_text_and_data_formats(self):
         for ext, mimetype, subtype in (
             ("csv", "text", "csv"), ("txt", "text", "plain"),

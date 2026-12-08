@@ -3908,3 +3908,23 @@ msgstr "Renomeie \"{file_name}\" usando apenas letras sem acento, números e hí
 #, python-brace-format
 msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
 msgstr "Renomeie \"{file_name}\" usando apenas letras sem acento, números e hífen. Não permitidos: {characters}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tem o atributo {attribute} sem valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Preencha o valor de {attribute} em {element}. Exemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Preencha o valor de {attribute} em {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escreva o conteúdo de {element}. Exemplo: {example}"

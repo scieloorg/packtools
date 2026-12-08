@@ -3908,3 +3908,23 @@ msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, númer
 #, python-brace-format
 msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
 msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion. No permitidos: {characters}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tiene el atributo {attribute} sin valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Complete el valor de {attribute} en {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Complete el valor de {attribute} en {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escriba el contenido de {element}. Ejemplo: {example}"
