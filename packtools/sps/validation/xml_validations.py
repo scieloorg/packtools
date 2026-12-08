@@ -272,10 +272,11 @@ def validate_app_group(xmltree, params):
 
 
 def validate_supplementary_materials(xmltree, params):
-    rules = dict(params["supplementary_materials_rules"])
-    rules["media_rules"] = params["visual_resource_base_rules"]
-    rules["graphic_rules"] = params["graphic_rules"]
-    validator = XmlSupplementaryMaterialValidation(xmltree, rules)
+    # <media> e <graphic> de <supplementary-material> são validados em
+    # validate_media e validate_graphics
+    validator = XmlSupplementaryMaterialValidation(
+        xmltree, params["supplementary_materials_rules"]
+    )
     yield from validator.validate()
 
 
