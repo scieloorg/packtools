@@ -13,10 +13,11 @@ Valida, em ``<article-meta>`` e no ``<front-stub>`` de cada
 - cada ``<award-id>`` preenchido e com um só número de contrato;
 - números que parecem de contrato nos agradecimentos, nas notas
   ``financial-disclosure``/``supported-by`` e em ``<funding-statement>``
-  devem estar em algum ``<award-id>``.
+  devem estar em algum ``<award-id>``, escritos de forma idêntica.
 """
 
 import re
+from difflib import SequenceMatcher
 from itertools import permutations
 
 from packtools.sps.validation import checks
@@ -33,6 +34,8 @@ from packtools.sps.validation.xml_node import (
 )
 
 DEFAULT_RULES = {
+    # não é mais usada: o número de contrato é comparado como está escrito;
+    # mantida por compatibilidade com funding_data_rules.json
     "special_chars_award_id": ["/", ".", "-"],
     "award_id_error_level": "CRITICAL",
     "funding_statement_error_level": "CRITICAL",
@@ -57,16 +60,6 @@ FUNDING_TEXTS = " | ".join(xpath for _, xpath in FUNDING_TEXT_KINDS)
 # ---------------------------------------------------------------------------
 # números de contrato
 # ---------------------------------------------------------------------------
-
-
-# traços tipográficos tratados como hífen
-UNICODE_DASHES = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d"
-_DASHES_TO_HYPHEN = str.maketrans({dash: "-" for dash in UNICODE_DASHES})
-
-
-def normalize_dashes(text):
-    """Troca os traços tipográficos (– — ‐ ‑ − ...) por hífen."""
-    return (text or "").translate(_DASHES_TO_HYPHEN)
 
 
 def _has_digit(text):
@@ -103,20 +96,33 @@ def _looks_like_contract_number(word):
     )
 
 
-def _clean_contract_number(word, special_chars):
-    """Mantém letras, dígitos e ``special_chars`` (exceto no início e no fim)."""
-    chars = [c for c in word if c.isalnum() or c in special_chars]
-    return "".join(chars).strip("".join(special_chars))
+def similar_contract_number_key(number):
+    """
+    Só letras e dígitos, em minúsculas (``2023/12231–90`` → ``20231223190``).
+    Não decide se dois números são iguais (têm de ser idênticos): serve
+    para achar o ``<award-id>`` parecido e mostrar a diferença.
+    """
+    return "".join(c for c in number if c.isalnum()).casefold()
 
 
-def contract_number_key(number, special_chars):
+def _describe_characters(segment):
+    if not segment:
+        return '""'
+    return f'"{segment}" ({" ".join(f"U+{ord(c):04X}" for c in segment)})'
+
+
+def character_difference(number, other):
     """
-    Forma de comparação de um número de contrato: traços tipográficos viram
-    hífen e só ficam letras, dígitos e ``special_chars``. Serve só para
-    comparar o número do texto com o de ``<award-id>``; as mensagens mostram
-    o número como está escrito.
+    Os trechos diferentes entre ``number`` e ``other``, com o código de cada
+    caractere, para que a diferença fique visível mesmo entre caracteres
+    parecidos: ``"–" (U+2013) × "-" (U+002D)``.
     """
-    return _clean_contract_number(normalize_dashes(number), special_chars)
+    matcher = SequenceMatcher(None, number, other, autojunk=False)
+    return "; ".join(
+        f"{_describe_characters(number[i1:i2])} × {_describe_characters(other[j1:j2])}"
+        for tag, i1, i2, j1, j2 in matcher.get_opcodes()
+        if tag != "equal"
+    )
 
 
 def split_award_id_words(text):
@@ -138,78 +144,83 @@ def split_award_id_words(text):
     return words
 
 
-def looks_like_award_ids(text, special_chars):
+def looks_like_award_ids(text):
     """
     Retorna, como estão escritas em ``text``, as palavras que parecem
     números de contrato: com algum dígito, ao menos 5 caracteres, e que não
     são ano isolado (``2023``), DOI nem endereço de site ou e-mail. Só a
     pontuação em volta é retirada (``(2023/12231–90).`` → ``2023/12231–90``).
     """
-    return [
-        word
-        for word in split_award_id_words(text)
-        if _looks_like_contract_number(word) and contract_number_key(word, special_chars)
-    ]
+    return [word for word in split_award_id_words(text) if _looks_like_contract_number(word)]
 
 
-def award_id_numbers(award_id, special_chars):
+def award_id_numbers(award_id):
     """
     Números de contrato de um ``<award-id>``, como estão escritos: as
     palavras com algum dígito, sem a pontuação em volta
     (``PQ 309102/2022-7`` → ``309102/2022-7``).
     """
-    return [
-        word
-        for word in split_award_id_words(award_id)
-        if _has_digit(word) and contract_number_key(word, special_chars)
-    ]
+    return [word for word in split_award_id_words(award_id) if _has_digit(word)]
 
 
 def validate_mentioned_contract_numbers_have_award_id(xmltree, rules):
     """
     Números que parecem de contrato nos textos de financiamento devem estar
-    em algum ``<award-id>``. O número do texto e o de ``<award-id>`` são
-    comparados na mesma forma (``contract_number_key``): traços tipográficos
-    viram hífen e ``<award-id>`` com texto além do número
-    (``PQ 309102/2022-7``) ou com mais de um número também conta. A
-    mensagem mostra o número como está no texto. Um resultado por número,
-    apontando o primeiro parágrafo que o cita (os demais em ``related``).
+    em algum ``<award-id>``, escritos de forma idêntica: qualquer diferença
+    (traço ``–`` × ``-``, ``_``, espaço, maiúsculas...) é erro. Só não contam
+    os espaços extras do nó e a pontuação em volta do número
+    (``(2023/12231–90).``); ``<award-id>`` com texto além do número
+    (``PQ 309102/2022-7``) ou com mais de um número também conta. Se o
+    número só difere de um ``<award-id>`` por pontuação, espaços ou
+    maiúsculas, a mensagem mostra os dois valores e os caracteres
+    diferentes. Um resultado por número, apontando o primeiro parágrafo que
+    o cita (os demais em ``related``).
     """
-    special_chars = rules["special_chars_award_id"]
     root = root_of(xmltree)
     award_ids = set()
+    similar = {}
     for node in root.xpath(".//funding-group/award-group/award-id"):
         text = node_text(node)
         if text:
-            award_ids.add(contract_number_key(text, special_chars))
-            award_ids.update(
-                contract_number_key(number, special_chars)
-                for number in award_id_numbers(text, special_chars)
-            )
+            for value in [text] + award_id_numbers(text):
+                award_ids.add(value)
+                similar.setdefault(similar_contract_number_key(value), (value, node))
     paragraphs = root.xpath(f"{FUNDING_TEXTS} | .//funding-group/funding-statement")
     missing = {}
     for node in paragraphs:
-        for number in looks_like_award_ids(node_text(node), special_chars):
-            key = contract_number_key(number, special_chars)
-            if key not in award_ids:
-                written, nodes = missing.setdefault(key, (number, []))
+        for number in looks_like_award_ids(node_text(node)):
+            if number not in award_ids:
+                nodes = missing.setdefault(number, [])
                 if node not in nodes:
                     nodes.append(node)
-    for number, nodes in missing.values():
+    for number, nodes in missing.items():
+        award_id, award_id_node = similar.get(similar_contract_number_key(number), (None, None))
+        if award_id is None:
+            problem = N_('{element} mentions "{number}", which looks like a contract number, but there is no <award-id>{number}</award-id>')
+            advice = N_("If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed")
+            related = nodes[1:]
+        else:
+            problem = N_('{element} mentions "{number}", but <award-id> has "{award_id}". Different characters (text × <award-id>): {difference}')
+            advice = N_('Write the contract number with exactly the same characters in the text and in <award-id>, including dashes and letter case. If "{number}" is correct, use <award-id>{number}</award-id>; otherwise, write "{award_id}" in the text')
+            related = nodes[1:] + [award_id_node]
         yield result(
             nodes[0],
             title="contract number in <award-id>",
             item="award-group",
             sub_item="award-id",
-            validation_type="exist",
+            validation_type="exist" if award_id is None else "match",
             is_valid=False,
             error_level=rules["award_id_error_level"],
             expected=f"<award-id>{number}</award-id>",
-            obtained=None,
-            problem=N_('{element} mentions "{number}", which looks like a contract number, but there is no <award-id>{number}</award-id>'),
-            advice=N_("If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"),
-            params={"number": number},
-            related=nodes[1:],
+            obtained=None if award_id is None else f"<award-id>{award_id}</award-id>",
+            problem=problem,
+            advice=advice,
+            params={
+                "number": number,
+                "award_id": award_id,
+                "difference": award_id and character_difference(number, award_id),
+            },
+            related=related,
         )
 
 
@@ -248,7 +259,7 @@ def validate_award_id_has_one_contract_number(award_id, rules):
     formato depende da agência e o SPS não define uma máscara.
     """
     text = node_text(award_id) or ""
-    numbers = award_id_numbers(text, rules["special_chars_award_id"])
+    numbers = award_id_numbers(text)
     many = len(numbers) > 1 and are_clearly_separated_numbers(text, numbers)
     if not text:
         problem = N_("{element} is empty")
