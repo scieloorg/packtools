@@ -1,6 +1,7 @@
 {
     "article_doi_rules": {
         "error_level": "ERROR",
+        "translation_doi_presence_error_level": "ERROR",
         "format_error_level": "ERROR",
         "registered_doi_error_level": "ERROR",
         "unchecked_registered_doi_error_level": "WARNING",
