@@ -3,10 +3,17 @@ Validação da declaração de disponibilidade de dados
 (``<sec sec-type="data-availability">`` ou ``<fn fn-type="data-availability">``
 em ``<body>`` ou ``<back>``), SPS 1.10.
 
-Para o artigo e cada ``<sub-article article-type="translation">``, verifica,
-conforme o tipo do documento (``article-types``): se a declaração é
-obrigatória (``required``), opcional (``optional``) ou não esperada
-(``unexpected``); e, em cada declaração, o valor de ``@specific-use``.
+A declaração só pode estar no ``<article>`` e nas traduções do artigo
+(``<sub-article article-type="translation">`` filhos diretos de
+``<article>``). Nesses documentos, verifica, conforme o tipo do artigo
+(``article-types``), se a declaração é obrigatória (``required``), opcional
+(``optional``) ou não esperada (``unexpected``); e, em cada declaração, o
+valor de ``@specific-use``. Em qualquer outro documento (parecer, resposta,
+tradução de parecer, ``<response>`` etc.), a declaração é um erro.
+
+``article-types`` vale para o ``@article-type`` de ``<article>`` (e de suas
+traduções); entradas como ``reviewer-report`` se aplicam a um
+``<article article-type="reviewer-report">``.
 
 A falta da declaração é informada só por este módulo: o ``sec.py``
 refatorado (#1583) não tem mais essa verificação.
@@ -17,10 +24,10 @@ from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import (
     article_type,
     documents,
-    is_translation,
     own,
     root_of,
     start_tag,
+    translations,
 )
 
 DEFAULT_RULES = {
@@ -78,11 +85,22 @@ def statements(document):
 
 
 def target_documents(xmltree):
-    """Retorna o artigo e as traduções (``<sub-article article-type="translation">``)."""
+    """
+    Retorna o artigo e as traduções do artigo (``<sub-article
+    article-type="translation">`` filhos diretos de ``<article>``).
+    """
     root = root_of(xmltree)
-    for doc in documents(xmltree):
-        if doc is root or is_translation(doc):
-            yield doc
+    return [root] + translations(root)
+
+
+def other_documents(xmltree):
+    """
+    Retorna os documentos em que a declaração não pode estar: cada
+    ``<sub-article>`` que não é tradução do artigo (parecer, resposta, tradução
+    de parecer etc.) e cada ``<response>``.
+    """
+    targets = target_documents(xmltree)
+    return [doc for doc in documents(xmltree) if not any(doc is t for t in targets)]
 
 
 def validate_document_has_data_availability_statement(document, rules):
@@ -148,6 +166,29 @@ def validate_document_has_data_availability_statement(document, rules):
             )
 
 
+def validate_statement_is_in_article_or_translation(document, rules):
+    """
+    Declaração fora do artigo e das traduções do artigo (em parecer, resposta,
+    tradução de parecer, ``<response>`` etc.) não é esperada.
+    """
+    for node in statements(document):
+        yield result(
+            node,
+            title="data availability statement",
+            item=node.tag,
+            sub_item="data-availability",
+            validation_type="unexpected",
+            is_valid=False,
+            error_level=rules["error_level"],
+            problem=N_("{element} is a data availability statement in {document}, which is not expected: the statement belongs only to the article and its translations"),
+            advice=N_('Move {element} to <back> of <article> or of the article translation (<sub-article article-type="translation">), or remove it'),
+            params={"document": start_tag(document)},
+            expected=None,
+            obtained=start_tag(node),
+            related=[document],
+        )
+
+
 def validate_data_availability_specific_use_is_allowed(node, rules):
     """``@specific-use`` da declaração é obrigatório e deve estar em ``specific_use_list``."""
     allowed = rules["specific_use_list"]
@@ -172,7 +213,10 @@ def validate_data_availability_specific_use_is_allowed(node, rules):
 
 
 class DataAvailabilityValidation:
-    """Valida a declaração de disponibilidade de dados do artigo e das traduções."""
+    """
+    Valida a declaração de disponibilidade de dados do artigo e das traduções
+    do artigo, e aponta a declaração em qualquer outro documento.
+    """
 
     def __init__(self, xmltree, params=None):
         self.xmltree = xmltree
@@ -188,8 +232,13 @@ class DataAvailabilityValidation:
             for node in statements(doc):
                 yield validate_data_availability_specific_use_is_allowed(node, self.params)
 
+    def validate_data_availability_location(self):
+        for doc in other_documents(self.xmltree):
+            yield from validate_statement_is_in_article_or_translation(doc, self.params)
+
     def validate_data_availability(self):
         yield from self.validate_data_availability_exist()
         yield from self.validate_data_availability_mode()
+        yield from self.validate_data_availability_location()
 
     validate = validate_data_availability
