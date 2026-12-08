@@ -98,6 +98,24 @@ class FnTest(unittest.TestCase):
             'Add <label>1</label> inside <fn fn-type="other">', results[0]["advice"]
         )
 
+    def test_empty_label(self):
+        # revisão do #1581: 2317-6385-eins-24-eAO1882.xml, linha 1780
+        results = problems(
+            validate(
+                '<fn-group>\n<fn id="fn1" fn-type="other">\n<label/>\n'
+                "<p>Text of the note.</p>\n</fn>\n</fn-group>"
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("label", results[0]["title"])
+        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(5, results[0]["line"])
+        self.assertEqual("/article/back/fn-group/fn/label", results[0]["xpath"])
+        self.assertEqual("Line 5: <label> is empty", results[0]["message"])
+        self.assertEqual(
+            "Write the content of <label>. Example: <label>1</label>", results[0]["advice"]
+        )
+
     def test_title_used_as_label(self):
         results = problems(
             validate('<fn-group><fn fn-type="other"><title>Note</title><p>Text.</p></fn></fn-group>')
