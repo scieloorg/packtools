@@ -58,12 +58,13 @@ def validate_app_has_id(app, rules):
 
 
 def validate_app_has_label(app, rules):
-    """``<app>`` tem ``<label>``."""
+    """``<app>`` tem ``<label>`` com conteúdo (``<label/>`` vazio é apontado)."""
     return checks.required_element(
         app,
         "label",
         rules["app_label_error_level"],
         example="<label>Appendix 1</label>",
+        require_content=True,
         title="<app> <label> element",
         item="app",
     )
