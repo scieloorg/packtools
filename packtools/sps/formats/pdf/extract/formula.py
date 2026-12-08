@@ -117,6 +117,10 @@ def normalize_empty_base_superscripts(math_element):
     return root
 
 
+# elementos em que os filhos ficam lado a lado, como numa linha
+_ROW_TAGS = ("math", "mrow", "mtd", "mstyle", "mpadded", "mphantom", "menclose", "msqrt")
+
+
 def _is_empty_mrow(element):
     return (
         etree.QName(element).localname == "mrow"
@@ -149,6 +153,9 @@ def normalize_empty_base_subscripts(math_element):
     Índice de outro ``<msub>``/``<msubsup>`` (ψ̃ com índice ``{}_{m,g,j}``):
     o ``<msub>`` dá lugar ao próprio índice.
 
+    Numa linha, depois de outro elemento (σ_{yy} seguido de ``{}_e``): o
+    elemento anterior vira a base, como em normalize_empty_base_superscripts.
+
     Args:
         math_element (lxml.etree._Element):
             A cópia do ``<mml:math>`` feita por normalize_empty_base_superscripts,
@@ -170,6 +177,11 @@ def normalize_empty_base_subscripts(math_element):
         holder = _subscript_holder(msub)
         if holder is not None:
             holder.getparent().replace(holder, msub[1])
+            continue
+        previous = msub.getprevious()
+        if previous is not None and etree.QName(msub.getparent()).localname in _ROW_TAGS:
+            msub.getparent().remove(previous)
+            msub.replace(msub[0], previous)
     return math_element
 
 

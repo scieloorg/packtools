@@ -140,11 +140,44 @@ class TestNormalizeEmptyBaseSubscripts(unittest.TestCase):
             ('math', [('msup', ['mi:x', ('msub', ['mrow:', 'mi:i'])])]),
         )
 
+    def test_previous_element_in_the_row_becomes_the_base(self):
+        # σ_{yy} seguido de {}_e (lajss-23-1-e8774)
+        self.assertEqual(
+            self._normalized(
+                '<mn>2</mn><msub><mi>σ</mi><mi>y</mi></msub>'
+                '<msub><mrow/><mi>e</mi></msub><mo>+</mo>'
+            ),
+            ('math', ['mn:2', ('msub', [('msub', ['mi:σ', 'mi:y']), 'mi:e']), 'mo:+']),
+        )
+
+    def test_previous_sibling_outside_a_row_is_not_taken(self):
+        # no expoente de <msup>, o irmão anterior é a base do <msup>
+        body = '<msup><mi>x</mi><msub><mrow/><mi>i</mi></msub></msup>'
+        self.assertEqual(
+            self._normalized(body),
+            ('math', [('msup', ['mi:x', ('msub', ['mrow:', 'mi:i'])])]),
+        )
+
+    def test_handles_multiple_occurrences_in_the_same_row(self):
+        self.assertEqual(
+            self._normalized(
+                '<mi>a</mi><msub><mrow/><mi>e</mi></msub>'
+                '<mi>b</mi><msub><mrow/><mi>e</mi></msub>'
+            ),
+            ('math', [('msub', ['mi:a', 'mi:e']), ('msub', ['mi:b', 'mi:e'])]),
+        )
+
     def test_converted_subscript_of_a_subscript_has_no_empty_box(self):
         self.assertEqual(
             self._empty_boxes(
                 '<msub><mi>ψ</mi><msub><mrow/><mi>j</mi></msub></msub>'
             ),
+            [],
+        )
+
+    def test_converted_subscript_after_an_element_has_no_empty_box(self):
+        self.assertEqual(
+            self._empty_boxes('<mi>σ</mi><msub><mrow/><mi>e</mi></msub>'),
             [],
         )
 
