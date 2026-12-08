@@ -2520,3 +2520,53 @@ msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_ty
 #, python-brace-format
 msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
 msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "In {element}, the id \"{value}\" does not start with \"{prefix}\""
+msgstr "En {element}, el id \"{value}\" no empieza con \"{prefix}\""
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Change the id to start with \"{prefix}\", for example \"{prefix}1\". If an <xref> refers to this id, update its rid too"
+msgstr "Cambie el id para que empiece con \"{prefix}\", por ejemplo \"{prefix}1\". Si algún <xref> hace referencia a este id, actualice también su rid"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} does not have the formula coded in <mml:math> or <tex-math>"
+msgstr "{element} no tiene la fórmula codificada en <mml:math> o <tex-math>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"
+msgstr "Codifique la fórmula en MathML (<mml:math>) o LaTeX (<tex-math>) dentro de {element}. Si también hay una imagen de la fórmula (<graphic>), colóquelas todas dentro de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has the formula only in LaTeX ({element}), which screen readers cannot read"
+msgstr "{container} tiene la fórmula solo en LaTeX ({element}), que los lectores de pantalla no pueden leer"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"
+msgstr "Para la accesibilidad, agregue la fórmula también en MathML (<mml:math>), colocando <tex-math> y <mml:math> dentro de <alternatives> en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has {count} versions of the same formula ({versions}) outside <alternatives>"
+msgstr "{container} tiene {count} versiones de la misma fórmula ({versions}) fuera de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Put {versions} inside <alternatives>, in {container}"
+msgstr "Coloque {versions} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} has no {child}, but documents of type {article_type} usually have formulas"
+msgstr "{element} no tiene {child}, pero los documentos de tipo {article_type} suelen tener fórmulas"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene fórmulas, identifique cada una con {child}. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
