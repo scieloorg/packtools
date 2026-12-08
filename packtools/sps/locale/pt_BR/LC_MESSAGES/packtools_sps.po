@@ -2090,6 +2090,270 @@ msgstr "{element} não é permitido em {container}"
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
 
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write in {attribute} only the DOI, starting with \"10.\" and without \"https://doi.org/\". Example: {example}"
+msgstr "Escreva em {attribute} só o DOI, começando por \"10.\" e sem \"https://doi.org/\". Exemplo: {example}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has ext-link-type=\"uri\", but for related-article-type=\"{related_type}\" the link should be a DOI"
+msgstr "{element} tem ext-link-type=\"uri\", mas para related-article-type=\"{related_type}\" o link deve ser um DOI"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "If the related document has a DOI, write it in @xlink:href and use ext-link-type=\"doi\". Example: xlink:href=\"{example}\" ext-link-type=\"doi\". The value \"uri\" is recommended only for: {uri_types}"
+msgstr "Se o documento relacionado tem DOI, escreva-o em @xlink:href e use ext-link-type=\"doi\". Exemplo: xlink:href=\"{example}\" ext-link-type=\"doi\". O valor \"uri\" é recomendado apenas para: {uri_types}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "The attributes of {element} are not in the recommended order: {expected_order}"
+msgstr "Os atributos de {element} não estão na ordem recomendada: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write the attributes of {element} in this order: {expected_order}"
+msgstr "Escreva os atributos de {element} nesta ordem: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has related-article-type=\"{value}\", which is not expected in documents of type {article_type}"
+msgstr "{element} tem related-article-type=\"{value}\", que não é esperado em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Check whether related-article-type=\"{value}\" is correct. In documents of type {article_type}, use one of: {allowed}"
+msgstr "Verifique se related-article-type=\"{value}\" está correto. Em documentos do tipo {article_type}, use um destes: {allowed}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> with related-article-type=\"{related_type}\", which is required in documents of type {article_type}"
+msgstr "{element} não tem <related-article> com related-article-type=\"{related_type}\", obrigatório em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} the reference to the related document. Example: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+msgstr "Acrescente dentro de {element} a referência ao documento relacionado. Exemplo: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> of the types {types}, but documents of type {article_type} require one of them"
+msgstr "{element} não tem <related-article> dos tipos {types}, mas documentos do tipo {article_type} exigem um deles"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} a <related-article> with @related-article-type equal to one of: {types}"
+msgstr "Acrescente dentro de {element} um <related-article> com @related-article-type igual a um destes: {types}"
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "In {element}, \"{value}\" is not a valid country code"
+msgstr "Em {element}, \"{value}\" não é um código de país válido"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the two-letter country code of ISO 3166-1, in capital letters, for example <country country=\"BR\">Brasil</country>"
+msgstr "Substitua \"{value}\" pelo código do país de duas letras da ISO 3166-1, em maiúsculas, por exemplo <country country=\"BR\">Brasil</country>"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation (<institution content-type=\"original\">)"
+msgstr "{element} tem \"{value}\", que não está na afiliação original (<institution content-type=\"original\">)"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Add \"{value}\" to <institution content-type=\"original\">: the email marked with <email> must also be in the original text of the affiliation"
+msgstr "Acrescente \"{value}\" a <institution content-type=\"original\">: o email marcado com <email> também deve estar no texto original da afiliação"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not in the original affiliation: \"{original}\""
+msgstr "{element} tem \"{value}\", que não está na afiliação original: \"{original}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Copy the text of {element} from the original affiliation, exactly as it is there"
+msgstr "Copie o texto de {element} da afiliação original, exatamente como está lá"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has text that is not identified by the other elements of <aff>: \"{leftover}\""
+msgstr "{element} tem texto que não está identificado pelos demais elementos de <aff>: \"{leftover}\""
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "If \"{leftover}\" is part of the affiliation, identify it in <aff> with {missing}, using the same text as in the original"
+msgstr "Se \"{leftover}\" faz parte da afiliação, identifique-o em <aff> com {missing}, usando o mesmo texto do original"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} does not seem to be the translation of {main} (line {main_line}). Different: {differences}"
+msgstr "{element} não parece ser a tradução de {main} (linha {main_line}). Diferentes: {differences}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Check that the affiliations of the translation are in the same order as in the original document and that {element} is the translation of {main}"
+msgstr "Verifique se as afiliações da tradução estão na mesma ordem que no documento original e se {element} é a tradução de {main}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "{element} has {obtained} <aff>, but the translated document has {expected}"
+msgstr "{element} tem {obtained} <aff>, mas o documento traduzido tem {expected}"
+
+#: packtools/sps/validation/aff.py
+#, python-brace-format
+msgid "Each <aff> of the translated document (lines {lines}) must have its translation in {element}, in the same order"
+msgstr "Cada <aff> do documento traduzido (linhas {lines}) deve ter sua tradução em {element}, na mesma ordem"
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", but the journal is registered with \"{expected}\""
+msgstr "{element} tem \"{value}\", mas o periódico está registrado com \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with \"{expected}\""
+msgstr "Substitua \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Correct \"{value}\": the ISSN has 4 digits, a hyphen and 4 more characters (digits, or X as the last one), for example 1234-567X"
+msgstr "Corrija \"{value}\": o ISSN tem 4 dígitos, um hífen e mais 4 caracteres (dígitos, ou X como o último), por exemplo 1234-567X"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Keep only one <issn pub-type=\"{value}\">. Use pub-type=\"epub\" for the electronic ISSN and pub-type=\"ppub\" for the print ISSN"
+msgstr "Mantenha apenas um <issn pub-type=\"{value}\">. Use pub-type=\"epub\" para o ISSN eletrônico e pub-type=\"ppub\" para o ISSN impresso"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <journal-id journal-id-type=\"nlm-ta\">, but the journal is registered with the NLM title \"{expected}\""
+msgstr "{element} não tem <journal-id journal-id-type=\"nlm-ta\">, mas o periódico está registrado com o título NLM \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> inside {element}"
+msgstr "Adicione <journal-id journal-id-type=\"nlm-ta\">{expected}</journal-id> dentro de {element}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} has \"{value}\", which is not a publisher registered for the journal ({registered})"
+msgstr "{element} tem \"{value}\", que não é uma editora registrada para o periódico ({registered})"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the publisher name exactly as registered: {registered}"
+msgstr "Substitua \"{value}\" pelo nome da editora exatamente como registrado: {registered}"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have the publisher \"{expected}\", registered for the journal"
+msgstr "{element} não tem a editora \"{expected}\", registrada para o periódico"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <publisher-name>{expected}</publisher-name> inside {element}"
+msgstr "Adicione <publisher-name>{expected}</publisher-name> dentro de {element}"
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with the language of the response. Example: {example}"
+msgstr "Acrescente o atributo {attribute} a {element} com o idioma da resposta. Exemplo: {example}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <front-stub> inside {element}, with the metadata of the response (title, authors, affiliations)"
+msgstr "Acrescente <front-stub> dentro de {element}, com os metadados da resposta (título, autores, afiliações)"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Add <body> inside {element}, with the text of the response"
+msgstr "Acrescente <body> dentro de {element}, com o texto da resposta"
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} is not the address of an accepted Creative Commons license"
+msgstr "O endereço \"{url}\" de {element} não é o endereço de uma licença Creative Commons aceita"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Replace it with the address of the license adopted by the journal. Example: {example}"
+msgstr "Substitua-o pelo endereço da licença adotada pelo periódico. Exemplo: {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} is in the language \"{lang}\", but its address \"{url}\" points to the license text in another language"
+msgstr "{element} está no idioma \"{lang}\", mas o seu endereço \"{url}\" aponta para o texto da licença em outro idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Use the address ending with \"{deed}\" (example: {example}) or remove the language suffix from the address"
+msgstr "Use o endereço terminado em \"{deed}\" (exemplo: {example}) ou retire do endereço o sufixo de idioma"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "The address \"{url}\" of {element} indicates the license \"{code}\", but the journal license is \"{expected}\""
+msgstr "O endereço \"{url}\" de {element} indica a licença \"{code}\", mas a licença do periódico é \"{expected}\""
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check which license applies to the document. If it is the journal license, replace the address with {example}"
+msgstr "Verifique qual licença se aplica ao documento. Se for a licença do periódico, substitua o endereço por {example}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} mentions the year {year}, but {container} does not have <copyright-year>"
+msgstr "{element} cita o ano {year}, mas {container} não tem <copyright-year>"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Add <copyright-year>{year}</copyright-year> inside {container}"
+msgstr "Acrescente <copyright-year>{year}</copyright-year> dentro de {container}"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "{element} indicates the license \"{code}\", which was not compared with the journal license because the journal license code was not provided"
+msgstr "{element} indica a licença \"{code}\", que não foi comparada com a licença do periódico porque o código de licença do periódico não foi informado"
+
+#: packtools/sps/validation/permissions.py
+#, python-brace-format
+msgid "Check that \"{code}\" is the license adopted by the journal"
+msgstr "Verifique se \"{code}\" é a licença adotada pelo periódico"
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "{element} identifies a reviewed book, but the document {document} is of type {article_type}, not book-review"
+msgstr "{element} identifica um livro resenhado, mas o documento {document} é do tipo {article_type}, e não book-review"
+
+#: packtools/sps/validation/product.py
+#, python-brace-format
+msgid "If the document is a book review, use article-type=\"book-review\" in {document}. Otherwise, remove {element}"
+msgstr "Se o documento é uma resenha, use article-type=\"book-review\" em {document}. Se não é, remova {element}"
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Add the attribute {attribute} to {element} with one of the values: {allowed}. Example: {example}"
+msgstr "Acrescente o atributo {attribute} a {element} com um dos valores: {allowed}. Exemplo: {example}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} has {count} <list-item>, but a list must have at least {min_items}"
+msgstr "{element} tem {count} <list-item>, mas uma lista deve ter pelo menos {min_items}"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Put each item of the list in its own <list-item>, inside {element}. If the content is not a list, remove <list> and keep the content in a paragraph (<p>)"
+msgstr "Coloque cada item da lista em seu próprio <list-item>, dentro de {element}. Se o conteúdo não for uma lista, remova <list> e mantenha o conteúdo em um parágrafo (<p>)"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "{element} is not used in <list-item>: the numbers, letters or bullets of the list are generated from @list-type"
+msgstr "{element} não é usado em <list-item>: os números, letras ou marcadores da lista são gerados a partir de @list-type"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Remove {element} from each <list-item> and indicate the type of marker in @list-type of {container} ({allowed})"
+msgstr "Remova {element} de cada <list-item> e indique o tipo de marcador em @list-type de {container} ({allowed})"
+
+#: packtools/sps/validation/list.py
+#, python-brace-format
+msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
+msgstr "Escreva o conteúdo do item em <p>, dentro de {element}, ou remova o {element} vazio"
+
 #: packtools/sps/validation/front_articlemeta_issue.py
 #, python-brace-format
 msgid "The content \"{value}\" of {element} has characters other than letters and numbers"
@@ -2114,11 +2378,6 @@ msgstr "Substitua \"{value}\" pelo número do volume. Zero não é um volume vá
 #, python-brace-format
 msgid "The content \"{value}\" of {element} has leading zeros"
 msgstr "O conteúdo \"{value}\" de {element} tem zeros à esquerda"
-
-#: packtools/sps/validation/front_articlemeta_issue.py
-#, python-brace-format
-msgid "Replace \"{value}\" with \"{expected}\""
-msgstr "Substitua \"{value}\" por \"{expected}\""
 
 #: packtools/sps/validation/front_articlemeta_issue.py
 #, python-brace-format
