@@ -2090,6 +2090,60 @@ msgstr "{element} não é permitido em {container}"
 msgid "Remove {element} from {container}"
 msgstr "Remova {element} de {container}"
 
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write in {attribute} only the DOI, starting with \"10.\" and without \"https://doi.org/\". Example: {example}"
+msgstr "Escreva em {attribute} só o DOI, começando por \"10.\" e sem \"https://doi.org/\". Exemplo: {example}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has ext-link-type=\"uri\", but for related-article-type=\"{related_type}\" the link should be a DOI"
+msgstr "{element} tem ext-link-type=\"uri\", mas para related-article-type=\"{related_type}\" o link deve ser um DOI"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "If the related document has a DOI, write it in @xlink:href and use ext-link-type=\"doi\". Example: xlink:href=\"{example}\" ext-link-type=\"doi\". The value \"uri\" is recommended only for: {uri_types}"
+msgstr "Se o documento relacionado tem DOI, escreva-o em @xlink:href e use ext-link-type=\"doi\". Exemplo: xlink:href=\"{example}\" ext-link-type=\"doi\". O valor \"uri\" é recomendado apenas para: {uri_types}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "The attributes of {element} are not in the recommended order: {expected_order}"
+msgstr "Os atributos de {element} não estão na ordem recomendada: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Write the attributes of {element} in this order: {expected_order}"
+msgstr "Escreva os atributos de {element} nesta ordem: {expected_order}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has related-article-type=\"{value}\", which is not expected in documents of type {article_type}"
+msgstr "{element} tem related-article-type=\"{value}\", que não é esperado em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Check whether related-article-type=\"{value}\" is correct. In documents of type {article_type}, use one of: {allowed}"
+msgstr "Verifique se related-article-type=\"{value}\" está correto. Em documentos do tipo {article_type}, use um destes: {allowed}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> with related-article-type=\"{related_type}\", which is required in documents of type {article_type}"
+msgstr "{element} não tem <related-article> com related-article-type=\"{related_type}\", obrigatório em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} the reference to the related document. Example: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+msgstr "Acrescente dentro de {element} a referência ao documento relacionado. Exemplo: <related-article related-article-type=\"{related_type}\" id=\"ra1\" xlink:href=\"{example}\" ext-link-type=\"doi\"/>"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "{element} has no <related-article> of the types {types}, but documents of type {article_type} require one of them"
+msgstr "{element} não tem <related-article> dos tipos {types}, mas documentos do tipo {article_type} exigem um deles"
+
+#: packtools/sps/validation/related_articles.py
+#, python-brace-format
+msgid "Add inside {element} a <related-article> with @related-article-type equal to one of: {types}"
+msgstr "Acrescente dentro de {element} um <related-article> com @related-article-type igual a um destes: {types}"
 #: packtools/sps/validation/aff.py
 #, python-brace-format
 msgid "In {element}, \"{value}\" is not a valid country code"
