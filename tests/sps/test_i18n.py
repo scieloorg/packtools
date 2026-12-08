@@ -709,6 +709,46 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(advice, many["advice"])
                 self.assertEqual(empty_advice, empty["advice"])
 
+    def test_catalogs_translate_contract_number_different_from_award_id(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group><award-group>"
+            "<funding-source>FAPESP</funding-source>"
+            "<award-id>2023/12231–90</award-id>"
+            "</award-group></funding-group></article-meta></front>"
+            "<back><ack><p>FAPESP 2023/12231-90.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 1: <p> cita "2023/12231-90", mas <award-id> tem "2023/12231–90". '
+                'Caracteres diferentes (texto × <award-id>): "-" (U+002D) × "–" (U+2013)',
+                "Escreva o número de contrato com exatamente os mesmos caracteres no texto e em <award-id>, "
+                'inclusive traços e maiúsculas/minúsculas. Se "2023/12231-90" está correto, use '
+                '<award-id>2023/12231-90</award-id>; senão, escreva "2023/12231–90" no texto',
+            ),
+            "es": (
+                'Línea 1: <p> menciona "2023/12231-90", pero <award-id> tiene "2023/12231–90". '
+                'Caracteres diferentes (texto × <award-id>): "-" (U+002D) × "–" (U+2013)',
+                "Escriba el número de contrato con exactamente los mismos caracteres en el texto y en <award-id>, "
+                'incluidos guiones y mayúsculas/minúsculas. Si "2023/12231-90" es correcto, use '
+                '<award-id>2023/12231-90</award-id>; si no, escriba "2023/12231–90" en el texto',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "contract number in <award-id>"
+                    ]
+
+                (result,) = Context().run(validate)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
     def test_catalogs_translate_corresp_label_advice(self):
         from packtools.sps.validation.author_notes import CorrespValidation
 
