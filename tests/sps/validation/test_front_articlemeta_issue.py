@@ -311,6 +311,18 @@ class RegisteredIssueTest(unittest.TestCase):
             result["advice"],
         )
 
+    def test_not_registered_error_level_is_configurable(self):
+        # #1534: com o cadastro informado, o padrão é CRITICAL (upload);
+        # quem aceita fascículo fora da coleção (SciELO Tools) configura WARNING
+        params = dict(self.params, expected_issues_error_level="WARNING")
+        result = self.registered("<volume>56</volume>\n<issue>6</issue>", params)[0]
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(
+            "Line 5: The issue identified by <volume> and <issue> (volume 56, number 6) "
+            "is not registered for this journal",
+            result["message"],
+        )
+
 
 class RegisteredIssueLeadingZeroTest(unittest.TestCase):
     """Caso da revisão do PR #1592: zero à esquerda no XML e no cadastro."""
