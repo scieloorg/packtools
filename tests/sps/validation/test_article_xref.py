@@ -188,6 +188,25 @@ class BibrPresenceTest(unittest.TestCase):
         self.assertEqual([(None, "OK"), ("s4", "OK")], [(r["parent_id"], r["response"]) for r in bibr])
 
 
+    def test_sub_article_inside_translation_is_not_validated(self):
+        # revisão do #1582: a resposta traduzida traduz uma resposta que já
+        # é validada (decisão do #1530)
+        results = validate(
+            CITE,
+            REF,
+            sub_articles=(
+                '<sub-article article-type="reply" id="s3" xml:lang="pt"><body>'
+                '<p><xref ref-type="bibr" rid="B1">1</xref></p></body></sub-article>'
+                '<sub-article article-type="translation" id="s1" xml:lang="en"><body>'
+                '<p><xref ref-type="bibr" rid="B1">1</xref></p></body>'
+                '<sub-article article-type="reply" id="s2" xml:lang="en"><body><p>Reply.</p></body></sub-article>'
+                "</sub-article>"
+            ),
+        )
+        bibr = titled(results, "xref @ref-type bibr")
+        self.assertEqual([(None, "OK"), ("s3", "OK")], [(r["parent_id"], r["response"]) for r in bibr])
+
+
 class CitedElementsTest(unittest.TestCase):
     def test_element_not_cited(self):
         results = problems(
@@ -256,6 +275,56 @@ class CitedElementsTest(unittest.TestCase):
         self.assertEqual(1, len(not_cited))
         self.assertEqual("s1", not_cited[0]["parent_id"])
         self.assertEqual("/article/sub-article/body/fig", not_cited[0]["xpath"])
+
+    def test_ref_cited_only_in_translation_is_cited(self):
+        # revisão do #1582 (1982-3134-rap-60-e2025-0024.xml, B21): a lista de
+        # referências é a do artigo; a citação da tradução conta
+        refs = (
+            '<ref-list><ref id="B1"><mixed-citation>Ref 1</mixed-citation></ref>\n'
+            '<ref id="B21"><mixed-citation>Gokal and Hanif, 2004</mixed-citation></ref>\n'
+            '<ref id="B28"><mixed-citation>Ref 28</mixed-citation></ref></ref-list>'
+        )
+        results = validate(
+            CITE,
+            refs,
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="en"><body>'
+                '<table-wrap id="t1"><table><tr><td>(<xref ref-type="bibr" rid="B21">Gokal &amp; Hanif, 2004</xref>)'
+                "</td></tr></table></table-wrap>"
+                '<p><xref ref-type="table" rid="t1">Table 1</xref></p></body></sub-article>'
+            ),
+        )
+        refs_results = titled(results, "<ref> is linked to <xref>")
+        self.assertEqual(
+            [('<ref id="B1">', "OK"), ('<ref id="B21">', "OK"), ('<ref id="B28">', "ERROR")],
+            [(r["xml"], r["response"]) for r in refs_results],
+        )
+        b21 = refs_results[1]
+        self.assertEqual("/article/sub-article/body/table-wrap/table/tr/td/xref", b21["related"][0]["xpath"])
+        b28 = refs_results[2]
+        self.assertEqual(6, b28["line"])
+        self.assertEqual(
+            'Line 6: <ref id="B28"> is not cited in the text: no <xref> has rid="B28"',
+            b28["message"],
+        )
+        self.assertEqual(
+            'Mark the mentions of <ref id="B28"> in the text with <xref ref-type="bibr" rid="B28">. '
+            'Example: <xref ref-type="bibr" rid="B28">1</xref>',
+            b28["advice"],
+        )
+
+    def test_fig_cited_only_in_translation_is_not_cited(self):
+        # figura e tabela: cada documento tem as suas e deve citá-las
+        results = validate(
+            CITE + '<fig id="f1"/>',
+            REF,
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="pt"><body>'
+                '<p><xref ref-type="fig" rid="f1">Figura 1</xref></p></body></sub-article>'
+            ),
+        )
+        self.assertEqual(['<fig id="f1">'], [r["xml"] for r in problems(results)])
+
 
     def test_nested_sub_article_is_validated_once(self):
         results = validate(
