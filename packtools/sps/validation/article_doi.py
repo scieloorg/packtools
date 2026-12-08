@@ -32,7 +32,7 @@ DEFAULT_RULES = {
 }
 
 DOI_XPATH = 'article-id[@pub-id-type="doi"]'
-DOI_FORMAT = re.compile(r"^10\.\d{4,5}/[a-zA-Z0-9._\-;()/]+$")
+DOI_FORMAT = re.compile(r"^10\.\d{4,5}/[a-zA-Z0-9._\-;:()/]+$")
 DOI_EXAMPLE = '<article-id pub-id-type="doi">10.1590/0103-5053.20140192</article-id>'
 
 
@@ -67,7 +67,7 @@ def validate_doi_format(node, rules):
         None,
         lambda value: DOI_FORMAT.match(value.strip()),
         rules["format_error_level"],
-        expected_format="10.XXXX/suffix (suffix with only letters, digits and - . _ ; ( ) /)",
+        expected_format="10.XXXX/suffix (suffix with only letters, digits and - . _ ; : ( ) /)",
         example="10.1590/0103-5053.20140192",
         title="DOI format",
     )
