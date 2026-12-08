@@ -87,6 +87,68 @@ class TestNormalizeEmptyBaseSuperscripts(unittest.TestCase):
             self.assertEqual(etree.QName(msup[0]).localname, 'msub')
 
 
+def _shape(element):
+    """``<msub><mi>x</mi><mn>1</mn></msub>`` -> ``('msub', ['mi:x', 'mn:1'])``."""
+    name = etree.QName(element).localname
+    if len(element) == 0:
+        return f'{name}:{(element.text or "").strip()}'
+    return (name, [_shape(child) for child in element])
+
+
+class TestNormalizeEmptyBaseSubscripts(unittest.TestCase):
+    """``<msub>`` de base vazia: o LibreOffice desenhava "❑" no lugar da base (#1495)."""
+
+    _M = f'{{{formula._OMML_NS}}}'
+
+    def _normalized(self, body):
+        math = formula.detached_copy(_mathml(body))
+        return _shape(formula.normalize_empty_base_subscripts(math))
+
+    def _empty_boxes(self, body):
+        omml = formula.mathml_to_omml(_mathml(body))
+        return [
+            etree.QName(el).localname
+            for el in omml.iter(f'{self._M}e', f'{self._M}sub', f'{self._M}sup')
+            if not ''.join(el.itertext()).strip()
+        ]
+
+    def test_subscript_of_a_subscript_loses_the_empty_level(self):
+        # ψ̃ com índice {}_{m,g,j} é ψ̃_{m,g,j} (bjrs-v14n1-09-e3014, Eq. 6)
+        self.assertEqual(
+            self._normalized(
+                '<msub><mi>ψ</mi>'
+                '<msub><mrow/><mrow><mi>m</mi><mo>,</mo><mi>g</mi></mrow></msub></msub>'
+            ),
+            ('math', [('msub', ['mi:ψ', ('mrow', ['mi:m', 'mo:,', 'mi:g'])])]),
+        )
+
+    def test_subscript_wrapped_in_mrow_loses_the_empty_level(self):
+        # ρ com índice {}_i em <mrow> e expoente "pro" (lajss-23-10-e9196)
+        self.assertEqual(
+            self._normalized(
+                '<msubsup><mi>ρ</mi><mrow><msub><mrow/><mi>i</mi></msub></mrow>'
+                '<mi>p</mi></msubsup>'
+            ),
+            ('math', [('msubsup', ['mi:ρ', 'mi:i', 'mi:p'])]),
+        )
+
+    def test_superscript_position_is_left_untouched(self):
+        # índice dentro do expoente: tirar o nível mudaria a posição
+        body = '<msup><mi>x</mi><msub><mrow/><mi>i</mi></msub></msup>'
+        self.assertEqual(
+            self._normalized(body),
+            ('math', [('msup', ['mi:x', ('msub', ['mrow:', 'mi:i'])])]),
+        )
+
+    def test_converted_subscript_of_a_subscript_has_no_empty_box(self):
+        self.assertEqual(
+            self._empty_boxes(
+                '<msub><mi>ψ</mi><msub><mrow/><mi>j</mi></msub></msub>'
+            ),
+            [],
+        )
+
+
 class TestNormalizeMultiscripts(unittest.TestCase):
     """
     <mmultiscripts>: o mathml2omml gera <m:sPre> com uma caixa em cada

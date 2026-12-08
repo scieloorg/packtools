@@ -117,6 +117,62 @@ def normalize_empty_base_superscripts(math_element):
     return root
 
 
+def _is_empty_mrow(element):
+    return (
+        etree.QName(element).localname == "mrow"
+        and len(element) == 0
+        and not (element.text or "").strip()
+    )
+
+
+def _subscript_holder(msub):
+    """O nó que põe ``msub`` como índice de ``<msub>``/``<msubsup>``, ou None.
+
+    É o próprio ``msub`` ou um ``<mrow>`` que só o contém."""
+    node = msub
+    parent = node.getparent()
+    while parent is not None and etree.QName(parent).localname == "mrow" and len(parent) == 1:
+        node, parent = parent, parent.getparent()
+    if (
+        parent is not None
+        and etree.QName(parent).localname in ("msub", "msubsup")
+        and parent.index(node) == 1
+    ):
+        return node
+    return None
+
+
+def normalize_empty_base_subscripts(math_element):
+    """Trata, no lugar, o ``<msub>`` de base vazia (``<mrow/>``), que o
+    mathml2omml converte numa caixa vazia (❑).
+
+    Índice de outro ``<msub>``/``<msubsup>`` (ψ̃ com índice ``{}_{m,g,j}``):
+    o ``<msub>`` dá lugar ao próprio índice.
+
+    Args:
+        math_element (lxml.etree._Element):
+            A cópia do ``<mml:math>`` feita por normalize_empty_base_superscripts,
+            alterada no lugar.
+
+    Returns:
+        lxml.etree._Element: o próprio ``math_element``.
+    """
+    # lista materializada antes de mutar (ver normalize_empty_base_superscripts)
+    empty_base_msubs = [
+        el
+        for el in math_element.iter()
+        if isinstance(el.tag, str)
+        and etree.QName(el).localname == "msub"
+        and len(el) == 2
+        and _is_empty_mrow(el[0])
+    ]
+    for msub in empty_base_msubs:
+        holder = _subscript_holder(msub)
+        if holder is not None:
+            holder.getparent().replace(holder, msub[1])
+    return math_element
+
+
 def _is_empty_script(element):
     """``<none/>`` ou ``<mrow/>`` sem conteúdo: posição vazia de ``<mmultiscripts>``."""
     name = etree.QName(element).localname
@@ -603,7 +659,11 @@ def mathml_to_omml(math_element):
     """
     try:
         normalized = normalize_mover_accents(
-            normalize_multiscripts(normalize_empty_base_superscripts(math_element))
+            normalize_multiscripts(
+                normalize_empty_base_subscripts(
+                    normalize_empty_base_superscripts(math_element)
+                )
+            )
         )
         stripped = _strip_namespace(normalized)
         mathml_str = etree.tostring(stripped, encoding="unicode", with_tail=False)
