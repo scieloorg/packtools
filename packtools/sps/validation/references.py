@@ -88,6 +88,15 @@ DEFAULT_RULES = {
 # elementos exigidos quando o tipo de publicação não é conhecido
 DEFAULT_REQUIRES = ["source", "year"]
 
+# elementos de texto exigidos conforme o tipo de publicação (vazios contam
+# como ausentes) e o exemplo usado na orientação (só nomes próprios e
+# números: o exemplo não é traduzido)
+REQUIRED_PART_EXAMPLES = {
+    "source": "<source>Cadernos de Saúde Pública</source>",
+    "article-title": None,
+    "year": "<year>2019</year>",
+}
+
 PAGE_VALUE_PATTERNS = (
     re.compile(r"[ivxlcdm]+", re.IGNORECASE),
     re.compile(r"[A-Za-z]*\d[A-Za-z0-9]*"),
@@ -242,14 +251,17 @@ def validate_element_citation_has_required_parts(element_citation, rules):
     """
     ``<element-citation>`` tem os elementos exigidos para o tipo de
     publicação (``<source>``, ``<article-title>``, ``<year>``, autores).
+    ``<source/>``, ``<article-title/>`` e ``<year/>`` vazios não bastam.
     """
     requires = _requires(rules, element_citation.get("publication-type"))
-    for name in ("source", "article-title", "year"):
+    for name, example in REQUIRED_PART_EXAMPLES.items():
         if name in requires:
             yield checks.required_element(
                 element_citation,
                 name,
                 rules[f"{name.replace('-', '_')}_error_level"],
+                example=example,
+                require_content=True,
                 title=f"reference {name}",
             )
     if "person-group" in requires:
