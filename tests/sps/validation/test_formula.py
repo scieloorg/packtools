@@ -10,7 +10,7 @@ from packtools.sps.validation.formula import (
 
 MML = '<mml:math id="m1"><mml:mi>x</mml:mi></mml:math>'
 VALID_DISP = f'<disp-formula id="e1"><label>(1)</label>{MML}</disp-formula>'
-VALID_INLINE = f'<p><inline-formula id="if1">{MML}</inline-formula></p>'
+VALID_INLINE = f'<p><inline-formula id="e3">{MML}</inline-formula></p>'
 
 
 def validate(body, validation=ArticleDispFormulaValidation, rules=None, sub_articles=""):
@@ -166,20 +166,47 @@ class InlineFormulaTest(unittest.TestCase):
         results = validate(VALID_INLINE, ArticleInlineFormulaValidation)
         self.assertEqual([], problems(results))
         self.assertEqual(
-            ["@id", "mml:math or tex-math", "mml:math @id", "mml:math @id prefix"],
+            ["@id", "@id prefix", "mml:math or tex-math", "mml:math @id", "mml:math @id prefix"],
             titles(results),
         )
 
-    def test_no_label_nor_id_prefix(self):
-        results = validate(
-            f'<p><inline-formula id="x1">{MML}</inline-formula></p>', ArticleInlineFormulaValidation
+    def test_no_label(self):
+        results = validate(VALID_INLINE, ArticleInlineFormulaValidation)
+        self.assertNotIn("<label>", titles(results))
+
+    def test_id_prefix(self):
+        """Mesmo prefixo "e" de <disp-formula> (SPS, "Sugestão de Atribuição de @id")."""
+        (result,) = problems(
+            validate(f'<p><inline-formula id="ieq4">{MML}</inline-formula></p>', ArticleInlineFormulaValidation)
         )
-        self.assertEqual([], problems(results))
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("@id prefix", result["title"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("/article/body/p/inline-formula", result["xpath"])
+        self.assertEqual(
+            'Line 3: In <inline-formula id="ieq4">, the id "ieq4" does not start with "e"',
+            result["message"],
+        )
+        self.assertEqual(
+            'Change the id to start with "e", for example "e1". '
+            "If an <xref> refers to this id, update its rid too",
+            result["advice"],
+        )
+
+    def test_id_prefix_error_level_is_configurable(self):
+        (result,) = problems(
+            validate(
+                f'<p><inline-formula id="ieq4">{MML}</inline-formula></p>',
+                ArticleInlineFormulaValidation,
+                rules={**DEFAULT_RULES, "id_prefix_error_level": "WARNING"},
+            )
+        )
+        self.assertEqual("WARNING", result["response"])
 
     def test_missing_id_and_codification(self):
         results = problems(validate("<p><inline-formula/></p>", ArticleInlineFormulaValidation))
         self.assertEqual(["@id", "mml:math or tex-math"], titles(results))
-        self.assertTrue(results[0]["advice"].endswith('Example: <inline-formula id="if1">'))
+        self.assertTrue(results[0]["advice"].endswith('Example: <inline-formula id="e1">'))
 
 
 class ScopeTest(unittest.TestCase):
