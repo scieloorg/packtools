@@ -255,6 +255,151 @@ class LimitAndOrderTest(unittest.TestCase):
         )
 
 
+class ReviewTest(unittest.TestCase):
+    """Casos da revisão do PR #1580."""
+
+    def tree(self, history):
+        return etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">\n'
+            "  <front>\n"
+            "    <article-meta>\n"
+            '      <pub-date date-type="pub" publication-format="electronic">\n'
+            "        <day>10</day><month>04</month><year>2025</year>\n"
+            "      </pub-date>\n"
+            '      <pub-date date-type="collection" publication-format="electronic">\n'
+            "        <year>2025</year>\n"
+            "      </pub-date>\n"
+            "      <history>\n"
+            f"{history}"
+            "      </history>\n"
+            "    </article-meta>\n"
+            "  </front>\n"
+            "</article>"
+        )
+
+    def run_history(self, *dates):
+        history = "".join(
+            f'        <date date-type="{date_type}"><day>{day}</day><month>{month}</month><year>2025</year></date>\n'
+            for date_type, day, month in dates
+        )
+        return list(HistoryValidation(self.tree(history), {"today": date(2025, 5, 1)}).validate())
+
+    def test_review_rounds_in_chronological_order(self):
+        results = self.run_history(
+            ("received", "01", "01"),
+            ("rev-request", "01", "02"),
+            ("rev-recd", "15", "02"),
+            ("rev-request", "01", "03"),
+            ("rev-recd", "15", "03"),
+            ("accepted", "01", "04"),
+        )
+        self.assertEqual([], problems(results))
+        self.assertNotIn("unique date-type", [r["title"] for r in results])
+        self.assertIn("ordered events", [r["title"] for r in results])
+
+    def test_review_round_before_previous_round(self):
+        results = problems(self.run_history(
+            ("received", "01", "01"),
+            ("rev-request", "01", "02"),
+            ("rev-recd", "15", "03"),
+            ("rev-request", "01", "03"),
+            ("rev-recd", "20", "03"),
+            ("accepted", "01", "04"),
+        ))
+        self.assertEqual(["ordered events"], [r["title"] for r in results])
+        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(14, results[0]["line"])
+        self.assertEqual("/article/front/article-meta/history/date[4]", results[0]["xpath"])
+        self.assertEqual(
+            ["/article/front/article-meta/history/date[3]"],
+            [r["xpath"] for r in results[0]["related"]],
+        )
+        self.assertEqual(
+            'Line 14: The date 2025-03-01 of <date date-type="rev-request"> (review round 2) '
+            'is earlier than 2025-03-15 of <date date-type="rev-recd"> (review round 1), '
+            "but review round 1 comes before review round 2",
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Check the dates of <date date-type="rev-request"> and <date date-type="rev-recd">. '
+            "Each review round (rev-request, rev-recd) comes after the previous one",
+            results[0]["advice"],
+        )
+
+    def test_review_received_before_request_in_same_round(self):
+        results = problems(self.run_history(
+            ("received", "01", "01"),
+            ("rev-request", "01", "02"),
+            ("rev-recd", "15", "01"),
+            ("accepted", "01", "04"),
+        ))
+        self.assertEqual(["ordered events"], [r["title"] for r in results])
+        self.assertEqual(
+            'Line 13: The date 2025-01-15 of <date date-type="rev-recd"> is earlier than '
+            '2025-02-01 of <date date-type="rev-request">, but "rev-request" comes before "rev-recd"',
+            results[0]["message"],
+        )
+
+    def test_other_date_types_are_still_unique(self):
+        results = problems(self.run_history(
+            ("received", "01", "01"),
+            ("rev-request", "01", "02"),
+            ("rev-recd", "15", "02"),
+            ("rev-request", "01", "03"),
+            ("accepted", "01", "04"),
+            ("accepted", "02", "04"),
+        ))
+        self.assertEqual(["unique date-type", "unique date-type"], [r["title"] for r in results])
+        self.assertEqual([15, 16], [r["line"] for r in results])
+        self.assertEqual(
+            'Line 15: <date date-type="accepted"> uses the date-type "accepted", which is '
+            "also used in line(s) 16",
+            results[0]["message"],
+        )
+
+    def test_review_round_events_from_rules(self):
+        tree = self.tree(
+            '        <date date-type="received"><day>01</day><month>01</month><year>2025</year></date>\n'
+            '        <date date-type="rev-request"><day>01</day><month>02</month><year>2025</year></date>\n'
+            '        <date date-type="rev-request"><day>01</day><month>03</month><year>2025</year></date>\n'
+            '        <date date-type="accepted"><day>01</day><month>04</month><year>2025</year></date>\n'
+        )
+        params = {"today": date(2025, 5, 1), "review_round_events": []}
+        results = problems(list(HistoryValidation(tree, params).validate()))
+        self.assertEqual(["unique date-type", "unique date-type"], [r["title"] for r in results])
+
+    def test_day_and_month_format_are_both_reported(self):
+        tree = self.tree(
+            '        <date date-type="received"><day>5</day><month>2</month><year>2025</year></date>\n'
+            '        <date date-type="accepted"><day>01</day><month>04</month><year>2025</year></date>\n'
+        )
+        results = problems(list(HistoryValidation(tree, {"today": date(2025, 5, 1)}).validate()))
+        self.assertEqual(["month format", "day format"], [r["title"] for r in results])
+        self.assertEqual(["CRITICAL", "CRITICAL"], [r["response"] for r in results])
+        self.assertEqual([11, 11], [r["line"] for r in results])
+        self.assertEqual(
+            [
+                "/article/front/article-meta/history/date[1]/month",
+                "/article/front/article-meta/history/date[1]/day",
+            ],
+            [r["xpath"] for r in results],
+        )
+        self.assertEqual(
+            [
+                'Line 11: The content "2" of <month> does not follow the format MM',
+                'Line 11: The content "5" of <day> does not follow the format DD',
+            ],
+            [r["message"] for r in results],
+        )
+        self.assertEqual(
+            [
+                'Correct "2" following the format MM. Example: 03',
+                'Correct "5" following the format DD. Example: 15',
+            ],
+            [r["advice"] for r in results],
+        )
+
+
 class RulesTest(unittest.TestCase):
     def test_params_are_not_changed(self):
         params = {"error_level": "ERROR", "date_list": []}
