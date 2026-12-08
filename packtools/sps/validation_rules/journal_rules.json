@@ -1,7 +1,19 @@
 {
     "journal_rules": {
+        "journal_meta_error_level": "CRITICAL",
+        "publisher_id_error_level": "CRITICAL",
+        "journal_title_error_level": "CRITICAL",
+        "abbrev_journal_title_presence_error_level": "CRITICAL",
+        "issn_error_level": "CRITICAL",
+        "publisher_name_presence_error_level": "CRITICAL",
+        "journal_id_type_error_level": "ERROR",
+        "issn_pub_type_error_level": "ERROR",
+        "issn_pub_type_uniqueness_error_level": "WARNING",
+        "issn_format_error_level": "ERROR",
         "abbrev_journal_title_error_level": "CRITICAL",
         "publisher_name_error_level": "CRITICAL",
-        "nlm_journal_title_error_level": "CRITICAL"
+        "nlm_journal_title_error_level": "CRITICAL",
+        "allowed_journal_id_types": ["publisher-id", "nlm-ta"],
+        "allowed_issn_pub_types": ["epub", "ppub"]
     }
 }
