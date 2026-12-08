@@ -66,6 +66,34 @@ class DocumentsTest(unittest.TestCase):
         self.assertEqual("research-article", xml_node.article_type(s1))
         self.assertEqual("reviewer-report", xml_node.article_type(s2))
 
+    def test_article_type_of_translation_inside_translation(self):
+        # tradução do parecer s1 dentro da tradução do artigo (s3), como em
+        # 2176-4573-bak-21-02-e70143.xml
+        root = etree.fromstring(
+            '<article article-type="research-article" xml:lang="pt">'
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="pt"/>'
+            '<sub-article article-type="reviewer-report" id="s2" xml:lang="pt"/>'
+            '<sub-article article-type="translation" id="s3" xml:lang="en">'
+            '<sub-article article-type="translation" id="s4" xml:lang="en"/>'
+            '<sub-article article-type="reviewer-report" id="s5" xml:lang="en"/>'
+            '<sub-article article-type="translation" id="s6" xml:lang="en"/>'
+            '<sub-article article-type="translation" id="s7" xml:lang="en"/>'
+            "</sub-article>"
+            "</article>"
+        )
+        types = {
+            d.get("id"): xml_node.article_type(d)
+            for d in xml_node.documents(root)
+            if d.get("id")
+        }
+        self.assertEqual("research-article", types["s3"])
+        self.assertEqual("reviewer-report", types["s4"])
+        self.assertEqual("reviewer-report", types["s5"])
+        # a 2ª tradução dentro de s3 corresponde ao 2º sub-article do original
+        self.assertEqual("reviewer-report", types["s6"])
+        # s7 não tem correspondente no original: tipo desconhecido
+        self.assertIsNone(types["s7"])
+
     def test_context(self):
         fig = self.root.xpath(".//fig[@id='f1rr']")[0]
         self.assertEqual(
