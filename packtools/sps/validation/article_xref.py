@@ -4,7 +4,8 @@ Validação de ``<xref>`` (SPS 1.10).
 Para cada ``<xref>``: presença de ``@rid`` e ``@ref-type``, valor de
 ``@ref-type`` e existência do elemento referido. Para cada documento
 (``<article>`` e ``<sub-article>`` que não é tradução): ao menos uma citação
-bibliográfica (``<xref ref-type="bibr">``). Para cada elemento que deve ser
+bibliográfica (``<xref ref-type="bibr">``); um ``<sub-article>`` dentro de
+uma tradução não é validado à parte. Para cada elemento que deve ser
 citado no texto (``elements_requires_xref_rid`` e
 ``attrib_name_and_value_requires_xref``): ao menos um ``<xref>`` que aponte
 para ele.
@@ -12,8 +13,10 @@ para ele.
 Escopo dos ``@id``: um ``<xref>`` pode apontar para um elemento de outro
 documento do mesmo XML (por exemplo, a tradução cita as referências do
 artigo), mas um elemento que deve ser citado tem de ser citado no próprio
-documento. Um ``@rid`` é procurado primeiro no documento do ``<xref>`` e,
-depois, no XML todo.
+documento (cada tradução tem as suas figuras e tabelas). A exceção é
+``<ref>``: a lista de referências é a do documento traduzido, e a citação
+feita numa tradução conta. Um ``@rid`` é procurado primeiro no documento do
+``<xref>`` e, depois, no XML todo.
 """
 
 from packtools.sps.validation import checks
@@ -25,6 +28,7 @@ from packtools.sps.validation.xml_node import (
     node_text,
     own,
     root_of,
+    translations,
 )
 
 # Allowed values for @ref-type per SPS 1.10
@@ -73,6 +77,10 @@ DEFAULT_RULES = {
 # @ref-type de cada elemento, quando diferente do nome do elemento
 REF_TYPE = {"table-wrap": "table", "ref": "bibr"}
 
+# elementos que valem também para as traduções do documento: a citação feita
+# numa tradução conta (a lista de referências é a do documento traduzido)
+CITED_IN_TRANSLATIONS = ("ref",)
+
 # traços que indicam um intervalo de citações: <xref>1</xref>-<xref>5</xref>
 RANGE_SEPARATORS = ("-", "‐", "‑", "‒", "–", "—")
 
@@ -90,13 +98,21 @@ def ids(nodes):
     return found
 
 
-def cited_ids(document):
+def citing_xrefs(document, with_translations=False):
     """
-    Retorna os ``@id`` citados por ``<xref>`` do documento, inclusive os que
-    estão dentro de um intervalo (``<xref rid="B1">1</xref>-<xref
-    rid="B5">5</xref>`` cita também B2, B3 e B4).
+    Retorna os ``<xref>`` com ``@rid`` do documento e, se
+    ``with_translations``, também os de suas traduções.
     """
-    xrefs = own(document, ".//xref[@rid]")
+    docs = [document, *(translations(document) if with_translations else [])]
+    return [xref for doc in docs for xref in own(doc, ".//xref[@rid]")]
+
+
+def cited_ids(xrefs):
+    """
+    Retorna os ``@id`` citados pelos ``xrefs``, inclusive os que estão dentro
+    de um intervalo (``<xref rid="B1">1</xref>-<xref rid="B5">5</xref>`` cita
+    também B2, B3 e B4).
+    """
     cited = {rid: xref for xref in xrefs for rid in rids(xref)}
     for xref in xrefs:
         following = xref.getnext()
@@ -244,11 +260,13 @@ class ArticleXrefValidation:
         Cada ``<article>`` e ``<sub-article>`` que não é tradução deve ter ao
         menos um ``<xref ref-type="bibr">``, contando os de suas traduções
         (critério SciELO Brasil). Os tipos de
-        ``bibr_presence_exempt_article_types`` são dispensados.
+        ``bibr_presence_exempt_article_types`` são dispensados. Um
+        ``<sub-article>`` dentro de uma tradução traduz um ``<sub-article>``
+        do original, que já é validado: não é validado à parte.
         """
         exempt_types = self.params["bibr_presence_exempt_article_types"]
         for doc in documents(self.xml_tree):
-            if doc.tag == "response" or is_translation(doc):
+            if doc.tag == "response" or is_translation(doc) or in_translation(doc):
                 continue
             if article_type(doc) in exempt_types:
                 continue
@@ -276,12 +294,14 @@ class ArticleXrefValidation:
         """
         Os elementos de ``elements_requires_xref_rid`` e os que têm os
         atributos de ``attrib_name_and_value_requires_xref`` devem ser
-        citados por algum ``<xref>`` do próprio documento.
+        citados por algum ``<xref>`` do próprio documento; para os de
+        ``CITED_IN_TRANSLATIONS`` (``<ref>``), conta também a citação feita
+        numa tradução do documento.
         """
         names = self.params["elements_requires_xref_rid"] or []
         attribs = self.params["attrib_name_and_value_requires_xref"] or []
         for doc in documents(self.xml_tree):
-            cited = None
+            cited = {}
             checked = set()
             for xpath, error_level in [
                 *((f".//{name}[@id]", self.params["element_id_error_level"]) for name in names),
@@ -297,9 +317,10 @@ class ArticleXrefValidation:
                     if node in checked:
                         continue
                     checked.add(node)
-                    if cited is None:
-                        cited = cited_ids(doc)
-                    yield validate_element_is_cited_by_xref(node, cited, error_level)
+                    shared = node.tag in CITED_IN_TRANSLATIONS
+                    if shared not in cited:
+                        cited[shared] = cited_ids(citing_xrefs(doc, shared))
+                    yield validate_element_is_cited_by_xref(node, cited[shared], error_level)
 
 
 def bibr_owner(xref):
@@ -311,3 +332,8 @@ def bibr_owner(xref):
         if not is_translation(node):
             return node
     return None
+
+
+def in_translation(document):
+    """Indica se o documento está dentro de uma tradução."""
+    return any(is_translation(node) for node in document.iterancestors("sub-article"))
