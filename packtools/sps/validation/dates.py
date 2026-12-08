@@ -84,6 +84,17 @@ def date_value(node):
         return None
 
 
+def year_value(node):
+    """
+    O ano de ``<year>`` de ``node`` se tem 4 dígitos e existe (de 0001 a
+    9999); senão ``None``.
+    """
+    text = node_text(node.find("year")) if node is not None else None
+    if not text or not PARTS[0][1].fullmatch(text) or int(text) < 1:
+        return None
+    return int(text)
+
+
 def publication_date(document):
     """
     A data completa de ``<pub-date date-type="pub">`` do documento ou, na
@@ -100,10 +111,12 @@ def publication_date(document):
 def validate_date_parts_format_and_value(node, rules):
     """
     Formato de ``<day>`` (DD), ``<month>`` (MM) e ``<year>`` (YYYY) de
-    ``node`` e, se o formato está certo, se a data existe (sem mês 00, dia 00
-    ou 31/02, por exemplo). A presença das partes é verificada à parte.
+    ``node`` (aponta todas as partes fora do formato) e, se o formato está
+    certo, se a data existe (sem ano 0000, mês 00, dia 00 ou 31/02, por
+    exemplo). A presença das partes é verificada à parte.
     """
     values = {}
+    format_errors = False
     for name, pattern, expected_format, example in PARTS:
         part = node.find(name)
         if part is None:
@@ -121,12 +134,33 @@ def validate_date_parts_format_and_value(node, rules):
             continue
         yield response
         if response["response"] != "OK":
-            return
+            # aponta o formato de todas as partes antes de parar
+            format_errors = True
+            continue
         values[name] = (part, int(node_text(part)))
 
-    if "year" not in values or "month" not in values:
+    if format_errors or "year" not in values:
         return
-    year = values["year"][1]
+    year_node, year = values["year"]
+    if year < 1:
+        yield result(
+            year_node,
+            title="year value",
+            item=node.tag,
+            sub_item="year",
+            validation_type="value",
+            is_valid=False,
+            error_level=rules["year_value_error_level"],
+            expected="0001 to 9999",
+            obtained=node_text(year_node),
+            problem=N_('The year "{value}" of {date} does not exist'),
+            advice=N_("Correct <year> of {date} with the year with 4 digits. Example: 2024"),
+            params={"value": node_text(year_node), "date": start_tag(node)},
+            related=[node],
+        )
+        return
+    if "month" not in values:
+        return
     month_node, month = values["month"]
     if not 1 <= month <= 12:
         yield result(
@@ -281,8 +315,8 @@ def validate_pub_date_collection_has_no_day(node, rules):
 
 def validate_pub_date_collection_year_limit(node, rules, current):
     """O ano do fascículo vai no máximo até o ano seguinte ao atual."""
-    year = node_text(node.find("year"))
-    if year and year.isdigit():
+    year = year_value(node)
+    if year:
         limit = current.year + 1
         yield result(
             node.find("year"),
@@ -290,13 +324,13 @@ def validate_pub_date_collection_year_limit(node, rules, current):
             item="pub-date",
             sub_item="collection",
             validation_type="value",
-            is_valid=int(year) <= limit,
+            is_valid=year <= limit,
             error_level=rules["year_value_error_level"],
             expected=f"year until {limit}",
-            obtained=year,
+            obtained=node_text(node.find("year")),
             problem=N_("The year {year} of the issue is later than {limit}"),
             advice=N_("Check the year of the issue in {date}: it can be at most the next year ({limit})"),
-            params={"year": year, "limit": limit, "date": start_tag(node)},
+            params={"year": node_text(node.find("year")), "limit": limit, "date": start_tag(node)},
         )
 
 
@@ -331,11 +365,15 @@ def validate_pub_date_pub_is_not_in_future(pub, rules, current):
 def validate_pub_date_pub_is_not_too_far_before_collection(pub, collection, rules):
     """A data de publicação não pode ser muito anterior ao ano do fascículo."""
     pub_date = date_value(pub)
-    year = node_text(collection.find("year")) if collection is not None else None
-    if not pub_date or not year or not year.isdigit():
+    # ano inválido (ex.: 0000) é apontado em validate_date_parts_format_and_value
+    year = year_value(collection)
+    if not pub_date or not year:
         return None
     months = rules["pub_date_past_collection_tolerance_months"]
-    earliest = date(int(year), 1, 1) - timedelta(days=30 * months)
+    try:
+        earliest = date(year, 1, 1) - timedelta(days=30 * months)
+    except OverflowError:
+        earliest = date.min
     return result(
         pub,
         title="pub-date pub not too far before collection",
@@ -348,7 +386,7 @@ def validate_pub_date_pub_is_not_too_far_before_collection(pub, collection, rule
         obtained=pub_date.isoformat(),
         problem=N_('The publication date {date} is more than {months} months before the year of the issue ({year}, in <pub-date date-type="collection">)'),
         advice=N_('Check the publication date in {element} and the year of the issue in <pub-date date-type="collection">: one of them may be wrong'),
-        params={"date": pub_date.isoformat(), "months": months, "year": year},
+        params={"date": pub_date.isoformat(), "months": months, "year": node_text(collection.find("year"))},
         related=[collection],
     )
 
