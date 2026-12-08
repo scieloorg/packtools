@@ -99,6 +99,42 @@ class MetadataLanguagesTest(unittest.TestCase):
         )
         self.assertEqual([], validate(article(meta)))
 
+    def test_kwd_group_without_kwd_does_not_count(self):
+        # revisão do #1588: <kwd-group> vazio ou só com <title> não conta
+        for kwd_group in (
+            '<kwd-group xml:lang="en"/>',
+            '<kwd-group xml:lang="en"><title>Keywords</title></kwd-group>',
+            '<kwd-group xml:lang="en"><kwd> </kwd></kwd-group>',
+        ):
+            with self.subTest(kwd_group=kwd_group):
+                meta = (
+                    "<title-group><article-title>Título</article-title>"
+                    '<trans-title-group xml:lang="en"><trans-title>Title</trans-title>'
+                    "</trans-title-group></title-group>\n"
+                    f"{ABSTRACT}{KWD}\n"
+                    '<trans-abstract xml:lang="en"><p>...</p></trans-abstract>\n'
+                    f"{kwd_group}"
+                )
+                results = validate(article(meta))
+                self.assertEqual(1, len(results))
+                result = results[0]
+                self.assertEqual("keywords in the language of the abstract", result["title"])
+                self.assertEqual("ERROR", result["response"])
+                self.assertEqual(5, result["line"])
+                self.assertEqual(
+                    "/article/front/article-meta/trans-abstract", result["xpath"]
+                )
+                self.assertEqual(
+                    'Line 5: <trans-abstract xml:lang="en"> is the abstract in "en", '
+                    'but there are no keywords in "en"',
+                    result["message"],
+                )
+                self.assertEqual(
+                    'Add the keywords in "en" after the abstract. Example: '
+                    '<kwd-group xml:lang="en"><title>Keywords</title><kwd>...</kwd></kwd-group>',
+                    result["advice"],
+                )
+
     def test_trans_abstract_without_trans_title(self):
         meta = TITLE + '<trans-abstract xml:lang="en"><p>A</p></trans-abstract>'
         results = validate(article(meta))
