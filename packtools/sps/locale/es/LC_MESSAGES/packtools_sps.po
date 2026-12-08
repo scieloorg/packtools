@@ -2354,6 +2354,26 @@ msgstr "Elimine {element} de cada <list-item> e indique el tipo de marcador en @
 msgid "Write the content of the item in <p>, inside {element}, or remove the empty {element}"
 msgstr "Escriba el contenido del ítem en <p>, dentro de {element}, o elimine el {element} vacío"
 
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "{element} has the attribute {attribute} with no value"
+msgstr "{element} tiene el atributo {attribute} sin valor"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}. Example: {example}"
+msgstr "Complete el valor de {attribute} en {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Fill in the value of {attribute} in {element}"
+msgstr "Complete el valor de {attribute} en {element}"
+
+#: packtools/sps/validation/checks.py
+#, python-brace-format
+msgid "Write the content of {element}. Example: {example}"
+msgstr "Escriba el contenido de {element}. Ejemplo: {example}"
+
 #: packtools/sps/validation/metadata_langs.py
 #, python-brace-format
 msgid "{element} is in the language \"{lang}\", but there is no title in \"{lang}\""
