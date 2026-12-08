@@ -614,7 +614,7 @@ class I18nTest(unittest.TestCase):
         expected = {
             ("pt_BR", "reference source"): (
                 f"Linha 3: {ec} não tem <source>",
-                f"Acrescente <source> dentro de {ec}",
+                f"Acrescente <source>Cadernos de Saúde Pública</source> dentro de {ec}",
             ),
             ("pt_BR", "reference article-title"): (
                 f"Linha 3: {ec} não tem <article-title>",
@@ -622,7 +622,7 @@ class I18nTest(unittest.TestCase):
             ),
             ("es", "reference source"): (
                 f"Línea 3: {ec} no tiene <source>",
-                f"Agregue <source> dentro de {ec}",
+                f"Agregue <source>Cadernos de Saúde Pública</source> dentro de {ec}",
             ),
             ("es", "reference article-title"): (
                 f"Línea 3: {ec} no tiene <article-title>",
