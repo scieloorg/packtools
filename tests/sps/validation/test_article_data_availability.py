@@ -163,6 +163,36 @@ class TranslationTest(unittest.TestCase):
         self.assertEqual("data availability mode", results[0]["title"])
 
 
+    def test_reviewer_report_translation_inside_article_translation(self):
+        # revisão do #1589 (estrutura de 2176-4573-bak-21-02-e70143.xml): s4
+        # traduz o parecer s1, e não o artigo; parecer tem a declaração
+        # opcional, então s4 não é cobrada
+        report = (
+            '<sub-article article-type="reviewer-report" id="{id}" xml:lang="{lang}">'
+            "<back/></sub-article>"
+        )
+        sub = (
+            report.format(id="s1", lang="pt")
+            + report.format(id="s2", lang="pt")
+            + '<sub-article article-type="translation" id="s3" xml:lang="en">\n'
+            f"<back>{FN}</back>\n"
+            '<sub-article article-type="translation" id="s4" xml:lang="en"><back/></sub-article>\n'
+            + report.format(id="s5", lang="en")
+            + "</sub-article>"
+        )
+        results = validate(article(SEC, article_type="research-article", sub_articles=sub))
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            [
+                ("data availability statement", None),
+                ("data availability statement", "s3"),
+                ("data availability mode", None),
+                ("data availability mode", "s3"),
+            ],
+            [(r["title"], r["parent_id"]) for r in results],
+        )
+
+
 class SpecificUseTest(unittest.TestCase):
     def test_missing(self):
         sec = '<sec sec-type="data-availability"><p>x</p></sec>'
