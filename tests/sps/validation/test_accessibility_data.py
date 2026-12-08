@@ -97,6 +97,56 @@ class CodedAlternativesTest(unittest.TestCase):
         )
         self.assertEqual(2, len(results))
 
+    def test_table_wrap_alternatives_without_table(self):
+        # XML da revisão do #1574: sem <table>, a imagem é a única versão
+        results = problems(
+            validate(
+                '\n<table-wrap id="t1">\n'
+                " <alternatives>\n"
+                '  <graphic xlink:href="table.svg"/>\n'
+                " </alternatives>\n"
+                "</table-wrap>\n"
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("<alt-text>", result["title"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(5, result["line"])
+        self.assertEqual("/article/body/table-wrap/alternatives/graphic", result["xpath"])
+        self.assertEqual(
+            'Line 5: <graphic xlink:href="table.svg"> does not have <alt-text>, '
+            "a short description of the image for people who cannot see it",
+            result["message"],
+        )
+        self.assertEqual(
+            'Add inside <graphic xlink:href="table.svg"> a short description of the image '
+            "(up to 120 characters). Example: <alt-text>Bar chart of rainfall by month in 2020</alt-text>. "
+            "If the image is only decorative, use <alt-text>null</alt-text>",
+            result["advice"],
+        )
+
+    def test_formula_alternatives_with_two_graphics(self):
+        results = problems(
+            validate(
+                '<p><disp-formula id="e1"><alternatives>'
+                '<graphic xlink:href="e1.svg"/><graphic xlink:href="e1.png"/>'
+                "</alternatives></disp-formula></p>"
+            )
+        )
+        self.assertEqual(["<alt-text>", "<alt-text>"], [r["title"] for r in results])
+
+    def test_formula_alternatives_with_mathml(self):
+        xml = (
+            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'xmlns:mml="http://www.w3.org/1998/Math/MathML" '
+            'article-type="research-article" xml:lang="en"><body><p>'
+            '<inline-formula><alternatives><mml:math/><graphic xlink:href="e1.svg"/>'
+            "</alternatives></inline-formula></p></body></article>"
+        )
+        results = list(XMLAccessibilityDataValidation(etree.fromstring(xml)).validate())
+        self.assertEqual([], results)
+
     def test_graphic_of_table_wrap_without_alternatives(self):
         results = problems(validate('<table-wrap id="t1"><graphic xlink:href="t1.jpg"/></table-wrap>'))
         self.assertEqual(["<alt-text>"], [r["title"] for r in results])
