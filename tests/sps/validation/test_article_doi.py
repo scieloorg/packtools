@@ -78,7 +78,8 @@ class DoiPresenceTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        # padrão WARNING (decisão da usuária no #1590), configurável
+        self.assertEqual("WARNING", result["response"])
         self.assertEqual("/article/sub-article/front-stub", result["xpath"])
         self.assertEqual(6, result["line"])
         self.assertEqual("sub-article", result["parent"])
@@ -96,7 +97,7 @@ class DoiPresenceTest(unittest.TestCase):
             '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
             "<front-stub/></sub-article>"
         )
-        for level in ("WARNING", "CRITICAL"):
+        for level in ("ERROR", "CRITICAL"):
             with self.subTest(level=level):
                 results = problems(
                     validate(
