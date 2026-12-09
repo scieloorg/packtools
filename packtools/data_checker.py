@@ -18,13 +18,9 @@ class Report:
         self.csv_file_path = csv_file_path
         self.exception_json_file_path = exception_json_file_path
 
-        self.cols = (
-            "xml",
-            "response",
-            "context",
-            "advice",
-            "detail",
-        )
+        # "xml" é o caminho do arquivo XML; o nó com problema está em
+        # "line", "xpath" e "element"
+        self.cols = ("xml",) + XMLFile.COLS
         self.write_header()
         self.create_empty_file(self.exception_json_file_path)
 
@@ -57,13 +53,21 @@ class Report:
 
 
 class XMLFile:
+    # colunas do CSV; "element" é a chave "xml" do resultado (marca de
+    # abertura do nó com problema)
+    COLS = (
+        "response",
+        "context",
+        "line",
+        "xpath",
+        "element",
+        "title",
+        "message",
+        "advice",
+    )
+
     def __init__(self, xml_file_path, xml_csv_path):
-        self.cols = (
-            "response",
-            "context",
-            "advice",
-            "detail",
-        )
+        self.cols = self.COLS
         self.xml_file_path = xml_file_path
         self.xml_csv_path = xml_csv_path
         self.exceptions = None
@@ -112,17 +116,9 @@ class XMLFile:
             return
         if row["response"] == "OK":
             return
-        if self.cols:
-            row_ = {}
-            for k in self.cols:
-                try:
-                    row_[k] = row[k]
-                except KeyError:
-                    pass
-            row_["detail"] = row["data"]
-            return row_
-        else:
-            return row
+        row_ = {k: row.get(k) for k in self.cols}
+        row_["element"] = row.get("xml")
+        return row_
 
     def add_xml(self):
         for row in self.results:
