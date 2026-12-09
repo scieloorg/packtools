@@ -147,7 +147,7 @@ def required_element(
 # ---------------------------------------------------------------------------
 
 
-def allowed_value(node, attribute, allowed, error_level, *, required=True, **overrides):
+def allowed_value(node, attribute, allowed, error_level, *, required=True, example=None, **overrides):
     """
     O valor do atributo ``attribute`` (ou o texto de ``node``, se
     ``attribute`` for ``None``) deve estar em ``allowed``.
@@ -160,7 +160,9 @@ def allowed_value(node, attribute, allowed, error_level, *, required=True, **ove
         if not required:
             return None
         if attribute:
-            return required_attribute(node, attribute, error_level, **overrides)
+            return required_attribute(
+                node, attribute, error_level, example=example, **overrides
+            )
     allowed_text = ", ".join(allowed)
     advice = N_('Replace "{value}" with one of the allowed values: {allowed}')
     if attribute:
@@ -187,6 +189,7 @@ def allowed_value(node, attribute, allowed, error_level, *, required=True, **ove
                 "attribute": f"@{attribute}" if attribute else None,
                 "value": value,
                 "allowed": allowed_text,
+                "example": example,
             },
         },
         overrides,

@@ -1,5 +1,54 @@
 # History
 
+## Unreleased
+
+* Validações (`packtools.sps.validation`) refatoradas para validar direto na
+  árvore XML, sem `packtools.sps.models` (épico #1535). Cada resultado ganha
+  `xpath`, `line`, `xml` e `related`, e as mensagens trazem a linha, o problema
+  e como corrigir, em inglês, português e espanhol. Muda o texto de
+  `message`/`advice` (e de vários `title`).
+* `xml_node.with_file_lines(xml_with_pre)` faz `line` ser a linha do arquivo
+  XML original.
+* Novos grupos de validação "alternatives" e "file name" (caracteres
+  proibidos em nomes de pasta e de arquivo em `@xlink:href`); nova função
+  `file_name.validate_package_file_names` para os nomes do pacote (#1650).
+  Verificações duplicadas entre módulos passam a ser informadas uma vez só;
+  dezenas de correções.
+* `article_doi_rules["skip_doi_check"]` passa a ser respeitado (o Crossref não
+  é mais consultado por padrão).
+* `<journal-meta>` é sempre validado; a comparação com os dados do periódico
+  só é feita para as chaves presentes em `journal_data` (novas:
+  `journal_title`, `journal_acron`, `issn_epub`, `issn_ppub`; nível CRITICAL,
+  configurável em `journal_rules`).
+* Mudanças de comportamento: falta de DOI na tradução passa a WARNING
+  (`translation_doi_presence_error_level`); referência `book` exige
+  `<publisher-name>` (`publisher_name_error_level`, ERROR); declaração de
+  disponibilidade de dados só no `<article>` e nas traduções do artigo; número
+  de contrato tem de estar em `<award-id>` de forma idêntica (inclusive o tipo
+  de traço); `rev-request`/`rev-recd` podem se repetir por rodada de revisão
+  (`review_round_events`); `@xlink:title` não é cobrado quando o texto do
+  `<ext-link>` é a própria URL.
+* Removidos `validation/article.py`, `article_license.py`, `journal.py`,
+  `preprint.py`, `basefn.py`, `bibliographic_strip_rules.json`, a chave
+  `ext_link_rules["xlink_title_error_level"]`, `utils.build_crossref_max_length_responses`
+  e as classes de validação por item; obsoletas `utils.build_response`,
+  `format_response` e `format_advice`.
+* Cada aspecto validado é uma função com nome explícito
+  (`validate_<elemento>_<aspecto>`, ex.: `validate_fig_has_id`,
+  `validate_media_mime_type_is_allowed`), chamada pelo `validate()` da classe
+  do módulo.
+* Resultado mais enxuto: removidas as chaves `msg_text`, `msg_params`,
+  `adv_text`, `adv_params` e `data`; `message` e `advice` já vêm traduzidos
+  no idioma de `packtools.sps.i18n.set_locale` (inglês por padrão).
+* `packtools.data_checker`: o CSV passa a ter as colunas `line`, `xpath`,
+  `element` (marca de abertura do nó), `title` e `message`; `xml` continua
+  sendo o caminho do arquivo; a coluna `detail` (vinha de `data`) foi
+  removida.
+* `StructureValidator` lê a DTD do catálogo local, o que corrige a validação
+  estrutural de artigos JATS 1.1 (#1652).
+* Guia de migração: `docs/validation_migration.rst` (inclui a tabela de
+  títulos (`title`) que mudaram).
+
 ## 2.7.2 (2021-06-28)
 
 * Considere there are more allowed children elements of `xref` (#267)
