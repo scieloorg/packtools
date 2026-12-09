@@ -3163,3 +3163,73 @@ msgstr "O conteúdo \"{value}\" de {element} não é um número de 1 a 99999, co
 #, python-brace-format
 msgid "Correct \"{value}\" with a number from 1 to 99999, with up to 5 digits. Example: {example}"
 msgstr "Corrija \"{value}\" com um número de 1 a 99999, com até 5 dígitos. Exemplo: {example}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <kwd-group> with the keywords in the same language (xml:lang=\"{lang}\")"
+msgstr "{element} não tem <kwd-group> com as palavras-chave no mesmo idioma (xml:lang=\"{lang}\")"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add the keywords next to {element}. Example: <kwd-group xml:lang=\"{lang}\"><kwd>keyword</kwd></kwd-group>"
+msgstr "Acrescente as palavras-chave junto a {element}. Exemplo: <kwd-group xml:lang=\"{lang}\"><kwd>keyword</kwd></kwd-group>"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} is associated by language only with {abstract}, but abstracts of type \"{abstract_type}\" do not have keywords"
+msgstr "{element} está associado pelo idioma apenas a {abstract}, mas resumos do tipo \"{abstract_type}\" não têm palavras-chave"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {element}, or add the simple or structured abstract in xml:lang=\"{lang}\" to which these keywords belong"
+msgstr "Remova {element}, ou acrescente o resumo simples ou estruturado em xml:lang=\"{lang}\" ao qual estas palavras-chave pertencem"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has {count} <p>, but highlights must have more than one, one for each highlight"
+msgstr "{element} tem {count} <p>, mas os destaques devem ter mais de um, um para cada destaque"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Put each highlight in its own <p> inside {element}. Example: <p>First highlight</p><p>Second highlight</p>"
+msgstr "Coloque cada destaque em seu próprio <p> dentro de {element}. Exemplo: <p>First highlight</p><p>Second highlight</p>"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Replace {element} with one <p> for each highlight in {container}"
+msgstr "Substitua {element} por um <p> para cada destaque em {container}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <abstract>, which is required for article-type=\"{article_type}\""
+msgstr "{element} não tem <abstract>, que é obrigatório para article-type=\"{article_type}\""
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add the abstract of the article in <abstract>. Example: <abstract><title>Abstract</title><p>...</p></abstract>. If the document has no abstract, check whether article-type=\"{article_type}\" is correct"
+msgstr "Acrescente o resumo do artigo em <abstract>. Exemplo: <abstract><title>Abstract</title><p>...</p></abstract>. Se o documento não tem resumo, confira se article-type=\"{article_type}\" está correto"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} is not expected in documents with article-type=\"{article_type}\""
+msgstr "{element} não é esperado em documentos com article-type=\"{article_type}\""
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {element}, or check whether article-type=\"{article_type}\" is correct"
+msgstr "Remova {element}, ou confira se article-type=\"{article_type}\" está correto"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {attribute} from {element} if it is a simple or structured abstract, or fill in one of the allowed values: {allowed}"
+msgstr "Remova {attribute} de {element} se for um resumo simples ou estruturado, ou preencha um dos valores permitidos: {allowed}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <kwd>, so {abstract} has no keywords in the same language"
+msgstr "{element} não tem <kwd>, então {abstract} não tem palavras-chave no mesmo idioma"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add one <kwd> for each keyword inside {element}. Example: <kwd>keyword</kwd>"
+msgstr "Adicione um <kwd> para cada palavra-chave dentro de {element}. Exemplo: <kwd>palavra-chave</kwd>"
