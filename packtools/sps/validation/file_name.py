@@ -28,6 +28,7 @@ from packtools.sps import i18n
 from packtools.sps.validation.result import N_, OK, result
 from packtools.sps.validation.utils import _normalize_message_value
 from packtools.sps.validation.xml_node import documents, get_attribute, own
+from packtools.sps.validation.xml_validator_rules import get_group_rules
 
 DEFAULT_RULES = {
     "file_name_error_level": "CRITICAL",
@@ -235,6 +236,12 @@ def package_result(name, check, error_level):
     return response
 
 
+def package_error_level():
+    """Nível de ``file_name_rules.json``; sem ele, o de ``DEFAULT_RULES``."""
+    rules = (get_group_rules("file_name") or {}).get("file_name_rules") or {}
+    return rules.get("file_name_error_level") or DEFAULT_RULES["file_name_error_level"]
+
+
 def validate_package_file_names(paths, error_level=None):
     """
     Confere os nomes das pastas e dos arquivos do pacote, como o ``.zip``, o
@@ -245,8 +252,11 @@ def validate_package_file_names(paths, error_level=None):
     distinguir a pasta ``pasta.errada`` do arquivo ``pasta`` com extensão
     ``errada``, por isso a barra final indica pasta. Cada pasta é conferida
     uma vez.
+
+    ``error_level``: se não for informado, vem de ``file_name_rules.json``
+    (``file_name_error_level``), como o resultado de ``@xlink:href``.
     """
-    error_level = error_level or DEFAULT_RULES["file_name_error_level"]
+    error_level = error_level or package_error_level()
     checked_folders = set()
     for path in paths:
         for kind, name in unchecked_names(path, checked_folders):
