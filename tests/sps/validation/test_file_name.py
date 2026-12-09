@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from lxml import etree
 
@@ -339,6 +340,23 @@ class PackageFileNamesTest(unittest.TestCase):
         self.assertEqual(
             [("file name", "a_b.xml", "ERROR")],
             self.responses(["a_b.xml"], error_level="ERROR"),
+        )
+
+    def test_error_level_comes_from_rules_json(self):
+        # revisão do #1650: o nível do pacote segue file_name_rules.json,
+        # como o de @xlink:href
+        rules = {"file_name_rules": {"file_name_error_level": "WARNING"}}
+        with patch(
+            "packtools.sps.validation.file_name.get_group_rules", return_value=rules
+        ) as get_group_rules:
+            self.assertEqual(
+                [("file name", "a_b.xml", "WARNING")], self.responses(["a_b.xml"])
+            )
+        get_group_rules.assert_called_with("file_name")
+
+    def test_default_error_level_is_the_json_one(self):
+        self.assertEqual(
+            [("file name", "a_b.xml", "CRITICAL")], self.responses(["a_b.xml"])
         )
 
 
