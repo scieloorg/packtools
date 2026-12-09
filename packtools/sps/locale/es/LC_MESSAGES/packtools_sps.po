@@ -2970,3 +2970,23 @@ msgstr "{element} usa fn-type=\"con\", que ya no se usa"
 #: packtools/sps/validation/author_notes.py
 msgid "Remove this note and identify the contribution of each author with <role> inside <contrib>. Example: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
 msgstr "Elimine esta nota e identifique la contribución de cada autor con <role> dentro de <contrib>. Ejemplo: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} is not cited in the text: no <xref> has rid=\"{id}\""
+msgstr "{element} no se cita en el texto: ningún <xref> tiene rid=\"{id}\""
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark the mentions of {element} in the text with <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Example: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+msgstr "Marque las menciones a {element} en el texto con <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Ejemplo: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} has no <xref ref-type=\"bibr\">: no bibliographic reference is cited in the text"
+msgstr "{element} no tiene <xref ref-type=\"bibr\">: ninguna referencia bibliográfica se cita en el texto"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark each citation of a bibliographic reference in the text with <xref ref-type=\"bibr\">. Example: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Documents of type {article_type} must cite at least one reference (SciELO Brasil criterion)"
+msgstr "Marque cada cita de referencia bibliográfica en el texto con <xref ref-type=\"bibr\">. Ejemplo: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Los documentos de tipo {article_type} deben citar al menos una referencia (criterio SciELO Brasil)"
