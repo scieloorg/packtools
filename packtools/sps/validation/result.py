@@ -35,6 +35,13 @@ LINE = N_("Line {line}:")
 OK = N_("Got {obtained}, expected {expected}")
 
 
+def _display(value):
+    """Valor legível para a mensagem: listas viram ``a, b, c``."""
+    if isinstance(value, (list, tuple, set)):
+        return ", ".join(str(item) for item in value)
+    return str(value)
+
+
 def _format(template, params):
     try:
         return template.format(**params)
@@ -92,8 +99,8 @@ def result(
             OK,
             {
                 "line": where["line"],
-                "obtained": _normalize_message_value(str(obtained)),
-                "expected": _normalize_message_value(str(expected)),
+                "obtained": _normalize_message_value(_display(obtained)),
+                "expected": _normalize_message_value(_display(expected)),
             },
             LINE,
         )
