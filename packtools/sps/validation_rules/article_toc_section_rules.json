@@ -4,7 +4,8 @@
         "unexpected_subj_group_error_level": "CRITICAL",
         "subsection_error_level": "CRITICAL",
         "value_error_level": "CRITICAL",
+        "registered_section_error_level": "CRITICAL",
         "article_title_and_toc_section_are_similar_error_level": "ERROR",
-        "article_title_and_toc_section_max_similarity": 0.7,
+        "article_title_and_toc_section_max_similarity": 0.7
     }
 }

@@ -23,8 +23,7 @@
             "disp-formula",
             "table-wrap",
             "ref",
-            "aff",
-            "corresp"
+            "aff"
         ],
         "attrib_name_and_value_requires_xref": [
             {"name": "sec-type", "value": "transcript"}
