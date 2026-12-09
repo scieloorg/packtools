@@ -3466,3 +3466,61 @@ msgstr "Reduza o conteúdo de {element} para no máximo {max_length} caracteres"
 #, python-brace-format
 msgid "Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>"
 msgstr "Remova {element} de {container} e identifique o suplemento em <issue>. Exemplo: <issue>4 suppl 1</issue>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", which looks like a contract number, but there is no <award-id>{number}</award-id>"
+msgstr "{element} cita \"{number}\", que parece um número de contrato, mas não há <award-id>{number}</award-id>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"
+msgstr "Se for um número de contrato, acrescente <award-group><funding-source>nome da instituição financiadora</funding-source><award-id>{number}</award-id></award-group> dentro de <funding-group>. Se não for, nada precisa mudar"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {awards} <award-id> and {sources} <funding-source>"
+msgstr "{element} tem {awards} <award-id> e {sources} <funding-source>"
+
+#: packtools/sps/validation/funding_group.py
+msgid "When the contracts are from different institutions, put each <funding-source> with its <award-id> in a separate <award-group>"
+msgstr "Quando os contratos são de instituições diferentes, coloque cada <funding-source> com o seu <award-id> em um <award-group> separado"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} does not match the funding texts of the document"
+msgstr "{element} não corresponde aos textos de financiamento do documento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa de financiamento deve ser replicado em <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Add <funding-statement> inside {element}. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "Adicione <funding-statement> dentro de {element}. O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa de financiamento deve ser replicado em <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {count} contract numbers: {numbers}"
+msgstr "{element} tem {count} números de contrato: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato em um <award-id> próprio: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+msgid "Mark the contract number in <award-id> or remove the element"
+msgstr "Marque o número de contrato em <award-id> ou remova o elemento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", but <award-id> has \"{award_id}\". Different characters (text × <award-id>): {difference}"
+msgstr "{element} cita \"{number}\", mas <award-id> tem \"{award_id}\". Caracteres diferentes (texto × <award-id>): {difference}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Write the contract number with exactly the same characters in the text and in <award-id>, including dashes and letter case. If \"{number}\" is correct, use <award-id>{number}</award-id>; otherwise, write \"{award_id}\" in the text"
+msgstr "Escreva o número de contrato com exatamente os mesmos caracteres no texto e em <award-id>, inclusive traços e maiúsculas/minúsculas. Se \"{number}\" está correto, use <award-id>{number}</award-id>; senão, escreva \"{award_id}\" no texto"
