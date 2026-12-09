@@ -5,9 +5,10 @@ from lxml import etree
 
 from packtools.sps import i18n
 from packtools.sps.validation.aff import FulltextAffiliationsValidation
+from packtools.sps.validation.article_contribs import XMLContribsValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.fig import ArticleFigValidation
-from packtools.sps.validation.references import ReferenceValidation
+from packtools.sps.validation.references import ReferencesValidation
 from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.supplementary_material import (
     XmlSupplementaryMaterialValidation,
@@ -130,99 +131,74 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     self.assertEqual(expected, Context().run(translate))
 
     def test_default_reference_advice_is_localized(self):
-        reference_data = {
-            "ref_id": "B1",
-            "publication_type": "journal",
-            "source": None,
-            "parent": "article",
-        }
-        params = {
-            "publication_type_requires": {"journal": ["source"]},
-            "source_error_level": "ERROR",
-        }
-        expected = {
-            "pt_BR": "B1 (journal): Marque reference source com <source>",
-            "es": "B1 (journal): Marque reference source con <source>",
-        }
-
-        for locale, translated_advice in expected.items():
-            with self.subTest(locale=locale):
-                def validate():
-                    i18n.set_locale(locale)
-                    return next(
-                        ReferenceValidation(
-                            reference_data,
-                            params,
-                        ).validate_source()
-                    )
-
-                result = Context().run(validate)
-
-                self.assertEqual(
-                    "B1 (journal) : Mark reference source with <source>",
-                    result["advice"],
-                )
-                self.assertEqual(
-                    translated_advice,
-                    result["adv_text"].format(**result["adv_params"]),
-                )
-
-    def test_missing_data_availability_message_is_localized(self):
         xmltree = etree.fromstring(
-            """
-            <article article-type="research-article" xml:lang="en">
-              <body>
-                <sec sec-type="methods">
-                  <title>Methods</title>
-                  <p>Content.</p>
-                </sec>
-              </body>
-            </article>
-            """
+            '<article article-type="research-article"><back><ref-list>'
+            '<ref id="B1"><mixed-citation>Title. 2020.</mixed-citation>'
+            '<element-citation publication-type="other"><year>2020</year>'
+            "</element-citation></ref></ref-list></back></article>"
         )
-        params = {
-            "data_availability_required_article_types": [
-                "research-article",
-            ],
-            "data_availability_error_level": "ERROR",
-        }
         expected = {
             "pt_BR": (
-                "A declaração de disponibilidade de dados está ausente; "
-                'esperava-se <sec sec-type="data-availability"> em <body> '
-                'ou <back>, ou <fn fn-type="data-availability">'
+                'Linha 1: <element-citation publication-type="other"> não tem <source>',
+                'Acrescente <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
             "es": (
-                "Falta la declaración de disponibilidad de datos; se "
-                'esperaba <sec sec-type="data-availability"> en <body> o '
-                '<back>, o <fn fn-type="data-availability">'
+                'Línea 1: <element-citation publication-type="other"> no tiene <source>',
+                'Agregue <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
         }
+        params = {"publication_type_requires": {"other": ["source"]}}
 
-        for locale, translated_message in expected.items():
+        for locale, (translated_message, translated_advice) in expected.items():
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    return next(
-                        XMLSecValidation(
-                            xmltree,
-                            params,
-                        ).validate_data_availability_presence()
-                    )
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree, params).validate()
+                        if item["title"] == "reference source"
+                    ][0]
 
                 result = Context().run(validate)
 
-                self.assertEqual("missing", result["got_value"])
-                self.assertEqual(
-                    "Got missing, expected <sec "
-                    'sec-type="data-availability"> in <body> or <back>, '
-                    'or <fn fn-type="data-availability">',
-                    result["message"],
-                )
-                self.assertEqual(
-                    translated_message,
-                    render_message(result),
-                )
+                # message e advice já vêm no idioma ativo
+                self.assertEqual(translated_message, result["message"])
+                self.assertEqual(translated_advice, result["advice"])
+
+    def test_missing_sec_title_message_is_localized(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">\n'
+            "<body>\n"
+            '<sec sec-type="methods"><p>Content.</p></sec>\n'
+            "</body>\n"
+            "</article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 3: <sec sec-type="methods"> não tem título, que é '
+                "obrigatório para a acessibilidade",
+                'Acrescente o título da seção dentro de <sec sec-type="methods">. '
+                "Exemplo: <title>Methods</title>",
+            ),
+            "es": (
+                'Línea 3: <sec sec-type="methods"> no tiene título, que es '
+                "obligatorio para la accesibilidad",
+                'Agregue el título de la sección dentro de <sec sec-type="methods">. '
+                "Ejemplo: <title>Methods</title>",
+            ),
+        }
+
+        for locale, (translated_message, translated_advice) in expected.items():
+            with self.subTest(locale=locale):
+                def validate():
+                    i18n.set_locale(locale)
+                    return next(XMLSecValidation(xmltree, {}).validate())
+
+                result = Context().run(validate)
+
+                # message e advice já vêm no idioma ativo
+                self.assertEqual(translated_message, result["message"])
+                self.assertEqual(translated_advice, result["advice"])
 
     def test_fallback_normalizes_nested_display_values_only(self):
         from packtools.sps.validation.utils import build_response
@@ -328,22 +304,29 @@ class I18nMessageRenderingTest(unittest.TestCase):
         expectations = {
             "pt_BR": {
                 "fig": 'Linha 1: <fig id="f1"> não tem <graphic>',
-                "url": "O URL ftp://example.org/file deve começar com http:// ou https://",
+                "url": (
+                    'Linha 6: Em <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file">, a URL '
+                    '"ftp://example.org/file" não começa por http:// ou https://'
+                ),
                 "title": (
-                    "O atributo @xlink:title é obrigatório quando o texto "
-                    "do link é genérico ou um URL"
+                    'Linha 6: O texto "Leia mais" de <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file"> é genérico e não diz '
+                    "para onde o link leva"
                 ),
                 "inline": "Linha 4: <inline-supplementary-material> não é permitido",
             },
             "es": {
                 "fig": 'Línea 1: <fig id="f1"> no tiene <graphic>',
                 "url": (
-                    "La URL ftp://example.org/file debe comenzar con "
-                    "http:// o https://"
+                    'Línea 6: En <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file">, la URL '
+                    '"ftp://example.org/file" no comienza con http:// o https://'
                 ),
                 "title": (
-                    "El atributo @xlink:title es obligatorio cuando el texto "
-                    "del enlace es genérico o una URL"
+                    'Línea 6: El texto "Leia mais" de <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file"> es genérico y no dice '
+                    "adónde lleva el enlace"
                 ),
                 "inline": "Línea 4: <inline-supplementary-material> no está permitido",
             },
@@ -375,19 +358,18 @@ class I18nMessageRenderingTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    ext_link_validator = ExtLinkValidation(ext_link_xml)
+                    ext_links = {
+                        r["title"]: r
+                        for r in ExtLinkValidation(ext_link_xml).validate()
+                    }
                     return {
                         "fig": [
                             item
                             for item in ArticleFigValidation(fig_xml).validate()
                             if item["title"] == "<graphic>"
                         ][0],
-                        "url": next(
-                            ext_link_validator.validate_xlink_href_format()
-                        ),
-                        "title": next(
-                            ext_link_validator.validate_xlink_title_when_generic()
-                        ),
+                        "url": ext_links["@xlink:href URL format"],
+                        "title": ext_links["descriptive link text"],
                         "inline": next(
                             XmlSupplementaryMaterialValidation(
                                 inline_xml,
@@ -411,7 +393,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     results["url"]["expected_value"],
                 )
                 self.assertEqual(
-                    "@xlink:title attribute when text is generic or URL",
+                    "descriptive text or @xlink:title",
                     results["title"]["expected_value"],
                 )
                 self.assertEqual(
@@ -419,6 +401,56 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     results["inline"]["expected_value"],
                 )
 
+
+    def test_translation_credit_consistency_is_localized(self):
+        # revisão do #1596: CRediT só na tradução
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="pt">'
+            "<front><article-meta><contrib-group><contrib contrib-type=\"author\">"
+            "<name><surname>Silva</surname></name><role>conceituação</role>"
+            "</contrib></contrib-group></article-meta></front>"
+            '<sub-article article-type="translation" id="s1" xml:lang="en">'
+            "<front-stub><contrib-group><contrib contrib-type=\"author\">"
+            "<name><surname>Silva</surname></name>"
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+            "conceptualization</role></contrib></contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        example = (
+            '<role content-type="https://credit.niso.org/contributor-roles/conceptualization/">'
+            "Conceptualization</role>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: Os contribuidores do original (pt) não usam a taxonomia CRediT em "
+                "<role>, mas os da tradução (en) usam (linha 1)",
+                "Use a taxonomia CRediT no original (pt) como na tradução (en): acrescente a "
+                "cada <role> do original o @content-type com a URI do termo CRediT "
+                f"correspondente. Exemplo: {example}",
+            ),
+            "es": (
+                "Línea 1: Los contribuyentes del original (pt) no usan la taxonomía CRediT en "
+                "<role>, pero los de la traducción (en) sí la usan (línea 1)",
+                "Use la taxonomía CRediT en el original (pt) como en la traducción (en): "
+                "agregue a cada <role> del original el @content-type con la URI del término "
+                f"CRediT correspondiente. Ejemplo: {example}",
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in XMLContribsValidation(xmltree).validate()
+                        if item["title"] == "CRediT taxonomy consistency - translation"
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(["ERROR"], [r["response"] for r in results])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
 
 if __name__ == "__main__":
     unittest.main()

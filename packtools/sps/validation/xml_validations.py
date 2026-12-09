@@ -34,6 +34,7 @@ from packtools.sps.validation.peer_review import XMLPeerReviewValidation
 from packtools.sps.validation.references import ReferencesValidation
 from packtools.sps.validation.related_articles import XMLRelatedArticlesValidation
 from packtools.sps.validation.tablewrap import ArticleTableWrapValidation
+from packtools.sps.validation.alternatives import XMLAlternativesValidation
 
 from packtools.sps.validation.media import XMLMediaValidation
 from packtools.sps.validation.accessibility_data import XMLAccessibilityDataValidation
@@ -79,13 +80,7 @@ def validate_article_languages(xmltree, params):
 
 
 def validate_article_type(xmltree, params):
-    article_type_rules = params["article_type_rules"]
-
-    rules = {}
-    rules.update(article_type_rules)
-    rules["journal_data"] = params["journal_data"]
-
-    validator = ArticleTypeValidation(xmltree, rules)
+    validator = ArticleTypeValidation(xmltree, params["article_type_rules"])
     yield from validator.validate_article_type()
     yield from validator.validate_article_type_vs_subject_similarity()
 
@@ -95,22 +90,12 @@ def validate_article_ids(xmltree, params):
     validator = ArticleIdValidation(xmltree, params["article_ids_rules"])
     yield from validator.validate_article_id_other()
 
-    article_doi_rules = params["article_doi_rules"]
-    validator = ArticleDoiValidation(xmltree)
-    yield from validator.validate_doi_exists(
-        error_level=article_doi_rules["error_level"]
-    )
-
-    yield from validator.validate_doi_registered(
-        callable_get_data=params.get("doi_api_get"),
-        error_level=article_doi_rules["registered_doi_error_level"],
-    )
-    yield from validator.validate_all_dois_are_unique(
-        error_level=article_doi_rules["unique_error_level"]
-    )
-    yield from validator.validate_different_doi_in_translation(
-        error_level=article_doi_rules["translation_doi_error_level"]
-    )
+    # cópia: não altera as regras compartilhadas
+    article_doi_rules = {**params["article_doi_rules"]}
+    if params.get("doi_api_get"):
+        article_doi_rules["doi_api_get"] = params["doi_api_get"]
+    validator = ArticleDoiValidation(xmltree, article_doi_rules)
+    yield from validator.validate()
 
 
 def validate_references(xmltree, params):
@@ -155,16 +140,7 @@ def validate_id_and_rid_match(xmltree, params):
     merged_rules.update(id_and_rid_match_rules)
     merged_rules.update(xref_rules)
     validator = ArticleXrefValidation(xmltree, merged_rules)
-    yield from validator.validate_rid_presence()
-    yield from validator.validate_ref_type_presence()
-    yield from validator.validate_ref_type_value()
-    yield from validator.validate_bibr_presence()
-    yield from validator.validate_rid_has_corresponding_id()
-    yield from validator.validate_transcript_xref()
-    yield from validator.validate_aff_self_closing()
-    yield from validator.validate_xref_rid_has_corresponding_element_id()
-    yield from validator.validate_element_id_has_corresponding_xref_rid()
-    yield from validator.validate_attrib_name_and_value_has_corresponding_xref()
+    yield from validator.validate()
 
 
 def validate_article_dates(xmltree, params):
@@ -183,23 +159,26 @@ def validate_tablewraps(xmltree, params):
     yield from validator.validate()
 
 
+def validate_alternatives(xmltree, params):
+    validator = XMLAlternativesValidation(xmltree, params.get("alternatives_rules"))
+    yield from validator.validate()
+
+
 def validate_equations(xmltree, params):
-    rules = params["disp_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleDispFormulaValidation(xmltree, rules)
+    validator = ArticleDispFormulaValidation(xmltree, params["disp_formula_rules"])
     yield from validator.validate()
 
 
 def validate_inline_equations(xmltree, params):
-    rules = params["inline_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleInlineFormulaValidation(xmltree, rules)
+    validator = ArticleInlineFormulaValidation(xmltree, params["inline_formula_rules"])
     yield from validator.validate()
 
 
 def validate_bibliographic_strip(xmltree, params):
-    rules = {}
-    rules.update(params)
+    rules = {
+        **params.get("front_articlemeta_issue_rules", {}),
+        "journal_data": params.get("journal_data"),
+    }
 
     validator = IssueValidation(xmltree, rules)
     yield from validator.validate()
@@ -209,32 +188,8 @@ def validate_bibliographic_strip(xmltree, params):
 
 
 def validate_funding_data(xmltree, params):
-    funding_data_rules = params["funding_data_rules"]
-    validator = FundingGroupValidation(xmltree, funding_data_rules)
-    
-    # Existing validations
-    yield from validator.validate_required_award_ids()
-    yield from validator.validate_funding_statement()
-    
-    # New SPS 1.10 validations
-    yield from validator.validate_funding_group_uniqueness(
-        error_level=funding_data_rules.get("funding_group_uniqueness_error_level", "ERROR")
-    )
-    yield from validator.validate_funding_statement_presence(
-        error_level=funding_data_rules.get("funding_statement_error_level", "CRITICAL")
-    )
-    yield from validator.validate_funding_source_in_award_group(
-        error_level=funding_data_rules.get("funding_source_in_award_group_error_level", "CRITICAL")
-    )
-    yield from validator.validate_label_absence(
-        error_level=funding_data_rules.get("label_absence_error_level", "ERROR")
-    )
-    yield from validator.validate_title_absence(
-        error_level=funding_data_rules.get("title_absence_error_level", "ERROR")
-    )
-    yield from validator.validate_award_id_funding_source_consistency(
-        error_level=funding_data_rules.get("award_id_consistency_error_level", "WARNING")
-    )
+    validator = FundingGroupValidation(xmltree, params["funding_data_rules"])
+    yield from validator.validate()
 
 
 def validate_journal_meta(xmltree, params):
@@ -265,11 +220,7 @@ def validate_author_notes(xmltree, params):
 
 
 def validate_peer_reviews(xmltree, params):
-    rules = {}
-    rules.update(params["related_article_rules"])
-    rules.update(params["peer_review_rules"])
-
-    validator = XMLPeerReviewValidation(xmltree, rules)
+    validator = XMLPeerReviewValidation(xmltree, params["peer_review_rules"])
     yield from validator.validate()
 
 
@@ -304,9 +255,15 @@ def validate_supplementary_materials(xmltree, params):
 
 
 def validate_history(xmltree, params):
-    """Validate the <history> element according to SPS 1.10 rules."""
-    rules = {}
-    rules.update(params.get("history_dates_rules", {}))
+    """
+    Valida <history> (SPS 1.10). As regras de article_dates_rules que tratam
+    de datas de <history> (eventos obrigatórios, ordem, limite, formato) são
+    combinadas com history_dates_rules, que prevalece.
+    """
+    rules = {
+        **params.get("article_dates_rules", {}),
+        **params.get("history_dates_rules", {}),
+    }
     validator = HistoryValidation(xmltree, rules)
     yield from validator.validate()
 
@@ -318,17 +275,10 @@ def validate_ext_links(xmltree, params):
     - Mandatory attributes (@ext-link-type, @xlink:href)
     - URL format (must start with http:// or https://)
     - Allowed ext-link-type values
-    - Descriptive text (accessibility)
-    - @xlink:title requirement for generic/URL text
+    - Descriptive text (accessibility): generic text without @xlink:title
     """
-    ext_link_rules = params["ext_link_rules"]
-    validator = ExtLinkValidation(xmltree, ext_link_rules)
-    yield from validator.validate_ext_link_type_presence()
-    yield from validator.validate_xlink_href_presence()
-    yield from validator.validate_xlink_href_format()
-    yield from validator.validate_ext_link_type_value()
-    yield from validator.validate_descriptive_text()
-    yield from validator.validate_xlink_title_when_generic()
+    validator = ExtLinkValidation(xmltree, params["ext_link_rules"])
+    yield from validator.validate()
 
 
 def validate_lists(xmltree, params):
@@ -389,10 +339,11 @@ def validate_secs(xmltree, params):
     - <title> presence (accessibility requirement)
     - @sec-type valid values
     - @id for transcript sections
-    - data-availability section presence for required article types
     - Combined sec-type format
     - Non-combinable sec-types
     - Content presence
+
+    The data-availability presence is validated by article_data_availability.
     """
     sec_rules = params["sec_rules"]
     validator = XMLSecValidation(xmltree, sec_rules)

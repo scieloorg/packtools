@@ -741,7 +741,7 @@ msgstr "Utilice <fn fn-type=\"conflict\"> para JATS < 1,3 y <fn fn-type=\"coi-st
 #: packtools/sps/validation/dates.py:81
 #, python-brace-format
 msgid "Complete <{tag} date-type=\"{date_type}\"><{label}> with {number}-digits"
-msgstr "Complete <{tag} date-type=\"{date_type}\"><{label}> con dígitos {number}"
+msgstr "Complete <{tag} date-type=\"{date_type}\"><{label}> con {number} dígitos"
 
 #: packtools/sps/validation/dates.py:117
 #, python-brace-format
@@ -2520,6 +2520,1468 @@ msgstr "{element} no tiene <table-wrap>, pero los documentos de tipo {article_ty
 #, python-brace-format
 msgid "If the document has tables, identify each one with <table-wrap>. If it has none, check whether article-type=\"{article_type}\" is correct"
 msgstr "Si el documento tiene tablas, identifique cada una con <table-wrap>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "In {element}, the id \"{value}\" does not start with \"{prefix}\""
+msgstr "En {element}, el id \"{value}\" no empieza con \"{prefix}\""
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Change the id to start with \"{prefix}\", for example \"{prefix}1\". If an <xref> refers to this id, update its rid too"
+msgstr "Cambie el id para que empiece con \"{prefix}\", por ejemplo \"{prefix}1\". Si algún <xref> hace referencia a este id, actualice también su rid"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} does not have the formula coded in <mml:math> or <tex-math>"
+msgstr "{element} no tiene la fórmula codificada en <mml:math> o <tex-math>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Code the formula in MathML (<mml:math>) or LaTeX (<tex-math>) inside {element}. If there is also an image of the formula (<graphic>), put all of them inside <alternatives>"
+msgstr "Codifique la fórmula en MathML (<mml:math>) o LaTeX (<tex-math>) dentro de {element}. Si también hay una imagen de la fórmula (<graphic>), colóquelas todas dentro de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has the formula only in LaTeX ({element}), which screen readers cannot read"
+msgstr "{container} tiene la fórmula solo en LaTeX ({element}), que los lectores de pantalla no pueden leer"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "For accessibility, add the formula also in MathML (<mml:math>), putting <tex-math> and <mml:math> inside <alternatives> in {container}"
+msgstr "Para la accesibilidad, agregue la fórmula también en MathML (<mml:math>), colocando <tex-math> y <mml:math> dentro de <alternatives> en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{container} has {count} versions of the same formula ({versions}) outside <alternatives>"
+msgstr "{container} tiene {count} versiones de la misma fórmula ({versions}) fuera de <alternatives>"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "Put {versions} inside <alternatives>, in {container}"
+msgstr "Coloque {versions} dentro de <alternatives>, en {container}"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "{element} has no {child}, but documents of type {article_type} usually have formulas"
+msgstr "{element} no tiene {child}, pero los documentos de tipo {article_type} suelen tener fórmulas"
+
+#: packtools/sps/validation/formula.py
+#, python-brace-format
+msgid "If the document has formulas, identify each one with {child}. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene fórmulas, identifique cada una con {child}. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not allowed in <alternatives> of {container}"
+msgstr "{element} no está permitido en <alternatives> de {container}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, use only {allowed}. Remove {element} or move it out of <alternatives>"
+msgstr "En <alternatives> de {container}, use solo {allowed}. Elimine {element} o muévalo fuera de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} has only one version ({child}); <alternatives> is used only for two or more versions of the same content"
+msgstr "{element} tiene solo una versión ({child}); <alternatives> se usa solo para dos o más versiones del mismo contenido"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Remove <alternatives> and keep {child} directly in {container}, or add the other version of the content inside <alternatives>"
+msgstr "Elimine <alternatives> y mantenga {child} directamente en {container}, o agregue la otra versión del contenido dentro de <alternatives>"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} of {container} does not have {missing}"
+msgstr "{element} de {container} no tiene {missing}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, put the coded version ({coded}) and its image (<graphic>)"
+msgstr "En <alternatives> de {container}, coloque la versión codificada ({coded}) y su imagen (<graphic>)"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "In <alternatives> of {container}, the image \"{value}\" of {element} is not in SVG format"
+msgstr "En <alternatives> de {container}, la imagen \"{value}\" de {element} no está en formato SVG"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "Convert the image to SVG and update the file name in {element}"
+msgstr "Convierta la imagen a SVG y actualice el nombre del archivo en {element}"
+
+#: packtools/sps/validation/alternatives.py
+#, python-brace-format
+msgid "{element} is not needed in the image of <alternatives>, because the coded version is already accessible"
+msgstr "{element} no es necesario en la imagen de <alternatives>, porque la versión codificada ya es accesible"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} does not have <alt-text>, a short description of the image for people who cannot see it"
+msgstr "{element} no tiene <alt-text>, una descripción corta de la imagen para quien no puede verla"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add inside {element} a short description of the image (up to {max_length} characters). Example: {example}. If the image is only decorative, use <alt-text>null</alt-text>"
+msgstr "Agregue dentro de {element} una descripción corta de la imagen (hasta {max_length} caracteres). Ejemplo: {example}. Si la imagen es solo decorativa, use <alt-text>null</alt-text>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has {length} characters, more than the {max_length} allowed"
+msgstr "{element} tiene {length} caracteres, más que los {max_length} permitidos"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Shorten the text of {element} to up to {max_length} characters. If a longer description is needed, keep the short one in <alt-text> and put the detailed one in <long-desc>"
+msgstr "Reduzca el texto de {element} a hasta {max_length} caracteres. Si se necesita una descripción más larga, mantenga la corta en <alt-text> y ponga la detallada en <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a short description of the image (up to {max_length} characters), or use <alt-text>null</alt-text> if the image is only decorative"
+msgstr "Escriba en {element} una descripción corta de la imagen (hasta {max_length} caracteres), o use <alt-text>null</alt-text> si la imagen es solo decorativa"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} has only {length} characters, but <long-desc> is for descriptions longer than {max_length} characters"
+msgstr "{element} tiene solo {length} caracteres, pero <long-desc> es para descripciones de más de {max_length} caracteres"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Put this short description in <alt-text>, or complete {element} with more details"
+msgstr "Ponga esta descripción corta en <alt-text>, o complete {element} con más detalles"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Write in {element} a detailed description (more than {max_length} characters), or remove it"
+msgstr "Escriba en {element} una descripción detallada (más de {max_length} caracteres), o elimínelo"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "The text of {element} is the same as {duplicated} (line {duplicated_line})"
+msgstr "El texto de {element} es igual al de {duplicated} (línea {duplicated_line})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} must not repeat {duplicated}: describe what the image or file shows, for people who cannot see or hear it"
+msgstr "{element} no debe repetir {duplicated}: describa lo que muestra la imagen o el archivo, para quien no puede verlo u oírlo"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is used in {container}, but <alt-text> and <long-desc> are only used in audio and video files ({allowed})"
+msgstr "{element} está en {container}, pero <alt-text> y <long-desc> solo se usan en archivos de audio y video ({allowed})"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Remove {element} from {container}. To describe the file, use <label> and <caption>"
+msgstr "Elimine {element} de {container}. Para describir el archivo, use <label> y <caption>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "<alt-text>null</alt-text> indicates a decorative image, but {container} also has <long-desc> (line {long_desc_line}), which describes important content"
+msgstr "<alt-text>null</alt-text> indica una imagen decorativa, pero {container} también tiene <long-desc> (línea {long_desc_line}), que describe contenido importante"
+
+#: packtools/sps/validation/accessibility_data.py
+msgid "If the image is decorative, remove <long-desc>. Otherwise, replace null with a short description of the image, or remove <alt-text> and keep only <long-desc>"
+msgstr "Si la imagen es decorativa, elimine <long-desc>. De lo contrario, reemplace null por una descripción corta de la imagen, o elimine <alt-text> y mantenga solo <long-desc>"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is inside {container}, but it is only allowed in {allowed}"
+msgstr "{element} está dentro de {container}, pero solo se permite en {allowed}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Move {element} into the {allowed_or} that it describes"
+msgstr "Mueva {element} dentro del {allowed_or} que describe"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} is an audio or video file and is not linked to a transcript"
+msgstr "{element} es un archivo de audio o video y no está vinculado a una transcripción"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Add the transcript of the audio or video in a section {transcript} and link it inside {element} with {xref}"
+msgstr "Agregue la transcripción del audio o video en una sección {transcript} y vincúlela dentro de {element} con {xref}"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "{element} refers to \"{rid}\", but there is no transcript section <sec sec-type=\"transcript\"> with id=\"{rid}\""
+msgstr "{element} se refiere a \"{rid}\", pero no hay sección de transcripción <sec sec-type=\"transcript\"> con id=\"{rid}\""
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Check that \"{rid}\" is the id of the transcript section: <sec sec-type=\"transcript\" id=\"{rid}\">"
+msgstr "Verifique que \"{rid}\" sea el id de la sección de transcripción: <sec sec-type=\"transcript\" id=\"{rid}\">"
+
+#: packtools/sps/validation/accessibility_data.py
+#, python-brace-format
+msgid "Identify who speaks by adding {example} at the beginning of {element}"
+msgstr "Identifique quién habla agregando {example} al inicio de {element}"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} is inside {container}, but every <app> must be inside <app-group>, even if there is only one"
+msgstr "{element} está dentro de {container}, pero todo <app> debe estar dentro de <app-group>, aunque haya solo uno"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "Put {element} inside <app-group>. Example: <app-group><app id=\"app1\"><label>Appendix 1</label>...</app></app-group>"
+msgstr "Ponga {element} dentro de <app-group>. Ejemplo: <app-group><app id=\"app1\"><label>Apéndice 1</label>...</app></app-group>"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "{element} has no <app>, but documents of type {article_type} usually have appendices"
+msgstr "{element} no tiene <app>, pero los documentos del tipo {article_type} suelen tener apéndices"
+
+#: packtools/sps/validation/app_group.py
+#, python-brace-format
+msgid "If the document has appendices or annexes, identify each one with <app> inside <app-group>, in <back>. If it has none, check whether article-type=\"{article_type}\" is correct"
+msgstr "Si el documento tiene apéndices o anexos, identifique cada uno con <app> dentro de <app-group>, en <back>. Si no tiene, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "In {element}, the URL \"{value}\" does not start with http:// or https://"
+msgstr "En {element}, la URL \"{value}\" no comienza con http:// o https://"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Write the complete URL in {attribute}, starting with http:// or https://. Example: {example}"
+msgstr "Escriba la URL completa en {attribute}, comenzando con http:// o https://. Ejemplo: {example}"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "The text \"{text}\" of {element} is generic and does not say where the link leads"
+msgstr "El texto \"{text}\" de {element} es genérico y no dice adónde lleva el enlace"
+
+#: packtools/sps/validation/ext_link.py
+#, python-brace-format
+msgid "Replace \"{text}\" with a text that describes the destination of the link, or describe it in @xlink:title. Example: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"description of the link destination\">{text}</ext-link>"
+msgstr "Reemplace \"{text}\" por un texto que describa el destino del enlace, o descríbalo en @xlink:title. Ejemplo: <ext-link ext-link-type=\"uri\" xlink:href=\"{href}\" xlink:title=\"descripción del destino del enlace\">{text}</ext-link>"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The day \"{value}\" of {date} does not exist in {month}/{year}"
+msgstr "El día \"{value}\" de {date} no existe en {month}/{year}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <day> of {date} with a day that exists in {month}/{year}"
+msgstr "Corrija <day> de {date} con un día que exista en {month}/{year}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "{element} does not have the publication date of the document (<pub-date date-type=\"pub\">)"
+msgstr "{element} no tiene la fecha de publicación del documento (<pub-date date-type=\"pub\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "{element} does not have the date of the issue (<pub-date date-type=\"collection\">)"
+msgstr "{element} no tiene la fecha del número (<pub-date date-type=\"collection\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The publication date {date} is later than {limit} (today, {today}, plus {days} days)"
+msgstr "La fecha de publicación {date} es posterior a {limit} (hoy, {today}, más {days} días)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check <day>, <month> and <year> of {element}: a document with a future publication date is not shown on the website"
+msgstr "Verifique <day>, <month> y <year> de {element}: un documento con fecha de publicación futura no aparece en el sitio"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The publication date {date} is more than {months} months before the year of the issue ({year}, in <pub-date date-type=\"collection\">)"
+msgstr "La fecha de publicación {date} es más de {months} meses anterior al año del número ({year}, en <pub-date date-type=\"collection\">)"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check the publication date in {element} and the year of the issue in <pub-date date-type=\"collection\">: one of them may be wrong"
+msgstr "Verifique la fecha de publicación en {element} y el año del número en <pub-date date-type=\"collection\">: uno de ellos puede estar equivocado"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The month \"{value}\" of {date} does not exist"
+msgstr "El mes \"{value}\" de {date} no existe"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <month> of {date} with a number from 01 to 12"
+msgstr "Corrija <month> de {date} con un número de 01 a 12"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "There is more than one <pub-date date-type=\"{date_type}\"> (lines {lines}); only one is allowed"
+msgstr "Hay más de un <pub-date date-type=\"{date_type}\"> (líneas {lines}); solo se permite uno"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Keep only one <pub-date date-type=\"{date_type}\"> and remove the others"
+msgstr "Mantenga solo un <pub-date date-type=\"{date_type}\"> y elimine los demás"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The year {year} of the issue is later than {limit}"
+msgstr "El año {year} del número es posterior a {limit}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Check the year of the issue in {date}: it can be at most the next year ({limit})"
+msgstr "Verifique el año del número en {date}: puede ser como máximo el año próximo ({limit})"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than {limit} (the validation date, {today}, plus {days} days)"
+msgstr "La fecha {date} de {element} es posterior a {limit} (la fecha de la validación, {today}, más {days} días)"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than the publication date of the document ({limit}, in <pub-date date-type=\"pub\">)"
+msgstr "La fecha {date} de {element} es posterior a la fecha de publicación del documento ({limit}, en <pub-date date-type=\"pub\">)"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is later than the limit date {limit} defined in the validation rules"
+msgstr "La fecha {date} de {element} es posterior a la fecha límite {limit} definida en las reglas de validación"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check <day>, <month> and <year> of {element}. If the date is correct, check the publication date of the document"
+msgstr "Verifique <day>, <month> y <year> de {element}. Si la fecha es correcta, verifique la fecha de publicación del documento"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required for documents of type {article_type}"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria para documentos del tipo {article_type}"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have <date date-type=\"{date_type}\">, which is required because the document has <related-article related-article-type=\"{related_type}\">"
+msgstr "{element} no tiene <date date-type=\"{date_type}\">, que es obligatoria porque el documento tiene <related-article related-article-type=\"{related_type}\">"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Add the date inside <history>. Example: <history>{example}</history>"
+msgstr "Agregue la fecha dentro de <history>. Ejemplo: <history>{example}</history>"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "{element} does not have {child}; this type of date must have day, month and year"
+msgstr "{element} no tiene {child}; este tipo de fecha debe tener día, mes y año"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} is earlier than {other_date} of <date date-type=\"{other_type}\">, but \"{other_type}\" comes before \"{date_type}\""
+msgstr "La fecha {date} de {element} es anterior a {other_date} de <date date-type=\"{other_type}\">, pero \"{other_type}\" va antes de \"{date_type}\""
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. The events of <history> follow this order: {order}"
+msgstr "Verifique las fechas de {element} y de <date date-type=\"{other_type}\">. Los eventos de <history> siguen este orden: {order}"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "The year \"{value}\" of {date} does not exist"
+msgstr "El año \"{value}\" de {date} no existe"
+
+#: packtools/sps/validation/dates.py
+#, python-brace-format
+msgid "Correct <year> of {date} with the year with 4 digits. Example: 2024"
+msgstr "Corrija <year> de {date} con el año con 4 dígitos. Ejemplo: 2024"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "The date {date} of {element} (review round {round}) is earlier than {other_date} of <date date-type=\"{other_type}\"> (review round {other_round}), but review round {other_round} comes before review round {round}"
+msgstr "La fecha {date} de {element} (ronda de revisión {round}) es anterior a {other_date} de <date date-type=\"{other_type}\"> (ronda de revisión {other_round}), pero la ronda de revisión {other_round} viene antes de la ronda de revisión {round}"
+
+#: packtools/sps/validation/history.py
+#, python-brace-format
+msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. Each review round ({round_events}) comes after the previous one"
+msgstr "Verifique las fechas de {element} y <date date-type=\"{other_type}\">. Cada ronda de revisión ({round_events}) viene después de la anterior"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{note} uses {element} to identify its label, but note labels are identified with <label>"
+msgstr "{note} usa {element} para identificar su etiqueta, pero las etiquetas de las notas se identifican con <label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace {element} with <label>, keeping the text of the label: <label>{text}</label>"
+msgstr "Reemplace {element} con <label>, manteniendo el texto de la etiqueta: <label>{text}</label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"{value}\", but in documents with dtd-version=\"{dtd_version}\" the conflict of interest statement is identified with fn-type=\"{fn_type}\""
+msgstr "{element} usa fn-type=\"{value}\", pero en documentos con dtd-version=\"{dtd_version}\" la declaración de conflicto de intereses se identifica con fn-type=\"{fn_type}\""
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace fn-type=\"{value}\" with fn-type=\"{fn_type}\". Use fn-type=\"conflict\" when dtd-version is lower than 1.3 and fn-type=\"coi-statement\" from 1.3 on"
+msgstr "Reemplace fn-type=\"{value}\" con fn-type=\"{fn_type}\". Use fn-type=\"conflict\" cuando dtd-version sea menor que 1.3 y fn-type=\"coi-statement\" a partir de 1.3"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <fn-group> y no tiene el atributo {attribute}, que identifica el tipo de la nota"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} does not have <fn fn-type=\"edited-by\">, which identifies the editor responsible for the peer review and is required for documents of type {article_type}"
+msgstr "{element} no tiene <fn fn-type=\"edited-by\">, que identifica al editor responsable de la evaluación por pares y es obligatorio en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/fn.py
+msgid "Add the editor responsible for the peer review to <author-notes> in <article-meta>. Example: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Name of the editor</p></fn></author-notes>"
+msgstr "Agregue al editor responsable de la evaluación por pares en <author-notes> de <article-meta>. Ejemplo: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Nombre del editor</p></fn></author-notes>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} is inside <author-notes> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <author-notes> y no tiene el atributo {attribute}, que identifica el tipo de la nota"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} identifies the corresponding author with a note, but this information is identified with <corresp>"
+msgstr "{element} identifica al autor de correspondencia con una nota, pero esta información se identifica con <corresp>"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Replace <fn fn-type=\"corresp\"> with <corresp> inside <author-notes>. Example: <corresp id=\"c1\"><label>*</label>Correspondence: <email>name@example.org</email></corresp>"
+msgstr "Reemplace <fn fn-type=\"corresp\"> con <corresp> dentro de <author-notes>. Ejemplo: <corresp id=\"c1\"><label>*</label>Correspondencia: <email>nombre@example.org</email></corresp>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"current-aff\", which is no longer used"
+msgstr "{element} usa fn-type=\"current-aff\", que ya no se usa"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and inform the current affiliation of the author in <bio> inside <contrib>"
+msgstr "Elimine esta nota e informe la afiliación actual del autor en <bio> dentro de <contrib>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"con\", which is no longer used"
+msgstr "{element} usa fn-type=\"con\", que ya no se usa"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and identify the contribution of each author with <role> inside <contrib>. Example: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
+msgstr "Elimine esta nota e identifique la contribución de cada autor con <role> dentro de <contrib>. Ejemplo: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} is not cited in the text: no <xref> has rid=\"{id}\""
+msgstr "{element} no se cita en el texto: ningún <xref> tiene rid=\"{id}\""
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark the mentions of {element} in the text with <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Example: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+msgstr "Marque las menciones a {element} en el texto con <xref ref-type=\"{ref_type}\" rid=\"{id}\">. Ejemplo: <xref ref-type=\"{ref_type}\" rid=\"{id}\">{label}</xref>"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "{element} has no <xref ref-type=\"bibr\">: no bibliographic reference is cited in the text"
+msgstr "{element} no tiene <xref ref-type=\"bibr\">: ninguna referencia bibliográfica se cita en el texto"
+
+#: packtools/sps/validation/article_xref.py
+#, python-brace-format
+msgid "Mark each citation of a bibliographic reference in the text with <xref ref-type=\"bibr\">. Example: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Documents of type {article_type} must cite at least one reference (SciELO Brasil criterion)"
+msgstr "Marque cada cita de referencia bibliográfica en el texto con <xref ref-type=\"bibr\">. Ejemplo: (<xref ref-type=\"bibr\" rid=\"B1\">Silva, 2020</xref>). Los documentos de tipo {article_type} deben citar al menos una referencia (criterio SciELO Brasil)"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Replace \"{value}\" with one of the allowed values: {allowed}. To combine types, separate them with \"|\", for example sec-type=\"materials|methods\""
+msgstr "Reemplace \"{value}\" con uno de los valores permitidos: {allowed}. Para combinar tipos, sepárelos con \"|\", por ejemplo sec-type=\"materials|methods\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the types of @sec-type are not separated by \"|\""
+msgstr "En {element}, los tipos de @sec-type no están separados por \"|\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Separate the types with \"|\", without spaces: sec-type=\"{expected}\""
+msgstr "Separe los tipos con \"|\", sin espacios: sec-type=\"{expected}\""
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "In {element}, the type \"{value}\" is combined with other types, but it must be used alone"
+msgstr "En {element}, el tipo \"{value}\" está combinado con otros tipos, pero debe usarse solo"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Use sec-type=\"{value}\" alone. If the section also has content of other types, split it into separate sections"
+msgstr "Use sec-type=\"{value}\" solo. Si la sección también tiene contenido de otros tipos, divídala en secciones separadas"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} is a transcript and does not have the attribute {attribute}, which allows <xref> to refer to it"
+msgstr "{element} es una transcripción y no tiene el atributo {attribute}, que permite que <xref> se refiera a ella"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "The supplementary material section {element} has {count} <supplementary-material>; expected one for each supplementary item"
+msgstr "La sección de material suplementario {element} tiene {count} <supplementary-material>; se esperaba uno por cada ítem suplementario"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark each supplementary item with <supplementary-material> inside this section"
+msgstr "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "The section {element} has {paragraph_count} paragraphs <p> and {sub_sec_count} subsections <sec>; expected at least one paragraph or one subsection"
+msgstr "La sección {element} tiene {paragraph_count} párrafos <p> y {sub_sec_count} subsecciones <sec>; se esperaba al menos un párrafo o una subsección"
+
+#: packtools/sps/validation/sec.py
+msgid "Mark the section text with paragraphs <p>, or divide the section into subsections <sec>"
+msgstr "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "{element} does not have a title, which is required for accessibility"
+msgstr "{element} no tiene título, que es obligatorio para la accesibilidad"
+
+#: packtools/sps/validation/sec.py
+#, python-brace-format
+msgid "Add the title of the section inside {element}. Example: {example}"
+msgstr "Agregue el título de la sección dentro de {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Replace \"{section}\" with one of the table of contents sections of the journal: {allowed}. If \"{section}\" is correct, ask for it to be added to the sections of the journal"
+msgstr "Reemplace \"{section}\" por una de las secciones del sumario de la revista: {allowed}. Si \"{section}\" es correcta, solicite que se incluya en las secciones de la revista"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The journal has no table of contents section in the language \"{lang}\". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal"
+msgstr "La revista no tiene secciones del sumario en el idioma \"{lang}\". Verifique el atributo xml:lang del documento o solicite que se incluyan en la revista las secciones en este idioma"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "\"{section}\" is not a table of contents section of the journal in the language \"{lang}\""
+msgstr "\"{section}\" no es una sección del sumario de la revista en el idioma \"{lang}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "The title \"{article_title}\" is almost the same as the table of contents section \"{section}\""
+msgstr "El título \"{article_title}\" es casi igual a la sección del sumario \"{section}\""
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Write a title that describes the content of the document, different from the name of the section \"{section}\". Meaningful titles are better ranked in search results"
+msgstr "Escriba un título que describa el contenido del documento, diferente del nombre de la sección \"{section}\". Los títulos significativos se clasifican mejor en los resultados de búsqueda"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "Each document has only one table of contents section. Keep only one <subj-group> in {container} (lines {lines}) and remove the others"
+msgstr "Cada documento tiene una sola sección del sumario. Mantenga solo un <subj-group> en {container} (líneas {lines}) y elimine los demás"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} marks the subsection \"{subsection}\" inside another <subj-group>, which is no longer used"
+msgstr "{element} marca la subsección \"{subsection}\" dentro de otro <subj-group>, lo que ya no se usa"
+
+#: packtools/sps/validation/article_toc_sections.py
+#, python-brace-format
+msgid "{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"
+msgstr "{element} no tiene la sección del sumario (<subj-group subj-group-type=\"heading\">)"
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "{element} does not have <issn pub-type=\"{pub_type}\">, but the journal is registered with the ISSN \"{expected}\""
+msgstr "{element} no tiene <issn pub-type=\"{pub_type}\">, pero la revista está registrada con el ISSN \"{expected}\""
+
+#: packtools/sps/validation/journal_meta.py
+#, python-brace-format
+msgid "Add <issn pub-type=\"{pub_type}\">{expected}</issn> inside {element}"
+msgstr "Agregue <issn pub-type=\"{pub_type}\">{expected}</issn> dentro de {element}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} does not have the SPS version (attribute specific-use)"
+msgstr "{element} no tiene la versión SPS (atributo specific-use)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Add the SPS version to {element}. Example: <article specific-use=\"{current}\">"
+msgstr "Agregue la versión SPS a {element}. Ejemplo: <article specific-use=\"{current}\">"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "In {element}, \"{sps_version}\" is not a valid SPS version (attribute specific-use)"
+msgstr "En {element}, \"{sps_version}\" no es una versión SPS válida (atributo specific-use)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Replace specific-use=\"{sps_version}\" with one of the SPS versions: {versions}"
+msgstr "Reemplace specific-use=\"{sps_version}\" por una de las versiones SPS: {versions}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "The article-type \"{article_type}\" does not match the table of contents section \"{section}\""
+msgstr "El article-type \"{article_type}\" no corresponde a la sección del sumario \"{section}\""
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Check whether article-type=\"{article_type}\" and the section \"{section}\" are correct. For this section, the expected article-type is one of: {choices}"
+msgstr "Verifique si article-type=\"{article_type}\" y la sección \"{section}\" son correctos. Para esta sección, el article-type esperado es uno de estos: {choices}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} does not have the JATS version (attribute dtd-version)"
+msgstr "{element} no tiene la versión JATS (atributo dtd-version)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Add the JATS version to {element}. For {sps_version}, use one of: {jats_versions}. Example: <article dtd-version=\"{jats_example}\">"
+msgstr "Agregue la versión JATS a {element}. Para {sps_version}, use una de estas: {jats_versions}. Ejemplo: <article dtd-version=\"{jats_example}\">"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "In {element}, the JATS version dtd-version=\"{jats_version}\" is not compatible with the SPS version specific-use=\"{sps_version}\""
+msgstr "En {element}, la versión JATS dtd-version=\"{jats_version}\" no es compatible con la versión SPS specific-use=\"{sps_version}\""
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "For specific-use=\"{sps_version}\", use dtd-version with one of the values: {jats_versions}"
+msgstr "Para specific-use=\"{sps_version}\", use dtd-version con uno de estos valores: {jats_versions}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} uses {declared}, an earlier SPS version"
+msgstr "{element} usa {declared}, una versión SPS anterior"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a number from 1 to 99999, with up to 5 digits"
+msgstr "El contenido \"{value}\" de {element} no es un número de 1 a 99999, con hasta 5 dígitos"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Correct \"{value}\" with a number from 1 to 99999, with up to 5 digits. Example: {example}"
+msgstr "Corrija \"{value}\" con un número de 1 a 99999, con hasta 5 dígitos. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <kwd-group> with the keywords in the same language (xml:lang=\"{lang}\")"
+msgstr "{element} no tiene <kwd-group> con las palabras clave en el mismo idioma (xml:lang=\"{lang}\")"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add the keywords next to {element}. Example: <kwd-group xml:lang=\"{lang}\"><kwd>keyword</kwd></kwd-group>"
+msgstr "Agregue las palabras clave junto a {element}. Ejemplo: <kwd-group xml:lang=\"{lang}\"><kwd>keyword</kwd></kwd-group>"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} is associated by language only with {abstract}, but abstracts of type \"{abstract_type}\" do not have keywords"
+msgstr "{element} está asociado por el idioma solo a {abstract}, pero los resúmenes del tipo \"{abstract_type}\" no tienen palabras clave"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {element}, or add the simple or structured abstract in xml:lang=\"{lang}\" to which these keywords belong"
+msgstr "Elimine {element}, o agregue el resumen simple o estructurado en xml:lang=\"{lang}\" al que pertenecen estas palabras clave"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has {count} <p>, but highlights must have more than one, one for each highlight"
+msgstr "{element} tiene {count} <p>, pero los destacados deben tener más de uno, uno para cada destacado"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Put each highlight in its own <p> inside {element}. Example: <p>First highlight</p><p>Second highlight</p>"
+msgstr "Ponga cada destacado en su propio <p> dentro de {element}. Ejemplo: <p>First highlight</p><p>Second highlight</p>"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Replace {element} with one <p> for each highlight in {container}"
+msgstr "Reemplace {element} por un <p> para cada destacado en {container}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <abstract>, which is required for article-type=\"{article_type}\""
+msgstr "{element} no tiene <abstract>, que es obligatorio para article-type=\"{article_type}\""
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add the abstract of the article in <abstract>. Example: <abstract><title>Abstract</title><p>...</p></abstract>. If the document has no abstract, check whether article-type=\"{article_type}\" is correct"
+msgstr "Agregue el resumen del artículo en <abstract>. Ejemplo: <abstract><title>Abstract</title><p>...</p></abstract>. Si el documento no tiene resumen, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} is not expected in documents with article-type=\"{article_type}\""
+msgstr "{element} no se espera en documentos con article-type=\"{article_type}\""
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {element}, or check whether article-type=\"{article_type}\" is correct"
+msgstr "Elimine {element}, o verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Remove {attribute} from {element} if it is a simple or structured abstract, or fill in one of the allowed values: {allowed}"
+msgstr "Elimine {attribute} de {element} si es un resumen simple o estructurado, o complete uno de los valores permitidos: {allowed}"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "{element} has no <kwd>, so {abstract} has no keywords in the same language"
+msgstr "{element} no tiene <kwd>, por lo que {abstract} no tiene palabras clave en el mismo idioma"
+
+#: packtools/sps/validation/article_abstract.py
+#, python-brace-format
+msgid "Add one <kwd> for each keyword inside {element}. Example: <kwd>keyword</kwd>"
+msgstr "Agregue un <kwd> para cada palabra clave dentro de {element}. Ejemplo: <kwd>palabra clave</kwd>"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} is in the language \"{lang}\", but there is no title in \"{lang}\""
+msgstr "{element} está en el idioma \"{lang}\", pero no hay título en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the title in \"{lang}\". In <article> and in <sub-article> use <article-title>; for other languages, use <trans-title-group xml:lang=\"{lang}\"><trans-title>...</trans-title></trans-title-group> in <title-group>"
+msgstr "Agregue el título en \"{lang}\". En <article> y en <sub-article> use <article-title>; para otros idiomas, use <trans-title-group xml:lang=\"{lang}\"><trans-title>...</trans-title></trans-title-group> en <title-group>"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} is the abstract in \"{lang}\", but there are no keywords in \"{lang}\""
+msgstr "{element} es el resumen en \"{lang}\", pero no hay palabras clave en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the keywords in \"{lang}\" after the abstract. Example: <kwd-group xml:lang=\"{lang}\"><title>Keywords</title><kwd>...</kwd></kwd-group>"
+msgstr "Agregue las palabras clave en \"{lang}\" después del resumen. Ejemplo: <kwd-group xml:lang=\"{lang}\"><title>Palabras clave</title><kwd>...</kwd></kwd-group>"
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "{element} has keywords in \"{lang}\", but there is no abstract in \"{lang}\""
+msgstr "{element} tiene palabras clave en \"{lang}\", pero no hay resumen en \"{lang}\""
+
+#: packtools/sps/validation/metadata_langs.py
+#, python-brace-format
+msgid "Add the abstract in \"{lang}\" (<abstract> or <trans-abstract xml:lang=\"{lang}\">) or, if the document has no abstract in \"{lang}\", remove these keywords"
+msgstr "Agregue el resumen en \"{lang}\" (<abstract> o <trans-abstract xml:lang=\"{lang}\">) o, si el documento no tiene resumen en \"{lang}\", elimine esas palabras clave"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not one of the types of data availability"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no es uno de los tipos de disponibilidad de datos"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}, which tells whether the data are available"
+msgstr "{element} no tiene el atributo {attribute}, que informa si los datos están disponibles"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add to {element} the attribute specific-use with one of: {allowed}. Example: specific-use=\"data-available\""
+msgstr "Agregue en {element} el atributo specific-use con uno de los valores: {allowed}. Ejemplo: specific-use=\"data-available\""
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} has no data availability statement, which is required in documents of type {article_type}"
+msgstr "{element} no tiene declaración de disponibilidad de datos, que es obligatoria en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add the data availability statement in <back> as a section or as a footnote <fn fn-type=\"data-availability\" specific-use=\"...\">. Example: {example}. In specific-use, use one of: {allowed}"
+msgstr "Agregue la declaración de disponibilidad de datos en <back> como sección o como nota al pie <fn fn-type=\"data-availability\" specific-use=\"...\">. Ejemplo: {example}. En specific-use, use uno de los valores: {allowed}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement, which is not expected in documents of type {article_type}"
+msgstr "{element} es una declaración de disponibilidad de datos, que no se espera en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement in {document}, which is not expected: the statement belongs only to the article and its translations"
+msgstr "{element} es una declaración de disponibilidad de datos en {document}, lo que no se espera: la declaración pertenece solo al artículo y a sus traducciones"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Move {element} to <back> of <article> or of the article translation (<sub-article article-type=\"translation\">), or remove it"
+msgstr "Mueva {element} al <back> de <article> o de la traducción del artículo (<sub-article article-type=\"translation\">), o elimínelo"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "{element} does not have the DOI (<article-id pub-id-type=\"doi\">)"
+msgstr "{element} no tiene el DOI (<article-id pub-id-type=\"doi\">)"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Add {example} inside {element}, with the DOI of the document"
+msgstr "Agregue {example} dentro de {element}, con el DOI del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "The DOI \"{doi}\" of {element} is registered for another document: \"{registered_title}\" ({registered_authors})"
+msgstr "El DOI \"{doi}\" de {element} está registrado para otro documento: \"{registered_title}\" ({registered_authors})"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check that \"{doi}\" is the DOI of \"{title}\" ({authors}). If it is, the DOI registration must be updated with the title and authors of the document"
+msgstr "Verifique si \"{doi}\" es el DOI de \"{title}\" ({authors}). Si lo es, el registro del DOI debe actualizarse con el título y los autores del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check that \"{doi}\" is the DOI of this document. If it is, the DOI registration must be updated with the title and authors of the document"
+msgstr "Verifique si \"{doi}\" es el DOI de este documento. Si lo es, el registro del DOI debe actualizarse con el título y los autores del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "It was not possible to check whether the DOI \"{doi}\" of {element} is registered"
+msgstr "No fue posible verificar si el DOI \"{doi}\" de {element} está registrado"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to \"{title}\""
+msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a \"{title}\""
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to this document"
+msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a este documento"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has characters other than letters and numbers"
+msgstr "El contenido \"{value}\" de {element} tiene caracteres que no son letras ni números"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Keep only the volume number in {element}, without punctuation or spaces. Example: <volume>12</volume>"
+msgstr "Mantenga en {element} solo el número del volumen, sin puntuación ni espacios. Ejemplo: <volume>12</volume>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid volume number"
+msgstr "El contenido \"{value}\" de {element} no es un número de volumen válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the volume number. Zero is not a valid volume"
+msgstr "Reemplace \"{value}\" por el número del volumen. Cero no es un volumen válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has leading zeros"
+msgstr "El contenido \"{value}\" de {element} tiene ceros a la izquierda"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the SPS format"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato del SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not an issue number, supplement or special issue in the SPS format"
+msgstr "El contenido \"{value}\" de {element} no es un número, suplemento o número especial en el formato del SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Use only lowercase letters and numbers, without punctuation, in one of the forms: \"4\" (issue number), \"4 suppl 1\" (supplement of issue 4), \"suppl 1\" (supplement of the volume) or \"spe1\" (special issue)"
+msgstr "Use solo letras minúsculas y números, sin puntuación, en una de las formas: \"4\" (número del fascículo), \"4 suppl 1\" (suplemento del número 4), \"suppl 1\" (suplemento del volumen) o \"spe1\" (número especial)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid issue number"
+msgstr "El contenido \"{value}\" de {element} no es un número de fascículo válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the issue number. If the document has no issue number, remove {element}"
+msgstr "Reemplace \"{value}\" por el número del fascículo. Si el documento no tiene número, elimine {element}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} does not have the number of the supplement or special issue"
+msgstr "{element} no tiene el número del suplemento o del número especial"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the number of the supplement or special issue in {element}, in the form \"{expected}\", where N is the number"
+msgstr "Agregue el número del suplemento o del número especial en {element}, en la forma \"{expected}\", donde N es el número"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has the issue number {number} together with a special issue, which SPS does not provide for"
+msgstr "El contenido \"{value}\" de {element} tiene el número {number} junto con un número especial, lo que el SPS no prevé"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove the issue number {number} and replace \"{value}\" with \"{expected}\""
+msgstr "Elimine el número {number} y reemplace \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The issue identified by <volume> and <issue> ({issue}) is not registered for this journal"
+msgstr "El fascículo identificado por <volume> e <issue> ({issue}) no está registrado para esta revista"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Check the content of <volume> and <issue>. The registered issues are: {registered}"
+msgstr "Verifique el contenido de <volume> e <issue>. Los fascículos registrados son: {registered}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <lpage>"
+msgstr "{element} no tiene el <lpage> correspondiente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the last page after {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Agregue la última página después de {element}. Ejemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <fpage>"
+msgstr "{element} no tiene el <fpage> correspondiente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the first page before {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Agregue la primera página antes de {element}. Ejemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has neither <elocation-id> nor <fpage> and <lpage>"
+msgstr "{element} no tiene <elocation-id> ni <fpage> y <lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Add the electronic location of the article (<elocation-id>e123</elocation-id>) or its first and last pages (<fpage>12</fpage><lpage>20</lpage>)"
+msgstr "Agregue la ubicación electrónica del artículo (<elocation-id>e123</elocation-id>) o la primera y la última páginas (<fpage>12</fpage><lpage>20</lpage>)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has {length} characters, but Crossref accepts at most {max_length}"
+msgstr "{element} tiene {length} caracteres, pero Crossref acepta como máximo {max_length}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Shorten the content of {element} to at most {max_length} characters"
+msgstr "Reduzca el contenido de {element} a como máximo {max_length} caracteres"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>"
+msgstr "Elimine {element} de {container} e identifique el suplemento en <issue>. Ejemplo: <issue>4 suppl 1</issue>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", which looks like a contract number, but there is no <award-id>{number}</award-id>"
+msgstr "{element} menciona \"{number}\", que parece un número de contrato, pero no hay <award-id>{number}</award-id>"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "If it is a contract number, add <award-group><funding-source>name of the funding institution</funding-source><award-id>{number}</award-id></award-group> inside <funding-group>. If it is not, no change is needed"
+msgstr "Si es un número de contrato, agregue <award-group><funding-source>nombre de la institución financiadora</funding-source><award-id>{number}</award-id></award-group> dentro de <funding-group>. Si no lo es, no es necesario cambiar nada"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {awards} <award-id> and {sources} <funding-source>"
+msgstr "{element} tiene {awards} <award-id> y {sources} <funding-source>"
+
+#: packtools/sps/validation/funding_group.py
+msgid "When the contracts are from different institutions, put each <funding-source> with its <award-id> in a separate <award-group>"
+msgstr "Cuando los contratos son de instituciones diferentes, ponga cada <funding-source> con su <award-id> en un <award-group> separado"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} does not match the funding texts of the document"
+msgstr "{element} no corresponde a los textos de financiamiento del documento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Add <funding-statement> inside {element}. The text originally marked in a note or in the acknowledgments that contains support, funding or a negative funding statement must be replicated in <funding-statement>. Texts found: {texts}"
+msgstr "Agregue <funding-statement> dentro de {element}. El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa de financiamiento debe replicarse en <funding-statement>. Textos encontrados: {texts}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} has {count} contract numbers: {numbers}"
+msgstr "{element} tiene {count} números de contrato: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Mark each contract number in its own <award-id>: {numbers}"
+msgstr "Marque cada número de contrato en su propio <award-id>: {numbers}"
+
+#: packtools/sps/validation/funding_group.py
+msgid "Mark the contract number in <award-id> or remove the element"
+msgstr "Marque el número de contrato en <award-id> o elimine el elemento"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "{element} mentions \"{number}\", but <award-id> has \"{award_id}\". Different characters (text × <award-id>): {difference}"
+msgstr "{element} menciona \"{number}\", pero <award-id> tiene \"{award_id}\". Caracteres diferentes (texto × <award-id>): {difference}"
+
+#: packtools/sps/validation/funding_group.py
+#, python-brace-format
+msgid "Write the contract number with exactly the same characters in the text and in <award-id>, including dashes and letter case. If \"{number}\" is correct, use <award-id>{number}</award-id>; otherwise, write \"{award_id}\" in the text"
+msgstr "Escriba el número de contrato con exactamente los mismos caracteres en el texto y en <award-id>, incluidos guiones y mayúsculas/minúsculas. Si \"{number}\" es correcto, use <award-id>{number}</award-id>; si no, escriba \"{award_id}\" en el texto"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "\"{value}\" looks like an article number: identify it with <elocation-id> instead of {tag}. Example: <elocation-id>{value}</elocation-id>"
+msgstr "\"{value}\" parece un número de artículo: identifíquelo con <elocation-id> en lugar de {tag}. Ejemplo: <elocation-id>{value}</elocation-id>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "\"{value}\" has more than one page: identify the first page with <fpage> and the last page with <lpage>"
+msgstr "\"{value}\" tiene más de una página: identifique la primera página con <fpage> y la última con <lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep in {tag} only the page number, for example <fpage>15</fpage>, and remove the other characters"
+msgstr "Deje en {tag} solo el número de página, por ejemplo <fpage>15</fpage>, y elimine los demás caracteres"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If \"{value}\" is the article number, identify it with <elocation-id> instead of <fpage>: <elocation-id>{value}</elocation-id>. Otherwise, add <lpage> with the last page"
+msgstr "Si \"{value}\" es el número del artículo, identifíquelo con <elocation-id> en lugar de <fpage>: <elocation-id>{value}</elocation-id>. De lo contrario, agregue <lpage> con la última página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If \"{value}\" is the total number of pages, identify it with <size units=\"pages\"> instead of <fpage>: <size units=\"pages\">{value}</size>. Otherwise, add <lpage> with the last page"
+msgstr "Si \"{value}\" es el total de páginas, identifíquelo con <size units=\"pages\"> en lugar de <fpage>: <size units=\"pages\">{value}</size>. De lo contrario, agregue <lpage> con la última página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add <lpage> with the last page after {element}. If the reference has only one page, repeat it: <lpage>{value}</lpage>"
+msgstr "Agregue <lpage> con la última página después de {element}. Si la referencia tiene una sola página, repítala: <lpage>{value}</lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The text \"{text}\" before {element} is not identified"
+msgstr "El texto \"{text}\" antes de {element} no está identificado"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Put the text and the link inside <comment>. Example: <comment>{text} {ext_link}</comment>"
+msgstr "Coloque el texto y el enlace dentro de <comment>. Ejemplo: <comment>{text} {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} does not have a list of references (<ref-list> in <back>)"
+msgstr "{element} no tiene lista de referencias (<ref-list> en <back>)"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add <ref-list> to <back> with the references cited in the document, each one in a <ref>. If the document has no references, check whether article-type=\"{article_type}\" is correct"
+msgstr "Agregue <ref-list> en <back> con las referencias citadas en el documento, cada una en un <ref>. Si el documento no tiene referencias, verifique si article-type=\"{article_type}\" es correcto"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has no <ref>"
+msgstr "{element} no tiene <ref>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add the references inside {element}, each one in a <ref>, or remove the empty {element}"
+msgstr "Agregue las referencias dentro de {element}, cada una en un <ref>, o elimine el {element} vacío"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The reference year {year} is later than {limit}: the document was published in {citing_year} and a reference can be at most {max_years} year(s) later"
+msgstr "El año de la referencia, {year}, es posterior a {limit}: el documento fue publicado en {citing_year} y una referencia puede ser como máximo {max_years} año(s) posterior"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Check the year of the reference. If {year} is correct, check the publication year of the document in <pub-date>"
+msgstr "Verifique el año de la referencia. Si {year} es correcto, verifique el año de publicación del documento en <pub-date>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} is empty and the text \"{text}\" before the link is outside it"
+msgstr "{element} está vacío y el texto \"{text}\" antes del enlace está fuera de él"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Move the text and the link into <comment>. Example: <comment>{text} {ext_link}</comment>"
+msgstr "Mueva el texto y el enlace dentro de <comment>. Ejemplo: <comment>{text} {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Remove the empty <comment> or put inside it the text that comes before the link, together with the link. Example: <comment>Available from: {ext_link}</comment>"
+msgstr "Elimine el <comment> vacío o coloque en él el texto que precede al enlace, junto con el enlace. Ejemplo: <comment>Disponible en: {ext_link}</comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has the link but no text before it"
+msgstr "{element} tiene el enlace, pero ningún texto antes de él"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "If the reference has a text before the link (for example, \"Available from:\"), put it inside <comment> before the link. Otherwise, remove <comment> and keep only {ext_link}"
+msgstr "Si la referencia tiene un texto antes del enlace (por ejemplo, \"Disponible en:\"), colóquelo dentro de <comment> antes del enlace. De lo contrario, elimine <comment> y mantenga solo {ext_link}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep only one {child} in {container} (lines {lines}) and remove the others"
+msgstr "Mantenga solo un {child} en {container} (líneas {lines}) y elimine los demás"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add {child} inside {element}, with each part of the reference (authors, title, source, year...) identified by its own element"
+msgstr "Agregue {child} dentro de {element}, con cada parte de la referencia (autores, título, fuente, año...) identificada por su elemento"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Add {child} inside {element} with the full text of the reference, as it appears in the document"
+msgstr "Agregue {child} dentro de {element} con el texto completo de la referencia, tal como aparece en el documento"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} has no authors"
+msgstr "{element} no tiene autores"
+
+#: packtools/sps/validation/references.py
+msgid "Identify the authors inside <person-group person-group-type=\"author\">: each person with <name> (<surname> and <given-names>) and each institution with <collab>"
+msgstr "Identifique los autores dentro de <person-group person-group-type=\"author\">: cada persona con <name> (<surname> y <given-names>) y cada institución con <collab>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The reference has {element} but no <lpage>"
+msgstr "La referencia tiene {element}, pero no tiene <lpage>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Keep only the value of {tag} (at most {max_length} characters). If \"{value}\" has other information, identify it with the appropriate element or move it to <comment>"
+msgstr "Deje solo el valor de {tag} (como máximo {max_length} caracteres). Si \"{value}\" tiene otra información, identifíquela con el elemento adecuado o muévala a <comment>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "In documents with DTD version {dtd_version}, the title of a part of a book is identified with <part-title>, not with {element}"
+msgstr "En documentos con la versión {dtd_version} de la DTD, el título de una parte de libro se identifica con <part-title>, y no con {element}"
+
+#: packtools/sps/validation/references.py
+msgid "Replace <chapter-title> with <part-title>"
+msgstr "Reemplace <chapter-title> por <part-title>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} is not allowed in <mixed-citation>"
+msgstr "{element} no está permitido en <mixed-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Remove the tag {tag} and keep its text. In <mixed-citation> only these elements are allowed: {allowed}"
+msgstr "Elimine la etiqueta {tag} y mantenga su texto. En <mixed-citation> solo se permiten estos elementos: {allowed}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The text \"{text}\" of {element} is not identified in <element-citation>"
+msgstr "El texto \"{text}\" de {element} no está identificado en <element-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Check whether \"{text}\" is part of the reference (for example, a page, a volume, a title or a DOI) and identify it with the corresponding element inside <element-citation>"
+msgstr "Verifique si \"{text}\" forma parte de la referencia (por ejemplo, página, volumen, título o DOI) e identifíquelo con el elemento correspondiente dentro de <element-citation>"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a page number"
+msgstr "El contenido \"{value}\" de {element} no es un número de página"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "{element} does not have <surname>"
+msgstr "{element} no tiene <surname>"
+
+#: packtools/sps/validation/references.py
+msgid "Identify the author's last name with <surname> inside <name>. Example: <name><surname>Silva</surname><given-names>J</given-names></name>"
+msgstr "Identifique el apellido del autor con <surname> dentro de <name>. Ejemplo: <name><surname>Silva</surname><given-names>J</given-names></name>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\" written as a link"
+msgstr "{contrib} tiene el ORCID \"{orcid}\" escrito como enlace"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Keep only the identifier, without https://orcid.org/. Example: {example}"
+msgstr "Mantenga solo el identificador, sin https://orcid.org/. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which does not follow the format 0000-0000-0000-0000"
+msgstr "{contrib} tiene el ORCID \"{orcid}\", que no sigue el formato 0000-0000-0000-0000"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the ORCID: it has 16 characters in 4 groups of 4, separated by hyphens. Example: {example}"
+msgstr "Corrija el ORCID: tiene 16 caracteres en 4 grupos de 4, separados por guiones. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which has characters other than digits"
+msgstr "{contrib} tiene el ORCID \"{orcid}\", que tiene caracteres que no son dígitos"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the ORCID: use only digits, except the last character, which can be a digit or X. Example: {example}"
+msgstr "Corrija el ORCID: use solo dígitos, excepto el último carácter, que puede ser un dígito o X. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", whose last character (check digit) is not correct"
+msgstr "{contrib} tiene el ORCID \"{orcid}\", cuyo último carácter (dígito verificador) no es correcto"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "The ORCID was probably typed wrong. Confirm the correct ORCID with the author or at https://orcid.org"
+msgstr "El ORCID probablemente se escribió mal. Confirme el ORCID correcto con el autor o en https://orcid.org"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has the ORCID \"{orcid}\", which ends with a lowercase x"
+msgstr "{contrib} tiene el ORCID \"{orcid}\", que termina con x minúscula"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace the lowercase x with uppercase X: \"{fixed}\""
+msgstr "Reemplace la x minúscula por X mayúscula: \"{fixed}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} is a member of the group listed in <contrib-group content-type=\"collab-list\"> and does not have <name>"
+msgstr "{element} es miembro del grupo listado en <contrib-group content-type=\"collab-list\"> y no tiene <name>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the member inside {element}. Example: {example}"
+msgstr "Agregue el nombre del miembro dentro de {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has the CRediT URI \"{uri}\" written differently from the official one"
+msgstr "{element} tiene la URI CRediT \"{uri}\" escrita de forma diferente de la oficial"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace \"{uri}\" with \"{expected_uri}\""
+msgstr "Reemplace \"{uri}\" por \"{expected_uri}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has the value \"{uri}\" in @content-type, which is not a CRediT taxonomy URI"
+msgstr "{element} tiene el valor \"{uri}\" en @content-type, que no es una URI de la taxonomía CRediT"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "In @content-type, use the URI of the CRediT term that corresponds to the role. Example: {example}. The list of terms is at https://credit.niso.org/"
+msgstr "En @content-type, use la URI del término CRediT que corresponde a la contribución. Ejemplo: {example}. La lista de términos está en https://credit.niso.org/"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} lists people, and the document has <collab>, but the group is not identified as the list of members of <collab>"
+msgstr "{element} lista personas, y el documento tiene <collab>, pero el grupo no está identificado como la lista de miembros de <collab>"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "If these people are members of the group in <collab>, use <contrib-group content-type=\"collab-list\">. Example: <contrib-group content-type=\"collab-list\"><contrib contrib-type=\"author\"><name>...</name></contrib></contrib-group>"
+msgstr "Si esas personas son miembros del grupo en <collab>, use <contrib-group content-type=\"collab-list\">. Ejemplo: <contrib-group content-type=\"collab-list\"><contrib contrib-type=\"author\"><name>...</name></contrib></contrib-group>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} does not have the name of the reviewer (<name>) or <anonymous/>"
+msgstr "{element} no tiene el nombre del revisor (<name>) ni <anonymous/>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the reviewer inside {element}. Example: {example}. If the review is anonymous, add <anonymous/>"
+msgstr "Agregue el nombre del revisor dentro de {element}. Ejemplo: {example}. Si la revisión es anónima, agregue <anonymous/>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} does not have the name of the person (<name>) or of the institution (<collab>)"
+msgstr "{element} no tiene el nombre de la persona (<name>) ni de la institución (<collab>)"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the name of the person inside {element}. Example: {example}. For an institution or group, use <collab>Name of the group</collab>"
+msgstr "Agregue el nombre de la persona dentro de {element}. Ejemplo: {example}. Para una institución o grupo, use <collab>Nombre del grupo</collab>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} is a member of the group listed in <contrib-group content-type=\"collab-list\"> and does not have ORCID"
+msgstr "{contrib} es miembro del grupo listado en <contrib-group content-type=\"collab-list\"> y no tiene ORCID"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the ORCID of the member inside {element}. Example: {example}. Without ORCID, the members cannot have the article credited to them in their curricula"
+msgstr "Agregue el ORCID del miembro dentro de {element}. Ejemplo: {example}. Sin ORCID, los miembros no pueden tener el artículo acreditado en sus currículos"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have ORCID"
+msgstr "{contrib} no tiene ORCID"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add the ORCID of the author inside {element}. Example: {example}"
+msgstr "Agregue el ORCID del autor dentro de {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"{value}\", but a group of members of <collab> is identified with content-type=\"collab-list\""
+msgstr "{element} tiene content-type=\"{value}\", pero un grupo de miembros de <collab> se identifica con content-type=\"collab-list\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Replace content-type=\"{value}\" with content-type=\"collab-list\""
+msgstr "Reemplace content-type=\"{value}\" por content-type=\"collab-list\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has no <contrib contrib-type=\"author\">"
+msgstr "{element} no tiene <contrib contrib-type=\"author\">"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "Identify the authors of the document with <contrib contrib-type=\"author\">"
+msgstr "Identifique los autores del documento con <contrib contrib-type=\"author\">"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"collab-list\", which identifies the members of a <collab>, but the document has no <collab>"
+msgstr "{element} tiene content-type=\"collab-list\", que identifica a los miembros de un <collab>, pero el documento no tiene <collab>"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Remove content-type=\"collab-list\" from {element} or add the <contrib> with the <collab> of which these people are members"
+msgstr "Elimine content-type=\"collab-list\" de {element} o agregue el <contrib> con el <collab> del cual esas personas son miembros"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} has content-type=\"{value}\", which is not expected in a group of authors"
+msgstr "{element} tiene content-type=\"{value}\", que no se espera en un grupo de autores"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Remove content-type=\"{value}\" from {element}"
+msgstr "Elimine content-type=\"{value}\" de {element}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have <role>, which describes the contribution of the contributor"
+msgstr "{contrib} no tiene <role>, que describe la contribución del colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add <role> inside {element}. Example: {example}"
+msgstr "Agregue <role> dentro de {element}. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "It was not possible to confirm automatically that the ORCID \"{orcid}\" of {contrib} is registered"
+msgstr "No fue posible confirmar automáticamente que el ORCID \"{orcid}\" de {contrib} está registrado"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Check at https://orcid.org/{orcid} that the ORCID exists and belongs to {name}"
+msgstr "Verifique en https://orcid.org/{orcid} que el ORCID existe y pertenece a {name}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not have affiliation"
+msgstr "{contrib} no tiene afiliación"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Add <xref ref-type=\"aff\" rid=\"aff1\"/> inside {element}, where \"aff1\" is the id of the <aff> of this contributor"
+msgstr "Agregue <xref ref-type=\"aff\" rid=\"aff1\"/> dentro de {element}, siendo \"aff1\" el id de la <aff> de este colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{element} of {contrib} refers to the affiliation \"{rid}\", but there is no <aff id=\"{rid}\"> in this document"
+msgstr "{element} de {contrib} se refiere a la afiliación \"{rid}\", pero no hay <aff id=\"{rid}\"> en este documento"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Correct the rid of {element} with the id of the <aff> of this contributor, or add the missing <aff id=\"{rid}\">"
+msgstr "Corrija el rid de {element} con el id de la <aff> de este colaborador, o agregue la <aff id=\"{rid}\"> que falta"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} does not use the CRediT taxonomy in <role>, but other contributors of the document use it (line {lines})"
+msgstr "{contrib} no usa la taxonomía CRediT en <role>, pero otros colaboradores del documento la usan (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy for all contributors or for none: add to each <role> of {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT para todos los colaboradores o para ninguno: agregue en cada <role> de {element} el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has roles with the CRediT taxonomy (@content-type) and {element} without it"
+msgstr "{contrib} tiene contribuciones con la taxonomía CRediT (@content-type) y {element} sin ella"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in all <role> of the contributor: add to {element} the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT en todos los <role> del colaborador: agregue en {element} el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The ORCID \"{orcid}\" of {contrib} is also assigned to {others} (line {lines})"
+msgstr "El ORCID \"{orcid}\" de {contrib} también está asignado a {others} (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+msgid "Each person has their own ORCID. Confirm the correct ORCID of each contributor with the authors"
+msgstr "Cada persona tiene su propio ORCID. Confirme con los autores el ORCID correcto de cada colaborador"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The @id of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"
+msgstr "El @id de {element} en {document} repite un valor ya usado en el artículo principal (línea {lines}): {value}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Each @id must be unique in the XML. Use another value, for example \"{example}\""
+msgstr "Cada @id debe ser único en el XML. Use otro valor, por ejemplo \"{example}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The @rid of {element} in {document} repeats a value already used in the main article (line {lines}): {value}"
+msgstr "El @rid de {element} en {document} repite un valor ya usado en el artículo principal (línea {lines}): {value}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use another value, for example \"{example}\""
+msgstr "Use otro valor, por ejemplo \"{example}\""
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The contributors of the original ({lang}) do not use the CRediT taxonomy in <role>, but those of the translation ({other_lang}) use it (line {lines})"
+msgstr "Los contribuyentes del original ({lang}) no usan la taxonomía CRediT en <role>, pero los de la traducción ({other_lang}) sí la usan (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in the original ({lang}) as in the translation ({other_lang}): add to each <role> of the original the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT en el original ({lang}) como en la traducción ({other_lang}): agregue a cada <role> del original el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "The contributors of the translation ({lang}) do not use the CRediT taxonomy in <role>, but those of the original ({other_lang}) use it (line {lines})"
+msgstr "Los contribuyentes de la traducción ({lang}) no usan la taxonomía CRediT en <role>, pero los del original ({other_lang}) sí la usan (línea {lines})"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Use the CRediT taxonomy in the translation ({lang}) as in the original ({other_lang}): add to each <role> of the translation the @content-type with the URI of the corresponding CRediT term. Example: {example}"
+msgstr "Use la taxonomía CRediT en la traducción ({lang}) como en el original ({other_lang}): agregue a cada <role> de la traducción el @content-type con la URI del término CRediT correspondiente. Ejemplo: {example}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "{contrib} has different CRediT terms in the original ({original_lang}, line {lines}) and in the translation ({lang}). Only in the original: {only_original}. Only in the translation: {only_translation}"
+msgstr "{contrib} tiene términos CRediT diferentes en el original ({original_lang}, línea {lines}) y en la traducción ({lang}). Solo en el original: {only_original}. Solo en la traducción: {only_translation}"
+
+#: packtools/sps/validation/article_contribs.py
+#, python-brace-format
+msgid "Check the roles of {contrib} and use the same CRediT terms (@content-type of <role>) in the original and in the translation"
+msgstr "Verifique las funciones de {contrib} y use los mismos términos CRediT (@content-type de <role>) en el original y en la traducción"
 
 #: packtools/sps/validation/file_name.py
 #, python-brace-format

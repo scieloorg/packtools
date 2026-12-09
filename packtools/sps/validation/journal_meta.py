@@ -10,8 +10,14 @@ Validação de ``<journal-meta>`` (SPS 1.10).
   ``<issn>`` e ``<publisher-name>``;
 - valores permitidos de ``@journal-id-type`` e de ``@pub-type`` de
   ``<issn>``, ``@pub-type`` não repetido e formato do ISSN;
-- se os dados do periódico (``journal_data``) forem informados, que o título
-  abreviado, as editoras e o título NLM do XML sejam os registrados.
+- se os dados do periódico (``journal_data``) forem informados, que o título,
+  o título abreviado, o acrônimo (``publisher-id``), os ISSN (``epub`` e
+  ``ppub``), as editoras e o título NLM do XML sejam os registrados.
+
+Os dados do periódico são fornecidos pela aplicação. Cada comparação só é
+feita quando ``journal_data`` tem o dado correspondente; sem ele, não há
+resultado. Com o dado, a falta de correspondência tem o nível da chave
+própria em ``DEFAULT_RULES`` (padrão CRITICAL), configurável nas regras.
 """
 
 import re
@@ -34,6 +40,10 @@ DEFAULT_RULES = {
     "abbrev_journal_title_error_level": "CRITICAL",
     "publisher_name_error_level": "CRITICAL",
     "nlm_journal_title_error_level": "CRITICAL",
+    "registered_journal_title_error_level": "CRITICAL",
+    "registered_journal_acron_error_level": "CRITICAL",
+    "registered_issn_epub_error_level": "CRITICAL",
+    "registered_issn_ppub_error_level": "CRITICAL",
     "allowed_journal_id_types": ["publisher-id", "nlm-ta"],
     "allowed_issn_pub_types": ["epub", "ppub"],
 }
@@ -43,6 +53,7 @@ ISSN_FORMAT = re.compile(r"^\d{4}-\d{3}[\dX]$")
 PUBLISHER_ID = 'journal-id[@journal-id-type="publisher-id"]'
 NLM_TA = 'journal-id[@journal-id-type="nlm-ta"]'
 ABBREV_TITLE = 'journal-title-group/abbrev-journal-title[@abbrev-type="publisher"]'
+JOURNAL_TITLE = "journal-title-group/journal-title"
 
 
 def _text(value):
@@ -65,16 +76,23 @@ def _required(journal_meta, xpath, child, example, error_level, title):
     )
 
 
-def _compare(node, expected, error_level, title):
-    """O conteúdo de ``node`` deve ser ``expected`` (dado do periódico)."""
+def _compare(node, expected, error_level, title, ignore_case=False):
+    """
+    O conteúdo de ``node`` deve ser ``expected`` (dado do periódico).
+    ``ignore_case``: maiúsculas e minúsculas não contam (acrônimo, ISSN).
+    """
     value = node_text(node)
+    if ignore_case:
+        is_valid = (value or "").upper() == expected.upper()
+    else:
+        is_valid = value == expected
     return result(
         node,
         title=title,
         item="journal-meta",
         sub_item=node.tag,
         validation_type="value",
-        is_valid=value == expected,
+        is_valid=is_valid,
         error_level=error_level,
         expected=expected,
         obtained=value,
@@ -222,6 +240,71 @@ def validate_abbrev_journal_title_is_registered(journal_meta, rules, journal_dat
         )
 
 
+def validate_journal_title_is_registered(journal_meta, rules, journal_data):
+    """
+    ``<journal-title>`` é o título registrado do periódico
+    (``journal_data["journal_title"]``). A ausência do elemento é informada
+    por ``validate_journal_meta_has_journal_title``.
+    """
+    expected = _text(journal_data.get("journal_title"))
+    node = journal_meta.find(JOURNAL_TITLE)
+    if expected and node is not None and node_text(node):
+        yield _compare(
+            node, expected, rules["registered_journal_title_error_level"], "journal-title value"
+        )
+
+
+def validate_publisher_id_is_registered(journal_meta, rules, journal_data):
+    """
+    ``<journal-id journal-id-type="publisher-id">`` é o acrônimo registrado
+    do periódico (``journal_data["journal_acron"]``), sem diferenciar
+    maiúsculas de minúsculas. A ausência do elemento é informada por
+    ``validate_journal_meta_has_publisher_id``.
+    """
+    expected = _text(journal_data.get("journal_acron"))
+    node = journal_meta.find(PUBLISHER_ID)
+    if expected and node is not None and node_text(node):
+        yield _compare(
+            node,
+            expected,
+            rules["registered_journal_acron_error_level"],
+            "publisher-id value",
+            ignore_case=True,
+        )
+
+
+def validate_issn_is_registered(journal_meta, rules, journal_data):
+    """
+    ``<issn pub-type="epub">`` e ``<issn pub-type="ppub">`` existem e são os
+    ISSN registrados do periódico (``journal_data["issn_epub"]`` e
+    ``journal_data["issn_ppub"]``), sem diferenciar ``x`` de ``X``. Só o tipo
+    com ISSN registrado é comparado.
+    """
+    for pub_type in ("epub", "ppub"):
+        expected = _text(journal_data.get(f"issn_{pub_type}"))
+        if not expected:
+            continue
+        error_level = rules[f"registered_issn_{pub_type}_error_level"]
+        node = next(iter(journal_meta.xpath(f'issn[@pub-type="{pub_type}"][normalize-space()]')), None)
+        if node is not None:
+            yield _compare(node, expected, error_level, "ISSN value", ignore_case=True)
+            continue
+        yield result(
+            journal_meta,
+            title="ISSN value",
+            item="journal-meta",
+            sub_item="issn",
+            validation_type="exist",
+            is_valid=False,
+            error_level=error_level,
+            expected=expected,
+            obtained=None,
+            problem=N_('{element} does not have <issn pub-type="{pub_type}">, but the journal is registered with the ISSN "{expected}"'),
+            advice=N_('Add <issn pub-type="{pub_type}">{expected}</issn> inside {element}'),
+            params={"pub_type": pub_type, "expected": expected},
+        )
+
+
 def validate_journal_id_nlm_ta_is_registered(journal_meta, rules, journal_data):
     """
     ``<journal-id journal-id-type="nlm-ta">`` existe e é o título NLM
@@ -306,9 +389,11 @@ class XMLJournalMetaValidation:
     """
     Valida ``<journal-meta>``.
 
-    ``journal_data`` (opcional): dados registrados do periódico, com as
-    chaves ``abbrev_journal_title``, ``publisher_name_list`` (lista) e
-    ``nlm_journal_title``. Sem eles, só a estrutura é validada.
+    ``journal_data`` (opcional): dados registrados do periódico, fornecidos
+    pela aplicação, com as chaves ``journal_title``, ``abbrev_journal_title``,
+    ``journal_acron``, ``issn_epub``, ``issn_ppub``, ``publisher_name_list``
+    (lista) e ``nlm_journal_title``. Cada chave ausente ou vazia não é
+    comparada; sem ``journal_data``, só a estrutura é validada.
     """
 
     def __init__(self, xml_tree, rules=None, journal_data=None):
@@ -343,6 +428,9 @@ class XMLJournalMetaValidation:
                 yield response
         yield from validate_issn_pub_type_is_unique(journal_meta, rules)
 
+        yield from validate_journal_title_is_registered(journal_meta, rules, journal_data)
         yield from validate_abbrev_journal_title_is_registered(journal_meta, rules, journal_data)
+        yield from validate_publisher_id_is_registered(journal_meta, rules, journal_data)
+        yield from validate_issn_is_registered(journal_meta, rules, journal_data)
         yield from validate_journal_id_nlm_ta_is_registered(journal_meta, rules, journal_data)
         yield from validate_publisher_name_is_registered(journal_meta, rules, journal_data)
