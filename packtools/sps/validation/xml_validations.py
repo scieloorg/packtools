@@ -34,6 +34,7 @@ from packtools.sps.validation.peer_review import XMLPeerReviewValidation
 from packtools.sps.validation.references import ReferencesValidation
 from packtools.sps.validation.related_articles import XMLRelatedArticlesValidation
 from packtools.sps.validation.tablewrap import ArticleTableWrapValidation
+from packtools.sps.validation.alternatives import XMLAlternativesValidation
 
 from packtools.sps.validation.media import XMLMediaValidation
 from packtools.sps.validation.accessibility_data import XMLAccessibilityDataValidation
@@ -182,17 +183,18 @@ def validate_tablewraps(xmltree, params):
     yield from validator.validate()
 
 
+def validate_alternatives(xmltree, params):
+    validator = XMLAlternativesValidation(xmltree, params.get("alternatives_rules"))
+    yield from validator.validate()
+
+
 def validate_equations(xmltree, params):
-    rules = params["disp_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleDispFormulaValidation(xmltree, rules)
+    validator = ArticleDispFormulaValidation(xmltree, params["disp_formula_rules"])
     yield from validator.validate()
 
 
 def validate_inline_equations(xmltree, params):
-    rules = params["inline_formula_rules"]
-    rules.update(params["article_type_rules"])
-    validator = ArticleInlineFormulaValidation(xmltree, rules)
+    validator = ArticleInlineFormulaValidation(xmltree, params["inline_formula_rules"])
     yield from validator.validate()
 
 
@@ -303,9 +305,15 @@ def validate_supplementary_materials(xmltree, params):
 
 
 def validate_history(xmltree, params):
-    """Validate the <history> element according to SPS 1.10 rules."""
-    rules = {}
-    rules.update(params.get("history_dates_rules", {}))
+    """
+    Valida <history> (SPS 1.10). As regras de article_dates_rules que tratam
+    de datas de <history> (eventos obrigatórios, ordem, limite, formato) são
+    combinadas com history_dates_rules, que prevalece.
+    """
+    rules = {
+        **params.get("article_dates_rules", {}),
+        **params.get("history_dates_rules", {}),
+    }
     validator = HistoryValidation(xmltree, rules)
     yield from validator.validate()
 
@@ -317,17 +325,10 @@ def validate_ext_links(xmltree, params):
     - Mandatory attributes (@ext-link-type, @xlink:href)
     - URL format (must start with http:// or https://)
     - Allowed ext-link-type values
-    - Descriptive text (accessibility)
-    - @xlink:title requirement for generic/URL text
+    - Descriptive text (accessibility): generic text without @xlink:title
     """
-    ext_link_rules = params["ext_link_rules"]
-    validator = ExtLinkValidation(xmltree, ext_link_rules)
-    yield from validator.validate_ext_link_type_presence()
-    yield from validator.validate_xlink_href_presence()
-    yield from validator.validate_xlink_href_format()
-    yield from validator.validate_ext_link_type_value()
-    yield from validator.validate_descriptive_text()
-    yield from validator.validate_xlink_title_when_generic()
+    validator = ExtLinkValidation(xmltree, params["ext_link_rules"])
+    yield from validator.validate()
 
 
 def validate_lists(xmltree, params):
