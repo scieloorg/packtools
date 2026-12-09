@@ -2904,3 +2904,69 @@ msgstr "A data {date} de {element} (rodada de revisão {round}) é anterior a {o
 #, python-brace-format
 msgid "Check the dates of {element} and <date date-type=\"{other_type}\">. Each review round ({round_events}) comes after the previous one"
 msgstr "Verifique as datas de {element} e <date date-type=\"{other_type}\">. Cada rodada de revisão ({round_events}) vem depois da anterior"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{note} uses {element} to identify its label, but note labels are identified with <label>"
+msgstr "{note} usa {element} para identificar seu rótulo, mas os rótulos das notas são identificados com <label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace {element} with <label>, keeping the text of the label: <label>{text}</label>"
+msgstr "Substitua {element} por <label>, mantendo o texto do rótulo: <label>{text}</label>"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"{value}\", but in documents with dtd-version=\"{dtd_version}\" the conflict of interest statement is identified with fn-type=\"{fn_type}\""
+msgstr "{element} usa fn-type=\"{value}\", mas em documentos com dtd-version=\"{dtd_version}\" a declaração de conflito de interesses é identificada com fn-type=\"{fn_type}\""
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "Replace fn-type=\"{value}\" with fn-type=\"{fn_type}\". Use fn-type=\"conflict\" when dtd-version is lower than 1.3 and fn-type=\"coi-statement\" from 1.3 on"
+msgstr "Substitua fn-type=\"{value}\" por fn-type=\"{fn_type}\". Use fn-type=\"conflict\" quando dtd-version for menor que 1.3 e fn-type=\"coi-statement\" a partir de 1.3"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} is inside <fn-group> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <fn-group> e não tem o atributo {attribute}, que identifica o tipo da nota"
+
+#: packtools/sps/validation/fn.py
+#, python-brace-format
+msgid "{element} does not have <fn fn-type=\"edited-by\">, which identifies the editor responsible for the peer review and is required for documents of type {article_type}"
+msgstr "{element} não tem <fn fn-type=\"edited-by\">, que identifica o editor responsável pela avaliação por pares e é obrigatório em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/fn.py
+msgid "Add the editor responsible for the peer review to <author-notes> in <article-meta>. Example: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Name of the editor</p></fn></author-notes>"
+msgstr "Acrescente o editor responsável pela avaliação por pares em <author-notes> de <article-meta>. Exemplo: <author-notes><fn fn-type=\"edited-by\"><label>Editor:</label><p>Nome do editor</p></fn></author-notes>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} is inside <author-notes> and does not have the attribute {attribute}, which identifies the type of the note"
+msgstr "{element} está dentro de <author-notes> e não tem o atributo {attribute}, que identifica o tipo da nota"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} identifies the corresponding author with a note, but this information is identified with <corresp>"
+msgstr "{element} identifica o autor correspondente com uma nota, mas essa informação é identificada com <corresp>"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Replace <fn fn-type=\"corresp\"> with <corresp> inside <author-notes>. Example: <corresp id=\"c1\"><label>*</label>Correspondence: <email>name@example.org</email></corresp>"
+msgstr "Substitua <fn fn-type=\"corresp\"> por <corresp> dentro de <author-notes>. Exemplo: <corresp id=\"c1\"><label>*</label>Correspondência: <email>nome@example.org</email></corresp>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"current-aff\", which is no longer used"
+msgstr "{element} usa fn-type=\"current-aff\", que não é mais usado"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and inform the current affiliation of the author in <bio> inside <contrib>"
+msgstr "Remova esta nota e informe a afiliação atual do autor em <bio> dentro de <contrib>"
+
+#: packtools/sps/validation/author_notes.py
+#, python-brace-format
+msgid "{element} uses fn-type=\"con\", which is no longer used"
+msgstr "{element} usa fn-type=\"con\", que não é mais usado"
+
+#: packtools/sps/validation/author_notes.py
+msgid "Remove this note and identify the contribution of each author with <role> inside <contrib>. Example: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
+msgstr "Remova esta nota e identifique a contribuição de cada autor com <role> dentro de <contrib>. Exemplo: <role content-type=\"https://credit.niso.org/contributor-roles/conceptualization/\">Conceptualization</role>"
