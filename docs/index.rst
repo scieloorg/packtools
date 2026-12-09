@@ -26,6 +26,7 @@ Step-by-step guide to use the features provided by **packtools**.
    install
    quickstart
    cli
+   validation_migration
 
 
 API documentation
