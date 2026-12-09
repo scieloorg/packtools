@@ -1,312 +1,268 @@
-from packtools.sps.validation.models.article_toc_sections import ArticleTocSections
-from packtools.sps.validation.utils import build_response
+"""
+Validação da seção do sumário (``<article-categories>``) do artigo e das
+traduções (SPS 1.10).
+
+Cada documento (``<article>`` e cada ``<sub-article article-type="translation">``)
+deve ter um só ``<subj-group subj-group-type="heading">`` com a seção do
+sumário em ``<subject>``. Desde a SPS 1.10, a subseção vai no mesmo
+``<subject>`` da seção ("Seção: Subseção"), e não em ``<subj-group>``
+aninhado. A seção deve estar entre as seções do periódico, quando informadas
+(``toc_sections`` ou ``journal_data["toc_sections"]``, por idioma), e o título
+do documento não deve ser parecido com o nome da seção.
+"""
+
+from copy import deepcopy
+
+from packtools.sps.validation import checks
+from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.similarity_utils import how_similar
-from packtools.sps import i18n
+from packtools.sps.validation.xml_node import (
+    XML_LANG,
+    metadata,
+    node_text,
+    root_of,
+    translations,
+)
+
+DEFAULT_RULES = {
+    "subj_group_type_error_level": "CRITICAL",
+    "unexpected_subj_group_error_level": "CRITICAL",
+    "subsection_error_level": "CRITICAL",
+    "value_error_level": "CRITICAL",
+    "registered_section_error_level": "CRITICAL",
+    "article_title_and_toc_section_are_similar_error_level": "ERROR",
+    "article_title_and_toc_section_max_similarity": 0.7,
+    "toc_sections": None,
+    "journal_data": None,
+}
+
+HEADING_EXAMPLE = (
+    '<article-categories><subj-group subj-group-type="heading">'
+    "<subject>Original Article</subject></subj-group></article-categories>"
+)
+
+
+def _text(node):
+    """Texto do nó sem ``<xref>`` e ``<fn>``."""
+    if node is None:
+        return None
+    node = deepcopy(node)
+    for item in node.xpath(".//xref | .//fn"):
+        parent = item.getparent()
+        if item.tail:
+            previous = item.getprevious()
+            if previous is not None:
+                previous.tail = (previous.tail or "") + item.tail
+            else:
+                parent.text = (parent.text or "") + item.tail
+        parent.remove(item)
+    return node_text(node)
+
+
+def toc_sections_of(rules):
+    """Seções do sumário do periódico, por idioma."""
+    return (
+        rules.get("toc_sections")
+        or (rules.get("journal_data") or {}).get("toc_sections")
+        or {}
+    )
+
+
+def validate_subj_group_type_is_allowed(subj_group, rules):
+    """``<subj-group>`` tem ``@subj-group-type="heading"``."""
+    if not subj_group.get("subj-group-type"):
+        return checks.required_attribute(
+            subj_group,
+            "subj-group-type",
+            rules["subj_group_type_error_level"],
+            example='<subj-group subj-group-type="heading">',
+        )
+    return checks.allowed_value(
+        subj_group,
+        "subj-group-type",
+        ["heading"],
+        rules["subj_group_type_error_level"],
+    )
+
+
+def validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules):
+    """Subseção em ``<subj-group>`` aninhado (SPS 1.9)."""
+    for nested in subj_group.xpath("subj-group"):
+        subsection = " ".join(
+            filter(None, (_text(node) for node in nested.xpath(".//subject")))
+        )
+        yield result(
+            nested,
+            title="table of contents section with subsection",
+            item="subj-group",
+            sub_item="subj-group",
+            validation_type="format",
+            is_valid=False,
+            error_level=rules["subsection_error_level"],
+            expected=f"{subject}: {subsection}",
+            obtained=subsection,
+            problem=N_('{element} marks the subsection "{subsection}" inside another <subj-group>, which is no longer used'),
+            advice=N_(
+                "Since SPS 1.10, the subsection goes in the same <subject> "
+                "as the section, separated by a colon, dash or similar; in "
+                "SPS 1.9, it was marked with a nested <subj-group>. Write "
+                '<subj-group subj-group-type="heading"><subject>'
+                "{subject}: {subsection}</subject></subj-group> and remove "
+                "<subj-group><subject>{subsection}</subject></subj-group>"
+            ),
+            params={"subject": subject, "subsection": subsection},
+            related=[subj_group],
+        )
+
+
+def validate_subject_is_registered(subject_node, section, lang, rules):
+    """
+    A seção deve estar entre as seções do periódico no idioma do documento.
+    Título e nível próprios (``registered_section_error_level``): só a equipe
+    SciELO resolve (cadastrando a seção), ao contrário dos problemas do XML.
+    """
+    toc_sections = toc_sections_of(rules)
+    if not toc_sections:
+        # sem as seções do periódico, não há como verificar
+        return None
+    registered = toc_sections.get(lang) or []
+    if registered:
+        advice = N_('Replace "{section}" with one of the table of contents sections of the journal: {allowed}. If "{section}" is correct, ask for it to be added to the sections of the journal')
+    else:
+        advice = N_('The journal has no table of contents section in the language "{lang}". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal')
+    return result(
+        subject_node,
+        title="registered table of contents section",
+        item="subj-group",
+        sub_item="subject",
+        validation_type="value in list",
+        is_valid=section in registered,
+        error_level=rules["registered_section_error_level"],
+        expected=registered,
+        obtained=section,
+        problem=N_('"{section}" is not a table of contents section of the journal in the language "{lang}"'),
+        advice=advice,
+        params={"section": section, "lang": lang, "allowed": "; ".join(registered)},
+    )
+
+
+def validate_article_title_differs_from_subject(doc, subject_node, subject, rules):
+    """O título do documento não deve repetir o nome da seção."""
+    meta = metadata(doc)
+    title_node = meta.find("title-group/article-title") if meta is not None else None
+    article_title = _text(title_node)
+    section = subject.split(":")[0].strip()
+    if not article_title or not section:
+        return None
+    limit = rules["article_title_and_toc_section_max_similarity"]
+    return result(
+        title_node,
+        title="document title must be meaningful",
+        item="article-title",
+        sub_item="subject",
+        validation_type="match",
+        is_valid=how_similar(article_title, section) < limit,
+        error_level=rules["article_title_and_toc_section_are_similar_error_level"],
+        expected="article title different from the table of contents section",
+        obtained=article_title,
+        problem=N_('The title "{article_title}" is almost the same as the table of contents section "{section}"'),
+        advice=N_('Write a title that describes the content of the document, different from the name of the section "{section}". Meaningful titles are better ranked in search results'),
+        params={"article_title": article_title, "section": section},
+        related=[subject_node],
+    )
+
+
+def _subj_groups(doc):
+    """``<article-meta>``/``<front-stub>`` (ou o próprio documento), ``<article-categories>`` e seus ``<subj-group>``."""
+    meta = metadata(doc)
+    container = meta if meta is not None else doc
+    categories = container.find("article-categories")
+    subj_groups = categories.findall("subj-group") if categories is not None else []
+    return container, categories, subj_groups
+
+
+def validate_document_has_subj_group(doc, rules):
+    """O documento tem ``<article-categories>/<subj-group>`` (seção do sumário)."""
+    container = _subj_groups(doc)[0]
+    return checks.required_element(
+        container,
+        "article-categories/subj-group",
+        rules["value_error_level"],
+        example=HEADING_EXAMPLE,
+        title="table of contents section",
+        item="subj-group",
+        problem=N_("{element} does not have the table of contents section (<subj-group subj-group-type=\"heading\">)"),
+    )
+
+
+def validate_article_categories_has_one_subj_group(categories, rules):
+    """``<article-categories>`` tem no máximo um ``<subj-group>``."""
+    yield from checks.at_most_one(
+        categories,
+        "subj-group",
+        rules["unexpected_subj_group_error_level"],
+        title="unexpected subject-group",
+        advice=N_("Each document has only one table of contents section. Keep only one <subj-group> in {container} (lines {lines}) and remove the others"),
+    )
+
+
+def validate_subj_group_has_subject(subj_group, rules):
+    """``<subj-group>`` tem ``<subject>`` não vazio."""
+    return checks.required_element(
+        subj_group,
+        "subject[normalize-space()]",
+        rules["value_error_level"],
+        example="<subject>Original Article</subject>",
+        title="table of contents section",
+    )
+
+
+def validate_document_toc_section(doc, rules):
+    """
+    Valida a seção do sumário de ``<article>`` ou de uma tradução:
+    presença de ``<subj-group>``, um só ``<subj-group>``, ``@subj-group-type``,
+    presença de ``<subject>``, ausência de subseção em ``<subj-group>``
+    aninhado, seção registrada no periódico e título diferente da seção.
+    """
+    _, categories, subj_groups = _subj_groups(doc)
+    if not subj_groups:
+        yield validate_document_has_subj_group(doc, rules)
+        return
+
+    yield from validate_article_categories_has_one_subj_group(categories, rules)
+
+    subj_group = subj_groups[0]
+    yield validate_subj_group_type_is_allowed(subj_group, rules)
+
+    subject_node = subj_group.find("subject")
+    subject = _text(subject_node)
+    yield validate_subj_group_has_subject(subj_group, rules)
+    if not subject:
+        return
+
+    yield from validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules)
+
+    subsection = " ".join(
+        filter(None, (_text(node) for node in subj_group.xpath("subj-group//subject")))
+    )
+    section = f"{subject}: {subsection}" if subsection else subject
+    lang = doc.get(XML_LANG)
+    for item in (
+        validate_subject_is_registered(subject_node, section, lang, rules),
+        validate_article_title_differs_from_subject(doc, subject_node, subject, rules),
+    ):
+        if item:
+            yield item
 
 
 class XMLTocSectionsValidation:
-    def __init__(self, xmltree, params=None):
-        """
-        Initialize the XMLTocSectionsValidation class with parameters.
+    """Valida a seção do sumário do artigo e de cada tradução."""
 
-        Args:
-            xmltree: XML tree object
-            params (dict): Dictionary containing validation parameters
-                {
-                    'expected_toc_sections': dict with expected TOC sections,
-                    'subj_group_type_error_level': str for TOC validation error level,
-                    'error_level_title': str for title validation error level,
-                    'error_level_section': str for section validation error level
-                }
-        """
-        self.params = params or {}
-        self.xml_toc_sections = ArticleTocSections(xmltree)
+    def __init__(self, xmltree, params=None):
+        self.xmltree = xmltree
+        self.params = {**DEFAULT_RULES, **(params or {})}
 
     def validate(self):
-        """
-        Check whether the TOC sections match the options provided in a standard list.
-
-        Returns
-        -------
-        generator of dict
-            A generator that yields dictionaries with validation results.
-        """
-        for lang, subjects in self.xml_toc_sections.sections_by_lang.items():
-            for i, subject in enumerate(subjects):
-
-                validator = SubjectValidation(subject, self.params)
-                
-                if i > 0:
-                    # cada idioma deve ter somente 1 subject-group (heading)
-                    # mas por engano, pode haver mais, valida o excedente
-                    yield validator.validate_unexpected_item()
-                    continue
-
-                yield validator.validate_subj_group_type()
-                yield validator.validate_subsection()
-                yield validator.validate_section()
-                yield validator.validade_article_title_is_different_from_section_title()
-
-
-class SubjectValidation:
-
-    def __init__(self, data, params):
-        self.data = data
-        self.lang = data["parent_lang"]
-
-        self.params = {}
-        self.params.update(params)
-
-        # Set default values from params or use class defaults
-        self.expected_toc_sections = (
-            self.params.get("toc_sections")
-            or (self.params.get("journal_data") or {}).get("toc_sections")
-            or {}
-        )
-        self.subj_group_type_error_level = self.params.get(
-            "subj_group_type_error_level", "CRITICAL"
-        )
-        self.subsection_error_level = self.params.get(
-            "subsection_error_level", "CRITICAL"
-        )
-        self.value_error_level = self.params.get("value_error_level", "CRITICAL")
-        self.article_title_and_toc_section_are_similar_error_level = self.params.get(
-            "article_title_and_toc_section_are_similar_error_level", "ERROR"
-        )
-        self.params.setdefault("article_title_and_toc_section_max_similarity", 0.7)
-        self.params.setdefault("unexpected_subj_group_error_level", "CRITICAL")
-
-    def validate_unexpected_item(self):
-        subj_group_type = self.data.get("subj_group_type")
-        subject = self.data.get("subject") or ""
-        subsections = self.data.get("subsections")
-        section_title = self.data.get("section") or ""
-        article_title = self.data.get("article_title") or ""
-
-        valid = False
-        # Há seções excedentes (heading)
-        if subj_group_type:
-            advice = f'Remove <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group> because it is unexpected, only one subj-group is acceptable'
-            advice_text = i18n._('Remove <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group> because it is unexpected, only one subj-group is acceptable')
-        else:
-            advice = f'Remove <subj-group><subject>{subject}</subject></subj-group> because it is unexpected, only one subj-group is acceptable'
-            advice_text = i18n._('Remove <subj-group><subject>{subject}</subject></subj-group> because it is unexpected, only one subj-group is acceptable')
-
-        return build_response(
-            title="unexpected subject-group",
-            parent=self.data,
-            item="subj-group",
-            sub_item="@subj-group-type",
-            is_valid=valid,
-            validation_type="match",
-            expected=None,
-            obtained=self.data,
-            advice=advice,
-            advice_text=advice_text,
-            advice_params={"subject": subject},
-            data=self.data,
-            error_level=self.params["unexpected_subj_group_error_level"],
-        )
-
-    def validate_subj_group_type(self):
-        subj_group_type = self.data.get("subj_group_type")
-        subject = self.data.get("subject") or ""
-        subsections = self.data.get("subsections")
-        section_title = self.data.get("section") or ""
-        article_title = self.data.get("article_title") or ""
-
-        valid = subj_group_type == "heading"
-        if subj_group_type and subject:
-            advice = f'Replace <subj-group subj-group-type="{subj_group_type}"><subject>{subject}</subject></subj-group> by <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>'
-            advice_text = i18n._('Replace <subj-group subj-group-type="{subj_group_type}"><subject>{subject}</subject></subj-group> by <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>')
-            advice_params = {
-                "subj_group_type": subj_group_type,
-                "subject": subject,
-            }
-        elif subject:
-            advice = f'Replace <subj-group><subject>{subject}</subject></subj-group> by <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>'
-            advice_text = i18n._('Replace <subj-group><subject>{subject}</subject></subj-group> by <subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>')
-            advice_params = {"subject": subject}
-        else:
-            advice = f'Mark table of contents section with  <subj-group subj-group-type="heading"><subject>table of contents section</subject></subj-group>'
-            advice_text = i18n._('Mark table of contents section with  <subj-group subj-group-type="heading"><subject>table of contents section</subject></subj-group>')
-            advice_params = {}
-
-        return build_response(
-            title="table of contents section",
-            parent=self.data,
-            item="subj-group",
-            sub_item="@subj-group-type",
-            is_valid=valid,
-            validation_type="match",
-            expected="heading",
-            obtained=subj_group_type,
-            advice=advice,
-            advice_text=advice_text,
-            advice_params=advice_params,
-            data=self.data,
-            error_level=self.subj_group_type_error_level,
-        )
-
-    def validate_subsection(self):
-        subj_group_type = self.data.get("subj_group_type")
-        subject = self.data.get("subject") or ""
-        subsections = self.data.get("subsections")
-        section_title = self.data.get("section") or ""
-        article_title = self.data.get("article_title") or ""
-        subsection_text = " ".join(subsections or "")
-
-        # SPS 1.10, <article-categories>: a subseção vai no mesmo <subject>
-        # da seção ("Seção: Subseção"); na SPS 1.9 era um subj-group aninhado
-        valid = not subsections
-        advice = (
-            "Since SPS 1.10, the subsection goes in the same <subject> as the "
-            "section, separated by a colon, dash or similar; in SPS 1.9, it "
-            "was marked with a nested <subj-group>. Write "
-            f'<subj-group subj-group-type="heading"><subject>{subject}: '
-            f"{subsection_text}</subject></subj-group> and remove "
-            f"<subj-group><subject>{subsection_text}</subject></subj-group>"
-        )
-
-        return build_response(
-            title="table of contents section with subsection",
-            parent=self.data,
-            item="subj-group",
-            sub_item="@subj-group-type",
-            is_valid=valid,
-            validation_type="match",
-            expected=[],
-            obtained=subsections,
-            advice=advice,
-            advice_text=(
-                i18n._(
-                    "Since SPS 1.10, the subsection goes in the same <subject> "
-                    "as the section, separated by a colon, dash or similar; in "
-                    "SPS 1.9, it was marked with a nested <subj-group>. Write "
-                    '<subj-group subj-group-type="heading"><subject>'
-                    "{subject}: {subsection}</subject></subj-group> and remove "
-                    "<subj-group><subject>{subsection}</subject></subj-group>"
-                )
-            ),
-            advice_params={
-                "subject": subject,
-                "subsection": subsection_text,
-            },
-            data=self.data,
-            error_level=self.subsection_error_level,
-        )
-
-    def validate_section(self):
-        subj_group_type = self.data.get("subj_group_type")
-        subject = self.data.get("subject") or ""
-        subsections = self.data.get("subsections")
-        section_title = self.data.get("section") or ""
-        article_title = self.data.get("article_title") or ""
-        subsection_text = " ".join(subsections or "")
-        journal = self.data.get("journal") or ""
-        error_level = self.value_error_level
-
-        if subsection_text:
-            subject = f"{section_title}: {subsection_text}"
-
-        valid = False
-        expected = "table of contents section"
-        if subject:
-            validation_type = "value in list"
-            expected_toc_sections = self.expected_toc_sections.get(self.lang) or []
-            expected = expected_toc_sections or self.expected_toc_sections
-
-            if self.expected_toc_sections:
-                valid = (
-                    expected_toc_sections and subject in expected_toc_sections
-                )
-                expected_items = (
-                    expected_toc_sections or self.expected_toc_sections
-                )
-                advice = f"{subject} is not registered as a table of contents section. Valid values: {self.expected_toc_sections}"
-                advice_text = i18n._("{subject} is not registered as a table of contents section. Valid values: {valid_values}")
-                advice_params = {
-                    "subject": subject,
-                    "valid_values": self.expected_toc_sections,
-                }
-            else:
-                error_level = "WARNING"
-                advice = f'Unable to check if {subject} (<subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>) is a valid table of contents section because the journal ({journal}) sections were not informed'
-                advice_text = i18n._('Unable to check whether {subject} (<subj-group subj-group-type="heading"><subject>{subject}</subject></subj-group>) is a valid table of contents section because no sections were provided for the journal {journal}')
-                advice_params = {
-                    "subject": subject,
-                    "journal": journal,
-                }
-        else:
-            validation_type = "exist"
-            advice = 'Mark table of contents section with <subj-group subj-group-type="heading"><subject></subject></subj-group>'
-            advice_text = i18n._('Mark table of contents section with <subj-group subj-group-type="heading"><subject></subject></subj-group>')
-            advice_params = {}
-
-        return build_response(
-            title="table of contents section",
-            parent=self.data,
-            item="subj-group",
-            sub_item="subject",
-            is_valid=valid,
-            validation_type=validation_type,
-            expected=expected,
-            obtained=subject,
-            advice=advice,
-            message_text=(
-                i18n._(
-                    "Got {subject}, but the registered table of contents "
-                    "sections could not be checked"
-                )
-                if subject and not self.expected_toc_sections
-                else None
-            ),
-            message_params={"subject": subject},
-            advice_text=advice_text,
-            advice_params=advice_params,
-            data=self.data,
-            error_level=error_level,
-        )
-
-    def validade_article_title_is_different_from_section_title(self):
-        subj_group_type = self.data.get("subj_group_type")
-        subject = self.data.get("subject") or ""
-        subsections = self.data.get("subsections")
-        section_title = self.data.get("section") or ""
-        article_title = self.data.get("article_title") or ""
-        subsection_text = " ".join(subsections or "")
-
-        score = how_similar(article_title, section_title)
-        valid = (
-            article_title and section_title and
-            score
-            < self.params["article_title_and_toc_section_max_similarity"]
-        )
-        data = {}
-        data["lang"] = self.lang
-        data["article-title"] = article_title
-        data["section_title"] = section_title
-
-        msg = f"The article title ({article_title}) must represent its contents and must be different from the section title ({section_title}) to get a better ranking in search results"
-        return build_response(
-            title="document title must be meaningful",
-            parent=self.data,
-            item="subj-group",
-            sub_item="subject",
-            is_valid=valid,
-            validation_type="match",
-            expected=msg,
-            obtained=article_title,
-            advice=msg,
-            advice_text=(
-                i18n._("The article title ({article_title}) must represent its "
-                "contents and must be different from the section title "
-                "({section_title}) to get a better ranking in search results")
-            ),
-            advice_params={
-                "article_title": article_title,
-                "section_title": section_title,
-            },
-            data=data,
-            error_level=self.article_title_and_toc_section_are_similar_error_level,
-        )
+        root = root_of(self.xmltree)
+        for doc in [root, *translations(root)]:
+            yield from validate_document_toc_section(doc, self.params)
