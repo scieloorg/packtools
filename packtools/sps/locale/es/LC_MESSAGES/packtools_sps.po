@@ -3263,3 +3263,43 @@ msgstr "{element} tiene palabras clave en \"{lang}\", pero no hay resumen en \"{
 #, python-brace-format
 msgid "Add the abstract in \"{lang}\" (<abstract> or <trans-abstract xml:lang=\"{lang}\">) or, if the document has no abstract in \"{lang}\", remove these keywords"
 msgstr "Agregue el resumen en \"{lang}\" (<abstract> o <trans-abstract xml:lang=\"{lang}\">) o, si el documento no tiene resumen en \"{lang}\", elimine esas palabras clave"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not one of the types of data availability"
+msgstr "En {element}, el valor \"{value}\" de {attribute} no es uno de los tipos de disponibilidad de datos"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}, which tells whether the data are available"
+msgstr "{element} no tiene el atributo {attribute}, que informa si los datos están disponibles"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add to {element} the attribute specific-use with one of: {allowed}. Example: specific-use=\"data-available\""
+msgstr "Agregue en {element} el atributo specific-use con uno de los valores: {allowed}. Ejemplo: specific-use=\"data-available\""
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} has no data availability statement, which is required in documents of type {article_type}"
+msgstr "{element} no tiene declaración de disponibilidad de datos, que es obligatoria en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add the data availability statement in <back> as a section or as a footnote <fn fn-type=\"data-availability\" specific-use=\"...\">. Example: {example}. In specific-use, use one of: {allowed}"
+msgstr "Agregue la declaración de disponibilidad de datos en <back> como sección o como nota al pie <fn fn-type=\"data-availability\" specific-use=\"...\">. Ejemplo: {example}. En specific-use, use uno de los valores: {allowed}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement, which is not expected in documents of type {article_type}"
+msgstr "{element} es una declaración de disponibilidad de datos, que no se espera en documentos de tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement in {document}, which is not expected: the statement belongs only to the article and its translations"
+msgstr "{element} es una declaración de disponibilidad de datos en {document}, lo que no se espera: la declaración pertenece solo al artículo y a sus traducciones"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Move {element} to <back> of <article> or of the article translation (<sub-article article-type=\"translation\">), or remove it"
+msgstr "Mueva {element} al <back> de <article> o de la traducción del artículo (<sub-article article-type=\"translation\">), o elimínelo"

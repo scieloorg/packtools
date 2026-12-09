@@ -3263,3 +3263,43 @@ msgstr "{element} tem palavras-chave em \"{lang}\", mas não há resumo em \"{la
 #, python-brace-format
 msgid "Add the abstract in \"{lang}\" (<abstract> or <trans-abstract xml:lang=\"{lang}\">) or, if the document has no abstract in \"{lang}\", remove these keywords"
 msgstr "Acrescente o resumo em \"{lang}\" (<abstract> ou <trans-abstract xml:lang=\"{lang}\">) ou, se o documento não tem resumo em \"{lang}\", remova essas palavras-chave"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "In {element}, the value \"{value}\" of {attribute} is not one of the types of data availability"
+msgstr "Em {element}, o valor \"{value}\" de {attribute} não é um dos tipos de disponibilidade de dados"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} does not have the attribute {attribute}, which tells whether the data are available"
+msgstr "{element} não tem o atributo {attribute}, que informa se os dados estão disponíveis"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add to {element} the attribute specific-use with one of: {allowed}. Example: specific-use=\"data-available\""
+msgstr "Acrescente em {element} o atributo specific-use com um dos valores: {allowed}. Exemplo: specific-use=\"data-available\""
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} has no data availability statement, which is required in documents of type {article_type}"
+msgstr "{element} não tem declaração de disponibilidade de dados, que é obrigatória em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Add the data availability statement in <back> as a section or as a footnote <fn fn-type=\"data-availability\" specific-use=\"...\">. Example: {example}. In specific-use, use one of: {allowed}"
+msgstr "Acrescente a declaração de disponibilidade de dados em <back> como seção ou como nota de rodapé <fn fn-type=\"data-availability\" specific-use=\"...\">. Exemplo: {example}. Em specific-use, use um dos valores: {allowed}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement, which is not expected in documents of type {article_type}"
+msgstr "{element} é uma declaração de disponibilidade de dados, que não é esperada em documentos do tipo {article_type}"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "{element} is a data availability statement in {document}, which is not expected: the statement belongs only to the article and its translations"
+msgstr "{element} é uma declaração de disponibilidade de dados em {document}, o que não é esperado: a declaração pertence só ao artigo e às suas traduções"
+
+#: packtools/sps/validation/article_data_availability.py
+#, python-brace-format
+msgid "Move {element} to <back> of <article> or of the article translation (<sub-article article-type=\"translation\">), or remove it"
+msgstr "Mova {element} para o <back> de <article> ou da tradução do artigo (<sub-article article-type=\"translation\">), ou remova-o"
