@@ -45,6 +45,7 @@ from packtools.sps.validation.history import HistoryValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.list import ArticleListValidation
 from packtools.sps.validation.graphic import XMLGraphicValidation
+from packtools.sps.validation.file_name import XMLFileNameValidation
 from packtools.sps.validation.response import ResponseValidation
 from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.product import ArticleProductValidation
@@ -285,7 +286,18 @@ def validate_lists(xmltree, params):
     validator = ArticleListValidation(xmltree, rules)
     yield from validator.validate()
 
-    
+
+def validate_file_names(xmltree, params):
+    """
+    Confere os caracteres dos nomes de pasta e de arquivo citados em
+    @xlink:href (graphic, inline-graphic, media, inline-media,
+    supplementary-material, inline-supplementary-material). Os nomes do
+    pacote são conferidos por file_name.validate_package_file_names.
+    """
+    validator = XMLFileNameValidation(xmltree, params["file_name_rules"])
+    yield from validator.validate()
+
+
 def validate_graphics(xmltree, params):
     """
     Validates <graphic> and <inline-graphic> elements according to SPS 1.10 specification.
