@@ -1,552 +1,207 @@
-from unittest import TestCase, skip
+import unittest
 
 from lxml import etree
 
+from packtools.sps.validation import xml_validations
 from packtools.sps.validation.peer_review import (
     PeerReviewValidation,
     XMLPeerReviewValidation,
 )
-
-ARTICLE_DATES_RULES = {
-    "day_format_error_level": "CRITICAL",
-    "month_format_error_level": "CRITICAL",
-    "year_format_error_level": "CRITICAL",
-    "format_error_level": "CRITICAL",
-    "value_error_level": "CRITICAL",
-    "limit_error_level": "CRITICAL",
-    "unexpected_events_error_level": "CRITICAL",
-    "missing_events_error_level": "CRITICAL",
-    "history_order_error_level": "CRITICAL",
-    "required_events": ["received", "accepted"],
-    "pre_pub_ordered_events": ["preprint", "received", "revised", "accepted"],
-    "pos_pub_ordered_events": ["pub", "corrected", "retracted"],
-    "parent": {"parent": None},
-    "required_history_events_for_related_article_type": {
-        "correction-forward": "corrected",
-        "addendum": "corrected",
-        "commentary-article": "commented",
-        "correction": "corrected",
-        "letter": None,
-        "partial-retraction": "retracted",
-        "retraction": "retracted",
-        "response": None,
-        "peer-reviewed-article": None,
-        "preprint": "preprint",
-        "updated-article": "updated",
-        "companion": None,
-        "republished-article": "republished",
-        "corrected-article": "corrected",
-        "expression-of-concern": None,
-    },
-    "required_history_events_for_article_type": {
-        "reviewer-report": "reviewer-report-received",
-    },
-    "limit_date": None,
-}
-RELATED_ARTICLE_RULES = {
-    "attrib_order_error_level": "CRITICAL",
-    "required_related_articles_error_level": "CRITICAL",
-    "type_error_level": "CRITICAL",
-    "ext_link_type_error_level": "CRITICAL",
-    "uri_error_level": "CRITICAL",
-    "uri_format_error_level": "CRITICAL",
-    "doi_error_level": "CRITICAL",
-    "doi_format_error_level": "CRITICAL",
-    "id_error_level": "CRITICAL",
-    "ext_link_type_list": ["doi", "uri"],
-    "attrib_order": [
-        "related-article-type",
-        "id",
-        "{http://www.w3.org/1999/xlink}href",
-        "ext-link-type",
-    ],
-    "required_history_events": {
-        "preprint": "preprint",
-        "correction-forward": "corrected",
-    },
-    "article-types-and-related-article-types": {
-        "correction": {
-            "required_related_article_types": ["corrected-article"],
-            "acceptable_related_article_types": [],
-        },
-        "research-article": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-                "reviewer-report",
-                "preprint",
-            ],
-        },
-        "review-article": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-                "reviewer-report",
-                "preprint",
-            ],
-        },
-        "case-report": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-                "reviewer-report",
-                "preprint",
-            ],
-        },
-        "brief-report": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-                "reviewer-report",
-                "preprint",
-            ],
-        },
-        "data-article": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-                "reviewer-report",
-                "preprint",
-            ],
-        },
-        "retraction": {
-            "required_related_article_types": ["retracted-article"],
-            "acceptable_related_article_types": [],
-        },
-        "partial-retraction": {
-            "required_related_article_types": ["retracted-article"],
-            "acceptable_related_article_types": [],
-        },
-        "addendum": {
-            "required_related_article_types": ["article"],
-            "acceptable_related_article_types": [],
-        },
-        "article-commentary": {
-            "required_related_article_types": ["commentary-article"],
-            "acceptable_related_article_types": [],
-        },
-        "letter": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": ["article", "letter"],
-        },
-        "reply": {
-            "required_related_article_types": ["letter"],
-            "acceptable_related_article_types": [],
-        },
-        "editorial": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": [
-                "correction-forward",
-                "retraction-forward",
-                "partial-retraction",
-                "addendum",
-                "commentary",
-            ],
-        },
-        "reviewer-report": {
-            "required_related_article_types": ["peer-reviewed-material"],
-            "acceptable_related_article_types": [],
-        },
-        "preprint": {
-            "required_related_article_types": [],
-            "acceptable_related_article_types": ["article"],
-        },
-    },
-}
-
-ARTICLE_TYPE_RULES = {
-    "article_type_error_level": "CRITICAL",
-    "article_type_vs_subject_expected_similarity": "1",
-    "article_type_vs_subject_expected_similarity_error_level": "WARNING",
-    "article_type_vs_subject_target_article_types": ["letter"],
-    "article_type_list": [
-        "addendum",
-        "article-commentary",
-        "book-review",
-        "brief-report",
-        "case-report",
-        "correction",
-        "editorial",
-        "data-article",
-        "letter",
-        "obituary",
-        "partial-retraction",
-        "product-review",
-        "rapid-communication",
-        "reply",
-        "research-article",
-        "retraction",
-        "review-article",
-        "reviewer-report",
-        "other",
-    ],
-    "article_types_requires": [
-        "case-report",
-        "research-article",
-        "review-article",
-    ],
-}
-
-PEER_REVIEW_RULES = {
-    "article_type_list": ["reviewer-report"],
-    "required_events": [
-        "reviewer-report-received",
-    ],
-    "pre_pub_ordered_events": [
-        "reviewer-report-received",
-    ],
-    "date_type_list": [
-        "accepted",
-        "editor-assigned",
-        "editor-decision",
-        "published",
-        "received",
-        "reviewer-report-received",
-        "reviewer-report-sent",
-        "revision-received",
-        "revision-requested",
-        "revised",
-    ],
-    "meta_value_list": [
-        "revision",
-        "major-revision",
-        "minor-revision",
-        "reject",
-        "reject-with-resubmit",
-        "accept",
-        "formal-accept",
-        "accept-in-principle",
-    ],
-    "related_article_type_list": ["peer-reviewed-material"],
-    "meta_name_error_level": "CRITICAL",
-    "meta_value_error_level": "CRITICAL",
-    "meta_value_list_error_level": "WARNING",
-    "affiliations_error_level": "",
-    "credit_taxonomy_terms_and_urls": [],
-    "contrib_role_specific_use_error_level": "CRITICAL",
-    "contrib_role_specific_use_list": ["reviewer", "editor"],
-}
-
-CONTRIB_RULES = {
-    "contrib_role_error_level": "CRITICAL",
-    "credit_taxonomy_terms_and_urls_error_level": "CRITICAL",
-    "orcid_format_error_level": "CRITICAL",
-    "orcid_is_registered_error_level": "ERROR",
-    "collab_list_error_level": "CRITICAL",
-    "name_error_level": "CRITICAL",
-    "collab_error_level": "CRITICAL",
-    "name_or_collab_error_level": "CRITICAL",
-    "affiliations_error_level": "CRITICAL",
-    "orcid_is_unique_error_level": "CRITICAL",
-    "contrib_type_list": ["author"],
-    "contrib_role_specific_use_list": [],
-    "contrib_role_specific_use_error_level": "CRITICAL",
-    "credit_taxonomy_terms_and_urls": [],
-    "affiliations_error_level": "",
-}
-
-PARAMS = {}
-PARAMS.update(CONTRIB_RULES)
-PARAMS.update(ARTICLE_DATES_RULES)
-PARAMS.update(RELATED_ARTICLE_RULES)
-PARAMS.update(ARTICLE_TYPE_RULES)
-PARAMS.update(PEER_REVIEW_RULES)
+from packtools.sps.validation.xml_validator_rules import get_default_rules
 
 
-class BasePeerReviewTest(TestCase):
-    """Base test class with common utilities"""
-
-    def setUp(self):
-        self.params = {
-            "article_type_list": ["reviewer-report"],
-            "date_type_list": [
-                "accepted",
-                "editor-assigned",
-                "editor-decision",
-                "published",
-                "received",
-                "reviewer-report-received",
-                "reviewer-report-sent",
-                "revision-received",
-                "revision-requested",
-                "revised",
-            ],
-            "meta_value_list": [
-                "revision",
-                "major-revision",
-                "minor-revision",
-                "reject",
-                "reject-with-resubmit",
-                "accept",
-                "formal-accept",
-                "accept-in-principle",
-            ],
-            "related_article_type_list": ["peer-reviewed-material"],
-            "contrib_type_list": ["reviewer", "editor"],
-        }
-
-    def _count_validation_errors(self, results, error_level="CRITICAL"):
-        """Helper method to count validation errors of specific level"""
-        return sum(1 for r in results if r["response"] == error_level)
+def custom_meta(name="peer-review-recommendation", value="accept"):
+    name = f"<meta-name>{name}</meta-name>" if name is not None else ""
+    value = f"<meta-value>{value}</meta-value>" if value is not None else ""
+    return f"<custom-meta-group>\n<custom-meta>{name}{value}</custom-meta>\n</custom-meta-group>"
 
 
-class TestArticlePeerReview(BasePeerReviewTest):
-    """Test cases for peer review as article"""
-
-    def setUp(self):
-        super().setUp()
-        self.xml = """
-        <article  xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report" xml:lang="en">
-            <front>
-                <article-meta>
-                    <contrib-group>
-                        <contrib contrib-type="author">
-                            <anonymous/>
-                            <role specific-use="reviewer"/>
-                        </contrib>
-                    </contrib-group>
-                    <permissions>
-                        <license license-type="open-access" 
-                                xlink:href="http://creativecommons.org/licenses/by/4.0/"
-                                xml:lang="en">
-                            <license-p>This is an open access article.</license-p>
-                        </license>
-                    </permissions>
-                    <history>
-                        <date date-type="reviewer-report-received">
-                            <day>15</day>
-                            <month>01</month>
-                            <year>2024</year>
-                        </date>
-                    </history>
-                    <custom-meta-group>
-                        <custom-meta>
-                            <meta-name>Review recommendation</meta-name>
-                            <meta-value>accept</meta-value>
-                        </custom-meta>
-                    </custom-meta-group>
-                </article-meta>
-            </front>
-        </article>
-        """
-        self.node = etree.fromstring(self.xml)
-        self.validator = PeerReviewValidation(self.node, PARAMS)
-
-    def test_valid_article_type(self):
-        """Test article type validation"""
-        results = list(self.validator.validate_article_type())
-        self.assertEqual(self._count_validation_errors(results), 0)
-
-    def test_valid_contributor(self):
-        """Test contributor validation"""
-        results = list(self.validator.validate_contribs())
-        self.assertEqual(self._count_validation_errors(results), 0)
-
-    def test_valid_history_dates(self):
-        """Test history dates validation"""
-        results = list(self.validator.validate_history_dates())
-        self.assertEqual(self._count_validation_errors(results), 0)
-
-    def test_valid_custom_meta(self):
-        """Test custom meta validation"""
-        results = list(self.validator.validate_custom_meta())
-        self.assertEqual(self._count_validation_errors(results), 0)
+def reviewer_report_article(meta):
+    return etree.fromstring(
+        '<article article-type="reviewer-report" xml:lang="en">\n'
+        "<front>\n<article-meta>\n"
+        f"{meta}\n"
+        "</article-meta>\n</front>\n</article>"
+    )
 
 
-class TestSubArticlePeerReview(BasePeerReviewTest):
-    """Test cases for peer review as sub-article"""
-
-    def setUp(self):
-        super().setUp()
-        self.xml = """
-        <article  xmlns:xlink="http://www.w3.org/1999/xlink">
-            <front>
-                <article-meta/>
-            </front>
-            <sub-article article-type="reviewer-report" xml:lang="en">
-                <front-stub>
-                    <contrib-group>
-                        <contrib contrib-type="author">
-                            <anonymous/>
-                            <role specific-use="reviewer"/>
-                        </contrib>
-                    </contrib-group>
-                    <permissions>
-                        <license license-type="open-access" 
-                                xlink:href="http://creativecommons.org/licenses/by/4.0/"
-                                xml:lang="en">
-                            <license-p>This is an open access article.</license-p>
-                        </license>
-                    </permissions>
-                    <history>
-                        <date date-type="reviewer-report-received">
-                            <day>15</day>
-                            <month>01</month>
-                            <year>2024</year>
-                        </date>
-                    </history>
-                    <custom-meta-group>
-                        <custom-meta>
-                            <meta-name>Review recommendation</meta-name>
-                            <meta-value>accept</meta-value>
-                        </custom-meta>
-                    </custom-meta-group>
-                    <related-article related-article-type="peer-reviewed-material"
-                                   id="ra1"
-                                   xlink:href="10.1590/123456789"
-                                   ext-link-type="doi"/>
-                </front-stub>
-            </sub-article>
-        </article>
-        """
-        self.node = etree.fromstring(self.xml).find(".")
-        self.validator = XMLPeerReviewValidation(self.node, PARAMS)
-
-    def test_valid_sub_article(self):
-        """Test overall sub-article validation"""
-        results = list(self.validator.validate())
-        self.assertEqual(self._count_validation_errors(results), 0)
+def article_with_reports(sub_articles):
+    return etree.fromstring(
+        '<article article-type="research-article" xml:lang="pt">\n'
+        f"<front><article-meta>{custom_meta(value='x')}</article-meta></front>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
 
 
-class TestInvalidPeerReview(BasePeerReviewTest):
-    """Test cases for invalid peer reviews"""
+def validate(xmltree, params=None):
+    return list(XMLPeerReviewValidation(xmltree, params).validate())
 
-    def setUp(self):
-        super().setUp()
-        self.xml = """
-        <article  xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <contrib-group>
-                        <contrib contrib-type="editor">
-                            <name>
-                                <surname>Smith</surname>
-                                <given-names>John</given-names>
-                            </name>
-                            <role specific-use="invalid-role"/>
-                        </contrib>
-                    </contrib-group>
-                    <custom-meta-group>
-                        <custom-meta>
-                            <meta-name>Review recommendation</meta-name>
-                            <meta-value>invalid-recommendation</meta-value>
-                        </custom-meta>
-                    </custom-meta-group>
-                </article-meta>
-            </front>
-        </article>
-        """
-        self.node = etree.fromstring(self.xml)
-        self.validator = PeerReviewValidation(self.node, PARAMS)
 
-    def test_invalid_article_type(self):
-        """Test article type validation with invalid type"""
-        errors = list(self.validator.validate_article_type())
-        self.assertEqual(1, len(errors))
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+class CustomMetaTest(unittest.TestCase):
+    def test_valid(self):
+        results = validate(reviewer_report_article(custom_meta()))
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            errors[0]["adv_text"].format(**errors[0]["adv_params"]),
-            "Add article_type in <article article-type='VALUE'> and replace "
-            "VALUE with ['reviewer-report']",
+            [
+                "Review recommendation name",
+                "Review recommendation value",
+                "Review recommendation value list",
+            ],
+            [r["title"] for r in results],
         )
-
-    def test_invalid_contributor_type(self):
-        """Test contributor validation with invalid type"""
-        results = list(self.validator.validate_contribs())
-        self.assertEqual(self._count_validation_errors(results), 2)
-
-    def test_missing_history_dates(self):
-        """Test history dates validation with missing dates"""
-        errors = list(self.validator.validate_history_dates())
-        self.assertEqual(1, len(errors))
-        self.assertEqual(
-            errors[0]["adv_text"].format(**errors[0]["adv_params"]),
-            'Add date-type in <history><date date-type="VALUE"> and replace '
-            "VALUE with : reviewer-report-received",
-        )
-
-
-class TestCustomMetaValidation(BasePeerReviewTest):
-    """Test cases for custom meta validation"""
-
-    def setUp(self):
-        super().setUp()
-        self.xml_template = """
-        <article  xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report" xml:lang="en">
-            <front>
-                <article-meta>
-                    <custom-meta-group>
-                        {}
-                    </custom-meta-group>
-                </article-meta>
-            </front>
-        </article>
-        """
 
     def test_missing_meta_name(self):
-        """Test validation with missing meta-name"""
-        xml = self.xml_template.format(
-            """
-            <custom-meta>
-                <meta-value>accept</meta-value>
-            </custom-meta>
-        """
-        )
-        validator = PeerReviewValidation(
-            etree.fromstring(xml).find("."), PARAMS
-        )
-        errors = list(validator.validate_custom_meta())
-        self.assertTrue(any(e["response"] == "CRITICAL" for e in errors))
-        result = next(
-            error
-            for error in errors
-            if error["title"] == "Review recommendation name"
-        )
+        results = problems(validate(reviewer_report_article(custom_meta(name=None))))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            "Mark peer review name with <custom-meta><meta-name>.",
+            "/article/front/article-meta/custom-meta-group/custom-meta", result["xpath"]
+        )
+        self.assertEqual(5, result["line"])
+        self.assertEqual("Line 5: <custom-meta> does not have <meta-name>", result["message"])
+        self.assertEqual(
+            "Add <meta-name>peer-review-recommendation</meta-name> inside <custom-meta>",
+            result["advice"],
         )
 
-    def test_missing_meta_value(self):
-        """Test validation with missing meta-value"""
-        xml = self.xml_template.format(
-            """
-            <custom-meta>
-                <meta-name>Review recommendation</meta-name>
-            </custom-meta>
-        """
+    def test_empty_meta_value(self):
+        results = problems(validate(reviewer_report_article(custom_meta(value=""))))
+        self.assertEqual(1, len(results))
+        self.assertEqual("Review recommendation value", results[0]["title"])
+        self.assertEqual(
+            "Add <meta-value>accept</meta-value> inside <custom-meta>", results[0]["advice"]
         )
-        validator = PeerReviewValidation(
-            etree.fromstring(xml).find("."), PARAMS
+
+    def test_value_not_in_list(self):
+        results = problems(validate(reviewer_report_article(custom_meta(value="ok"))))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(
+            "/article/front/article-meta/custom-meta-group/custom-meta/meta-value",
+            result["xpath"],
         )
-        errors = list(validator.validate_custom_meta())
-        self.assertTrue(any(e["response"] == "CRITICAL" for e in errors))
-        result = next(
-            error
-            for error in errors
-            if error["title"] == "Review recommendation value"
+        self.assertEqual('Line 5: The content "ok" of <meta-value> is not allowed', result["message"])
+
+    def test_rules(self):
+        params = {"meta_value_list_error_level": "ERROR", "meta_value_list": ["ok"]}
+        results = validate(reviewer_report_article(custom_meta(value="accept")), params)
+        self.assertEqual(["ERROR"], [r["response"] for r in problems(results)])
+
+
+class DocumentsTest(unittest.TestCase):
+    def test_only_reviewer_reports_are_validated(self):
+        # o <custom-meta> do research-article não é de parecer
+        self.assertEqual([], validate(article_with_reports("")))
+
+    def test_sub_articles_translations_and_nested(self):
+        xmltree = article_with_reports(
+            '<sub-article article-type="reviewer-report" id="r1" xml:lang="pt">\n'
+            f"<front-stub>{custom_meta(value='x1')}</front-stub>\n"
+            '<sub-article article-type="translation" id="r1en" xml:lang="en">\n'
+            f"<front-stub>{custom_meta(value='x2')}</front-stub>\n"
+            "</sub-article>\n</sub-article>\n"
+            '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+            '<sub-article article-type="reviewer-report" id="r2" xml:lang="en">\n'
+            f"<front-stub>{custom_meta(value='x3')}</front-stub>\n"
+            "</sub-article>\n</sub-article>"
+        )
+        results = problems(validate(xmltree))
+        self.assertEqual(
+            ["r1", "r1en", "r2"], [r["parent_id"] for r in results]
         )
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            "Mark peer review recommendation value with "
-            "<custom-meta><meta-value>.",
+            [
+                "/article/sub-article[1]/front-stub/custom-meta-group/custom-meta/meta-value",
+                "/article/sub-article[1]/sub-article/front-stub/custom-meta-group/custom-meta/meta-value",
+                "/article/sub-article[2]/sub-article/front-stub/custom-meta-group/custom-meta/meta-value",
+            ],
+            [r["xpath"] for r in results],
         )
+        self.assertEqual("sub-article", results[0]["parent"])
+
+    def test_reviewer_report_translation_inside_article_translation(self):
+        # revisão do #1594 (estrutura de 2176-4573-bak-21-02-e70143.xml): s4,
+        # dentro da tradução do artigo s3, traduz o parecer s1 e é validada
+        # como parecer (xml_node.article_type, #1653)
+        report = (
+            '<sub-article article-type="reviewer-report" id="{id}" xml:lang="{lang}">\n'
+            "<front-stub>{meta}</front-stub>\n</sub-article>\n"
+        )
+        xmltree = article_with_reports(
+            report.format(id="s1", lang="pt", meta=custom_meta(value="revision"))
+            + report.format(id="s2", lang="pt", meta=custom_meta(value="accept"))
+            + '<sub-article article-type="translation" id="s3" xml:lang="en">\n'
+            '<sub-article article-type="translation" id="s4" xml:lang="en">\n'
+            f"<front-stub>{custom_meta(value='revisao')}</front-stub>\n"
+            "</sub-article>\n"
+            + report.format(id="s5", lang="en", meta=custom_meta(value="accept"))
+            + "</sub-article>"
+        )
+        results = validate(xmltree)
+        self.assertEqual(
+            ["s1", "s2", "s4", "s5"], sorted({r["parent_id"] for r in results})
+        )
+        result = problems(results)[0]
+        self.assertEqual(1, len(problems(results)))
+        self.assertEqual("s4", result["parent_id"])
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(
+            "/article/sub-article[3]/sub-article[1]/front-stub/custom-meta-group/custom-meta/meta-value",
+            result["xpath"],
+        )
+        self.assertEqual(18, result["line"])
+        self.assertEqual(
+            'Line 18: The content "revisao" of <meta-value> is not allowed', result["message"]
+        )
+        self.assertEqual(
+            'Replace "revisao" with one of the allowed values: revision, major-revision, '
+            "minor-revision, reject, reject-with-resubmit, accept, formal-accept, accept-in-principle",
+            result["advice"],
+        )
+
+
+    def test_peer_review_validation_without_params(self):
+        # antes: PeerReviewValidation(node) sem params gerava KeyError
+        node = reviewer_report_article(custom_meta(value="x"))
+        results = list(PeerReviewValidation(node).validate())
+        self.assertEqual(["WARNING"], [r["response"] for r in problems(results)])
+
+    def test_does_not_repeat_other_modules(self):
+        # contribuidores, datas e related-article são validados em outros módulos
+        xmltree = reviewer_report_article(
+            '<contrib-group><contrib contrib-type="author"/></contrib-group>'
+            + custom_meta()
+        )
+        titles = {r["title"] for r in validate(xmltree)}
+        self.assertEqual(
+            {
+                "Review recommendation name",
+                "Review recommendation value",
+                "Review recommendation value list",
+            },
+            titles,
+        )
+
+
+class XMLValidationsTest(unittest.TestCase):
+    def test_validate_peer_reviews_with_default_rules(self):
+        params = get_default_rules()
+        before = dict(params["peer_review_rules"])
+        results = list(
+            xml_validations.validate_peer_reviews(
+                reviewer_report_article(custom_meta()), params
+            )
+        )
+        self.assertEqual([], problems(results))
+        self.assertEqual(before, params["peer_review_rules"])
+
+
+if __name__ == "__main__":
+    unittest.main()

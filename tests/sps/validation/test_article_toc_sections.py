@@ -1,725 +1,329 @@
 import unittest
-from unittest import TestCase
+
 from lxml import etree
-from packtools.sps.validation.article_toc_sections import XMLTocSectionsValidation, SubjectValidation
-from packtools.sps.validation.exceptions import ValidationExpectedTocSectionsException
+
+from packtools.sps.validation.article_toc_sections import XMLTocSectionsValidation
 
 
-class ArticleTocSectionsTest(TestCase):
-    def test_validate_success(self):
-        self.maxDiff = None
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Título del artículo</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation" id="01" xml:lang="pt">
-                <front-stub>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Ciências da Saúde</subject>
-                        </subj-group>
-                    </article-categories>
-                    <title-group>
-                        <article-title>Article title</article-title>
-                    </title-group>
-                </front-stub>
-            </sub-article>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {
-                "en": ["Health Sciences"],
-                "pt": ["Ciências da Saúde"]
-            },
-            "subj_group_type_error_level": "CRITICAL",
-            "value_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
+TOC = {"en": ["Health Sciences", "Original Article"], "pt": ["Ciências da Saúde"]}
 
-        self.assertEqual(len(results), 8)
-        
-        # Verificando o resultado para seção em inglês
-        result = results[2]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], 'Health Sciences')
-        self.assertIsNone(result['advice'])
+HEADING = '<subj-group subj-group-type="heading"><subject>{}</subject></subj-group>'
 
-        # Verificando o resultado para seção em português
-        result = results[6]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], 'Ciências da Saúde')
-        self.assertIsNone(result['advice'])
 
-    def test_validate_article_sections_with_invalid_subj_group_type(self):
-        self.maxDiff = None
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Título del artículo</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="wrong-type">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {
-                "en": ["Health Sciences"]
-            },
-            "subj_group_type_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-        
-        self.assertTrue(len(results) > 0)
-        result = next(r for r in results if r['sub_item'] == '@subj-group-type')
-        
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], 'wrong-type')
+def categories(*subj_groups):
+    return f"<article-categories>{''.join(subj_groups)}</article-categories>"
+
+
+def build(meta, sub_articles="", lang="en"):
+    return etree.fromstring(
+        f'<article article-type="research-article" xml:lang="{lang}">\n'
+        f"<front><article-meta>\n{meta}\n</article-meta></front>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
+
+
+def validate(meta, sub_articles="", params=None, lang="en"):
+    params = {"toc_sections": TOC} if params is None else params
+    return list(XMLTocSectionsValidation(build(meta, sub_articles, lang), params).validate())
+
+
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
+
+
+TITLE = "<title-group><article-title>Effects of exercise on sleep</article-title></title-group>"
+
+
+class ValidSectionTest(unittest.TestCase):
+    def test_valid(self):
+        results = validate(categories(HEADING.format("Health Sciences")) + TITLE)
+        self.assertEqual([], problems(results))
         self.assertEqual(
-            result['advice'],
-            'Replace <subj-group subj-group-type="wrong-type"><subject>Health Sciences</subject></subj-group> by <subj-group subj-group-type="heading"><subject>Health Sciences</subject></subj-group>'
+            ["@subj-group-type", "table of contents section", "registered table of contents section",
+             "document title must be meaningful"],
+            [r["title"] for r in results],
+        )
+        section = results[2]
+        self.assertEqual("Health Sciences", section["got_value"])
+        self.assertEqual(
+            "/article/front/article-meta/article-categories/subj-group/subject",
+            section["xpath"],
+        )
+
+    def test_translation(self):
+        results = validate(
+            categories(HEADING.format("Health Sciences")) + TITLE,
+            sub_articles=(
+                '<sub-article article-type="translation" id="s1" xml:lang="pt">'
+                "<front-stub>" + categories(HEADING.format("Ciências da Saúde"))
+                + "<title-group><article-title>Efeitos do exercício</article-title></title-group>"
+                "</front-stub></sub-article>"
+            ),
+        )
+        self.assertEqual([], problems(results))
+        self.assertEqual(
+            ["article"] * 4 + ["sub-article"] * 4, [r["parent"] for r in results]
+        )
+        self.assertEqual("s1", results[-1]["parent_id"])
+
+
+class MissingSectionTest(unittest.TestCase):
+    def test_no_article_categories(self):
+        results = validate(TITLE)
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual("/article/front/article-meta", result["xpath"])
+        self.assertEqual(
+            "Line 2: <article-meta> does not have the table of contents section "
+            '(<subj-group subj-group-type="heading">)',
+            result["message"],
         )
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
+            '<article-categories><subj-group subj-group-type="heading">'
+            "<subject>Original Article</subject></subj-group></article-categories>",
+            result["advice"].split("Add ")[1].split(" inside")[0],
+        )
+
+    def test_empty_subject(self):
+        results = problems(validate(categories(HEADING.format(" ")) + TITLE))
+        self.assertEqual(1, len(results))
+        self.assertEqual(
+            '<subj-group subj-group-type="heading"> does not have <subject>',
+            results[0]["message"].split(": ", 1)[1],
+        )
+
+    def test_translation_without_front_stub(self):
+        results = problems(
+            validate(
+                categories(HEADING.format("Health Sciences")) + TITLE,
+                sub_articles='<sub-article article-type="translation" id="s1" xml:lang="pt"><body/></sub-article>',
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual("/article/sub-article", results[0]["xpath"])
+
+    def test_non_translation_sub_article_is_ignored(self):
+        results = problems(
+            validate(
+                categories(HEADING.format("Health Sciences")) + TITLE,
+                sub_articles='<sub-article article-type="reviewer-report" id="s1" xml:lang="en"><front-stub/></sub-article>',
+            )
+        )
+        self.assertEqual([], results)
+
+
+class SubjGroupTypeTest(unittest.TestCase):
+    def test_missing_type(self):
+        results = problems(
+            validate(categories("<subj-group><subject>Health Sciences</subject></subj-group>"))
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual(
+            'Add the attribute @subj-group-type to <subj-group>. Example: <subj-group subj-group-type="heading">',
+            results[0]["advice"],
+        )
+
+    def test_wrong_type(self):
+        results = problems(
+            validate(
+                categories('<subj-group subj-group-type="discipline"><subject>Health Sciences</subject></subj-group>')
+            )
+        )
+        self.assertEqual(1, len(results))
+        self.assertEqual(
+            'Line 3: In <subj-group subj-group-type="discipline">, the value "discipline" '
+            "of @subj-group-type is not allowed",
+            results[0]["message"],
+        )
+
+    def test_unexpected_subj_group(self):
+        results = problems(
+            validate(
+                categories(HEADING.format("Health Sciences"), HEADING.format("Original Article"))
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("unexpected subject-group", result["title"])
+        self.assertEqual(
+            "/article/front/article-meta/article-categories/subj-group[2]", result["xpath"]
+        )
+        self.assertEqual(
+            "/article/front/article-meta/article-categories/subj-group[1]",
+            result["related"][0]["xpath"],
+        )
+        self.assertEqual(
+            "Each document has only one table of contents section. Keep only one <subj-group> "
+            "in <article-categories> (lines 3, 3) and remove the others",
             result["advice"],
         )
 
-    def test_validate_article_title_similarity(self):
-        self.maxDiff = None
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Health Sciences</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "article_title_and_toc_section_max_similarity": 0.7,
-            "article_title_and_toc_section_are_similar_error_level": "ERROR"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = [item for item in list(validator.validate()) if item["title"] == "document title must be meaningful"]
-        
-        result = results[0]
-        
-        self.assertEqual(result['response'], 'ERROR')
-        self.assertEqual(result['got_value'], 'Health Sciences')
-        self.assertEqual(
-            result['advice'],
-            'The article title (Health Sciences) must represent its contents and must be different from the section title (Health Sciences) to get a better ranking in search results'
-        )
-        self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            result["advice"],
-        )
 
-    def test_validate_full_process(self):
-        self.maxDiff = None
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Advanced Health Sciences Research</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {
-                "en": ["Health Sciences"]
-            },
-            "subj_group_type_error_level": "CRITICAL",
-            "value_error_level": "CRITICAL",
-            "article_title_and_toc_section_max_similarity": 0.7,
-            "article_title_and_toc_section_are_similar_error_level": "ERROR"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-        
-        self.assertEqual(4, len(results))
-        # Verificando resultados da validação de seção
-        result = results[0]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], 'heading')
-        self.assertIsNone(result['advice'])
-        
-        # Verificando resultados da validação de seção / subseção
-        result = results[1]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], [])
-        self.assertIsNone(result['advice'])
-
-        # Verificando resultados da validação de título da seção
-        result = results[2]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], 'Health Sciences')
-        self.assertIsNone(result['advice'])
-
-        # Verificando resultados da validação de título do artigo
-        result = results[3]
-        self.assertEqual(result['response'], 'OK')
-        self.assertEqual(result['got_value'], 'Advanced Health Sciences Research')
-        self.assertIsNone(result['advice'])
-
-
-class ArticleTocSectionsErrorTest(TestCase):
-    def test_validate_invalid_section_value(self):
-        """Testa quando a seção não está na lista de seções esperadas"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Research Article</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Incorrect Section</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {
-                "en": ["Health Sciences", "Biology"]
-            },
-            "value_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-        
-        result = next(r for r in results if r['sub_item'] == 'subject')
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], 'Incorrect Section')
-        self.assertEqual(
-            result['advice'], 
-            'Incorrect Section is not registered as a table of contents section. Valid values: {\'en\': [\'Health Sciences\', \'Biology\']}'
-        )
-        self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            result["advice"],
-        )
-
-    def test_validate_missing_subj_group_type(self):
-        """Testa quando o atributo subj-group-type está ausente"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Research Article</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group>
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {"en": ["Health Sciences"]},
-            "subj_group_type_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-        
-        result = results[0]
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], None)
-        self.assertEqual(
-            result['advice'], 'Replace <subj-group><subject>Health Sciences</subject></subj-group> by <subj-group subj-group-type="heading"><subject>Health Sciences</subject></subj-group>'
-        )
-
-    def test_validate_very_similar_title_and_section(self):
-        """Testa quando o título do artigo é muito similar à seção"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Health Sciences Study</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "article_title_and_toc_section_max_similarity": 0.5,
-            "article_title_and_toc_section_are_similar_error_level": "ERROR"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = [item for item in list(validator.validate()) if item["title"] == "document title must be meaningful"]
-        
-        result = results[0]
-        self.assertEqual(result['response'], 'ERROR')
-        self.assertEqual(result['got_value'], 'Health Sciences Study')
-        self.assertTrue(
-            'must represent its contents and must be different from the section title' in result['advice']
-        )
-
-    def test_validate_multiple_sections_same_language(self):
-        """Testa quando existem múltiplas seções para a mesma língua"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <journal-meta>
-                    <journal-title-group>
-                        <journal-title>Braz Journal ...</journal-title>
-                    </journal-title-group>
-                </journal-meta>
-                <article-meta>
-                    <title-group>
-                        <article-title>Research Article</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                        </subj-group>
-                        <subj-group subj-group-type="heading">
-                            <subject>Biology</subject>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation"></sub-article>
-            </article>
-            """
-        )
-        validator = XMLTocSectionsValidation(self.xmltree)
-        results = list(validator.validate())
-        
-        responses = [item["response"] for item in results]
-        advices = [item["advice"] for item in results]
-
-        self.assertEqual(9, len(results))
-        
-        # validate_subj_group_type
-        result = results[0]
-        self.assertEqual(result['response'], 'OK')
-
-        # validate_subsection
-        result = results[1]
-        self.assertEqual(result['response'], 'OK')
-
-        # validate_section
-        result = results[2]
-        self.assertEqual(result["response"], "WARNING")
-        self.assertEqual(result['advice'], 'Unable to check if Health Sciences (<subj-group subj-group-type="heading"><subject>Health Sciences</subject></subj-group>) is a valid table of contents section because the journal (Braz Journal ...) sections were not informed'
-        )
-        self.assertEqual(
-            "Unable to check whether Health Sciences "
-            "(<subj-group subj-group-type=\"heading\"><subject>Health "
-            "Sciences</subject></subj-group>) is a valid table of contents "
-            "section because no sections were provided for the journal "
-            "Braz Journal ...",
-            result["adv_text"].format(**result["adv_params"]),
-        )
-
-        # validade_article_title_is_different_from_section_title
-        result = results[3]
-        self.assertEqual(result['response'], 'OK')
-
-        # validate_unexpected_item
-        result = results[4]
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertIn('unexpected', result['advice'])
-
-        # validate_subj_group_type, validate_subsection, validate_section, validade_article_title_is_different_from_section_title
-        self.assertEqual(responses[-4:], ["CRITICAL", "OK", "CRITICAL", "ERROR", ])
-
-
-    def test_validate_section_with_subsections(self):
-        """Testa quando uma seção tem subseções (estrutura não permitida)"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Research Article</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="heading">
-                            <subject>Health Sciences</subject>
-                            <subj-group>
-                                <subject>Public Health</subject>
-                            </subj-group>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "subsection_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-
-        responses = [item["response"] for item in results]
-
-        self.assertEqual(4, len(results))
-        self.assertEqual(2, responses.count("OK"))
-        # a subseção é apontada uma vez só, não também como grupo excedente
+class SubsectionTest(unittest.TestCase):
+    def test_no_result_without_subsection(self):
+        results = validate(categories(HEADING.format("Health Sciences")))
         self.assertNotIn(
-            "unexpected subject-group", [item["title"] for item in results]
+            "table of contents section with subsection", [r["title"] for r in results]
         )
 
-        result = results[1]
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], ['Public Health'])
-        self.assertEqual(result['advice'], 'Since SPS 1.10, the subsection goes in the same <subject> as the section, separated by a colon, dash or similar; in SPS 1.9, it was marked with a nested <subj-group>. Write <subj-group subj-group-type="heading"><subject>Health Sciences: Public Health</subject></subj-group> and remove <subj-group><subject>Public Health</subject></subj-group>')
+    def test_nested_subsection(self):
+        results = problems(
+            validate(
+                categories(
+                    '<subj-group subj-group-type="heading"><subject>Original Article</subject>'
+                    "<subj-group><subject>Forest Management</subject></subj-group></subj-group>"
+                )
+            )
+        )
+        titles = [r["title"] for r in results]
         self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
-            result["advice"],
+            ["table of contents section with subsection", "registered table of contents section"], titles
         )
-
-    def test_validate_all_validation_types_with_errors(self):
-        """Testa múltiplos tipos de erro em uma única validação"""
-        self.xmltree = etree.fromstring(
-            """
-            <article xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:mml="http://www.w3.org/1998/Math/MathML"
-            dtd-version="1.0" article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <title-group>
-                        <article-title>Biology Research</article-title>
-                    </title-group>
-                    <article-categories>
-                        <subj-group subj-group-type="invalid">
-                            <subject>Biology</subject>
-                            <subj-group>
-                                <subject>Molecular Biology</subject>
-                            </subj-group>
-                        </subj-group>
-                    </article-categories>
-                </article-meta>
-            </front>
-            </article>
-            """
-        )
-        params = {
-            "toc_sections": {"en": ["Health Sciences"]},
-            "subj_group_type_error_level": "CRITICAL",
-            "value_error_level": "CRITICAL",
-            "subsection_error_level": "CRITICAL"
-        }
-        validator = XMLTocSectionsValidation(self.xmltree, params)
-        results = list(validator.validate())
-
-        self.assertEqual(4, len(results))
-        # Verifica erro de tipo de subj-group
         result = results[0]
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], 'invalid')
-        self.assertEqual(result['advice'], 'Replace <subj-group subj-group-type="invalid"><subject>Biology</subject></subj-group> by <subj-group subj-group-type="heading"><subject>Biology</subject></subj-group>')
-                
-        # Verifica erro de valor da seção / subseção
-        result = results[1]
-        self.assertEqual(result['response'], 'CRITICAL')
-        self.assertEqual(result['got_value'], ['Molecular Biology'])
-        self.assertEqual(result['advice'], 'Since SPS 1.10, the subsection goes in the same <subject> as the section, separated by a colon, dash or similar; in SPS 1.9, it was marked with a nested <subj-group>. Write <subj-group subj-group-type="heading"><subject>Biology: Molecular Biology</subject></subj-group> and remove <subj-group><subject>Molecular Biology</subject></subj-group>')
-
-
-class TestUnexpectedItemValidation(unittest.TestCase):
-    def setUp(self):
-        self.data = {
-            "parent_lang": "en",
-            "subject": "Health Sciences",
-            "subj_group_type": "heading",
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "research-article",
-        }
-        self.params = {
-            "unexpected_subj_group_error_level": "CRITICAL"
-        }
-        self.validator = SubjectValidation(self.data, self.params)
-
-    def test_unexpected_item_with_heading(self):
-        result = self.validator.validate_unexpected_item()
-        
         self.assertEqual(
-            result['got_value'], 
-            self.data
+            "/article/front/article-meta/article-categories/subj-group/subj-group",
+            result["xpath"],
         )
         self.assertEqual(
-            result['advice'],
-            'Remove <subj-group subj-group-type="heading"><subject>Health Sciences</subject></subj-group> because it is unexpected, only one subj-group is acceptable'
+            'Line 3: <subj-group> marks the subsection "Forest Management" inside another '
+            "<subj-group>, which is no longer used",
+            result["message"],
         )
-        self.assertEqual(
-            result['title'],
-            'unexpected subject-group'
-        )
-        self.assertEqual(
-            result['response'],
-            'CRITICAL'
-        )
-        self.assertEqual(
-            result["adv_text"].format(**result["adv_params"]),
+        self.assertIn(
+            '<subj-group subj-group-type="heading"><subject>Original Article: '
+            "Forest Management</subject></subj-group>",
             result["advice"],
         )
+        # "Original Article: Forest Management" não está registrada
+        self.assertEqual("Original Article: Forest Management", results[1]["got_value"])
 
 
-class TestSubjGroupTypeValidation(unittest.TestCase):
-    def setUp(self):
-        self.data = {
-            "parent_lang": "en",
-            "subject": "Health Sciences",
-            "subj_group_type": "invalid-type",
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "research-article",
+class RegisteredSectionTest(unittest.TestCase):
+    def test_not_registered(self):
+        results = problems(validate(categories(HEADING.format("Health Science"))))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("registered table of contents section", result["title"])
+        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual(
+            "/article/front/article-meta/article-categories/subj-group/subject",
+            result["xpath"],
+        )
+        self.assertEqual(
+            'Line 3: "Health Science" is not a table of contents section of the journal '
+            'in the language "en"',
+            result["message"],
+        )
+        self.assertEqual(
+            'Replace "Health Science" with one of the table of contents sections of the journal: '
+            'Health Sciences; Original Article. If "Health Science" is correct, ask for it to be '
+            "added to the sections of the journal",
+            result["advice"],
+        )
+        self.assertNotIn("Ciências", result["advice"])
+
+    def test_registered_section_has_its_own_error_level(self):
+        # revisão do #1585 / #1534: o nível da seção não cadastrada é
+        # configurado à parte dos problemas do XML (sem <subj-group>, <subject> vazio)
+        params = {
+            "toc_sections": TOC,
+            "value_error_level": "ERROR",
+            "registered_section_error_level": "WARNING",
         }
-        self.params = {
-            "subj_group_type_error_level": "CRITICAL"
-        }
-        self.validator = SubjectValidation(self.data, self.params)
-
-    def test_invalid_subj_group_type(self):
-        result = self.validator.validate_subj_group_type()
-        
+        not_registered = problems(validate(categories(HEADING.format("Health Science")), params=params))
         self.assertEqual(
-            result['got_value'], 
-            'invalid-type'
+            [("registered table of contents section", "WARNING")],
+            [(r["title"], r["response"]) for r in not_registered],
         )
+        without_subj_group = problems(validate(TITLE, params=params))
         self.assertEqual(
-            result['advice'],
-            'Replace <subj-group subj-group-type="invalid-type"><subject>Health Sciences</subject></subj-group> by <subj-group subj-group-type="heading"><subject>Health Sciences</subject></subj-group>'
+            [("table of contents section", "ERROR")],
+            [(r["title"], r["response"]) for r in without_subj_group],
         )
+        empty_subject = problems(validate(categories(HEADING.format(" ")), params=params))
         self.assertEqual(
-            result['title'],
-            'table of contents section'
-        )
-        self.assertEqual(
-            result['response'],
-            'CRITICAL'
+            [("table of contents section", "ERROR")],
+            [(r["title"], r["response"]) for r in empty_subject],
         )
 
+    def test_registered_section_rule_in_json(self):
+        from packtools.sps.validation.xml_validator_rules import get_default_rules
 
-class TestSubsectionValidation(unittest.TestCase):
-    def setUp(self):
-        self.data = {
-            "parent_lang": "en",
-            "subject": "Biology",
-            "section": "Biology",
-            "subsections": ["Molecular Biology"],
-            "subj_group_type": "heading",
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "research-article",
-        }
-        self.params = {
-            "subsection_error_level": "CRITICAL"
-        }
-        self.validator = SubjectValidation(self.data, self.params)
+        rules = get_default_rules()["article_toc_section_rules"]
+        self.assertEqual("CRITICAL", rules["registered_section_error_level"])
 
-    def test_subsection_validation(self):
-        result = self.validator.validate_subsection()
-        
-        self.assertEqual(
-            result['got_value'], 
-            ["Molecular Biology"]
+    def test_no_sections_for_language(self):
+        results = problems(validate(categories(HEADING.format("Sección")), lang="es"))
+        self.assertEqual(1, len(results))
+        self.assertIn('no table of contents section in the language "es"', results[0]["advice"])
+
+    def test_journal_sections_not_informed(self):
+        results = validate(categories(HEADING.format("Anything")), params={})
+        self.assertEqual([], problems(results))
+        self.assertNotIn("registered table of contents section", [r["title"] for r in results])
+
+    def test_sections_from_journal_data(self):
+        results = problems(
+            validate(
+                categories(HEADING.format("Other")),
+                params={"journal_data": {"toc_sections": TOC}},
+            )
         )
-        self.assertEqual(
-            result['advice'],
-            'Since SPS 1.10, the subsection goes in the same <subject> as the section, separated by a colon, dash or similar; in SPS 1.9, it was marked with a nested <subj-group>. Write <subj-group subj-group-type="heading"><subject>Biology: Molecular Biology</subject></subj-group> and remove <subj-group><subject>Molecular Biology</subject></subj-group>'
+        self.assertEqual(1, len(results))
+
+    def test_subject_with_xref_is_compared_without_it(self):
+        results = problems(
+            validate(categories(HEADING.format('Health Sciences<xref ref-type="fn" rid="fn1">*</xref>')))
         )
-        self.assertEqual(
-            result['title'],
-            'table of contents section with subsection'
-        )
-        self.assertEqual(
-            result['response'],
-            'CRITICAL'
-        )
+        self.assertEqual([], results)
 
 
-class TestSectionValidation(unittest.TestCase):
-    def setUp(self):
-        self.data = {
-            "parent_lang": "en",
-            "subject": "Invalid Science",
-            "section": "Invalid Science",
-            "subsections": [],
-            "subj_group_type": "heading",
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "research-article",
-        }
-        self.params = {
-            "toc_sections": {
-                "en": ["Health Sciences", "Biology"]
-            },
-            "value_error_level": "CRITICAL"
-        }
-        self.validator = SubjectValidation(self.data, self.params)
-
-    def test_invalid_section(self):
-        result = self.validator.validate_section()
-        
+class TitleSimilarityTest(unittest.TestCase):
+    def test_title_similar_to_section(self):
+        results = problems(
+            validate(
+                categories(HEADING.format("Original Article"))
+                + "<title-group><article-title>Original article</article-title></title-group>"
+            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
         self.assertEqual(
-            result['got_value'], 
-            'Invalid Science'
+            "/article/front/article-meta/title-group/article-title", result["xpath"]
         )
         self.assertEqual(
-            result['advice'],
-            'Invalid Science is not registered as a table of contents section. Valid values: {\'en\': [\'Health Sciences\', \'Biology\']}'
+            "/article/front/article-meta/article-categories/subj-group/subject",
+            result["related"][0]["xpath"],
         )
         self.assertEqual(
-            result['title'],
-            'table of contents section'
-        )
-        self.assertEqual(
-            result['response'],
-            'CRITICAL'
+            'Line 3: The title "Original article" is almost the same as the table of '
+            'contents section "Original Article"',
+            result["message"],
         )
 
-    def test_valid_section(self):
-        self.data["subject"] = "Health Sciences"
-        self.data["section"] = "Health Sciences"
-        result = self.validator.validate_section()
-        
-        self.assertEqual(
-            result['got_value'], 
-            'Health Sciences'
-        )
-        self.assertIsNone(result['advice'])
-        self.assertEqual(
-            result['title'],
-            'table of contents section'
-        )
-        self.assertEqual(
-            result['response'],
-            'OK'
+    def test_no_result_without_title(self):
+        results = validate(categories(HEADING.format("Original Article")))
+        self.assertNotIn(
+            "document title must be meaningful", [r["title"] for r in results]
         )
 
 
-class TestTitleSimilarityValidation(unittest.TestCase):
-    def setUp(self):
-        self.data = {
-            "parent_lang": "en",
-            "subject": "Health Sciences",
-            "section": "Health Sciences",
-            "article_title": "Health Sciences Study",
-            "subsections": [],
-            "subj_group_type": "heading",
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "research-article",
-        }
-        self.params = {
-            "article_title_and_toc_section_max_similarity": 0.5,
-            "article_title_and_toc_section_are_similar_error_level": "ERROR"
-        }
-        self.validator = SubjectValidation(self.data, self.params)
-
-    def test_similar_title_and_section(self):
-        result = self.validator.validade_article_title_is_different_from_section_title()
-        
-        self.assertEqual(
-            result['got_value'], 
-            'Health Sciences Study'
+class NestedSubArticleTest(unittest.TestCase):
+    def test_translation_of_sub_article_not_validated(self):
+        results = validate(
+            categories(HEADING.format("Health Sciences")),
+            sub_articles=(
+                '<sub-article article-type="reviewer-report" id="s1" xml:lang="en"><front-stub/>'
+                '<sub-article article-type="translation" id="s2" xml:lang="pt"><front-stub/>'
+                "</sub-article></sub-article>"
+            ),
         )
-        self.assertEqual(
-            result['advice'],
-            'The article title (Health Sciences Study) must represent its contents and must be different from the section title (Health Sciences) to get a better ranking in search results'
-        )
-        self.assertEqual(
-            result['title'],
-            'document title must be meaningful'
-        )
-        self.assertEqual(
-            result['response'],
-            'ERROR'
-        )
-
-    def test_different_title_and_section(self):
-        self.data["article_title"] = "Effects of Exercise on Health"
-        result = self.validator.validade_article_title_is_different_from_section_title()
-        
-        self.assertEqual(
-            result['got_value'], 
-            'Effects of Exercise on Health'
-        )
-        self.assertIsNone(result['advice'])
-        self.assertEqual(
-            result['title'],
-            'document title must be meaningful'
-        )
-        self.assertEqual(
-            result['response'],
-            'OK'
-        )
+        self.assertEqual({"article"}, {r["parent"] for r in results})
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
