@@ -13,6 +13,10 @@
         "abbrev_journal_title_error_level": "CRITICAL",
         "publisher_name_error_level": "CRITICAL",
         "nlm_journal_title_error_level": "CRITICAL",
+        "registered_journal_title_error_level": "CRITICAL",
+        "registered_journal_acron_error_level": "CRITICAL",
+        "registered_issn_epub_error_level": "CRITICAL",
+        "registered_issn_ppub_error_level": "CRITICAL",
         "allowed_journal_id_types": ["publisher-id", "nlm-ta"],
         "allowed_issn_pub_types": ["epub", "ppub"]
     }

@@ -1,6 +1,37 @@
 {
     "history_dates_rules": {
         "error_level": "CRITICAL",
+        "date_type_uniqueness_error_level": "ERROR",
+        "limit_date_tolerance_days": 60,
+        "review_round_events": ["rev-request", "rev-recd"],
+        "allowed_date_types": [
+            "received",
+            "accepted",
+            "corrected",
+            "expression-of-concern",
+            "pub",
+            "preprint",
+            "resubmitted",
+            "retracted",
+            "rev-recd",
+            "rev-request",
+            "reviewer-report-received"
+        ],
+        "complete_date_required_types": [
+            "received",
+            "accepted",
+            "corrected",
+            "retracted",
+            "expression-of-concern"
+        ],
+        "exempt_article_types": [
+            "correction",
+            "retraction",
+            "partial-retraction",
+            "addendum",
+            "expression-of-concern",
+            "reviewer-report"
+        ],
         "date_list": [
             {"type": "preprint", "required": false},
             {"type": "received", "required": true},
