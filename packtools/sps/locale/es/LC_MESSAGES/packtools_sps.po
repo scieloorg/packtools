@@ -3343,3 +3343,126 @@ msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a \"{tit
 #, python-brace-format
 msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to this document"
 msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a este documento"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has characters other than letters and numbers"
+msgstr "El contenido \"{value}\" de {element} tiene caracteres que no son letras ni números"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Keep only the volume number in {element}, without punctuation or spaces. Example: <volume>12</volume>"
+msgstr "Mantenga en {element} solo el número del volumen, sin puntuación ni espacios. Ejemplo: <volume>12</volume>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid volume number"
+msgstr "El contenido \"{value}\" de {element} no es un número de volumen válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the volume number. Zero is not a valid volume"
+msgstr "Reemplace \"{value}\" por el número del volumen. Cero no es un volumen válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has leading zeros"
+msgstr "El contenido \"{value}\" de {element} tiene ceros a la izquierda"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the SPS format"
+msgstr "El contenido \"{value}\" de {element} no sigue el formato del SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not an issue number, supplement or special issue in the SPS format"
+msgstr "El contenido \"{value}\" de {element} no es un número, suplemento o número especial en el formato del SPS"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Use only lowercase letters and numbers, without punctuation, in one of the forms: \"4\" (issue number), \"4 suppl 1\" (supplement of issue 4), \"suppl 1\" (supplement of the volume) or \"spe1\" (special issue)"
+msgstr "Use solo letras minúsculas y números, sin puntuación, en una de las formas: \"4\" (número del fascículo), \"4 suppl 1\" (suplemento del número 4), \"suppl 1\" (suplemento del volumen) o \"spe1\" (número especial)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a valid issue number"
+msgstr "El contenido \"{value}\" de {element} no es un número de fascículo válido"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Replace \"{value}\" with the issue number. If the document has no issue number, remove {element}"
+msgstr "Reemplace \"{value}\" por el número del fascículo. Si el documento no tiene número, elimine {element}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} does not have the number of the supplement or special issue"
+msgstr "{element} no tiene el número del suplemento o del número especial"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the number of the supplement or special issue in {element}, in the form \"{expected}\", where N is the number"
+msgstr "Agregue el número del suplemento o del número especial en {element}, en la forma \"{expected}\", donde N es el número"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} has the issue number {number} together with a special issue, which SPS does not provide for"
+msgstr "El contenido \"{value}\" de {element} tiene el número {number} junto con un número especial, lo que el SPS no prevé"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove the issue number {number} and replace \"{value}\" with \"{expected}\""
+msgstr "Elimine el número {number} y reemplace \"{value}\" por \"{expected}\""
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "The issue identified by <volume> and <issue> ({issue}) is not registered for this journal"
+msgstr "El fascículo identificado por <volume> e <issue> ({issue}) no está registrado para esta revista"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Check the content of <volume> and <issue>. The registered issues are: {registered}"
+msgstr "Verifique el contenido de <volume> e <issue>. Los fascículos registrados son: {registered}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <lpage>"
+msgstr "{element} no tiene el <lpage> correspondiente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the last page after {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Agregue la última página después de {element}. Ejemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has no corresponding <fpage>"
+msgstr "{element} no tiene el <fpage> correspondiente"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Add the first page before {element}. Example: <fpage>12</fpage><lpage>20</lpage>"
+msgstr "Agregue la primera página antes de {element}. Ejemplo: <fpage>12</fpage><lpage>20</lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has neither <elocation-id> nor <fpage> and <lpage>"
+msgstr "{element} no tiene <elocation-id> ni <fpage> y <lpage>"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+msgid "Add the electronic location of the article (<elocation-id>e123</elocation-id>) or its first and last pages (<fpage>12</fpage><lpage>20</lpage>)"
+msgstr "Agregue la ubicación electrónica del artículo (<elocation-id>e123</elocation-id>) o la primera y la última páginas (<fpage>12</fpage><lpage>20</lpage>)"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "{element} has {length} characters, but Crossref accepts at most {max_length}"
+msgstr "{element} tiene {length} caracteres, pero Crossref acepta como máximo {max_length}"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Shorten the content of {element} to at most {max_length} characters"
+msgstr "Reduzca el contenido de {element} a como máximo {max_length} caracteres"
+
+#: packtools/sps/validation/front_articlemeta_issue.py
+#, python-brace-format
+msgid "Remove {element} from {container} and identify the supplement in <issue>. Example: <issue>4 suppl 1</issue>"
+msgstr "Elimine {element} de {container} e identifique el suplemento en <issue>. Ejemplo: <issue>4 suppl 1</issue>"
