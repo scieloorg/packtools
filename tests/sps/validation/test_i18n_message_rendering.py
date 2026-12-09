@@ -306,22 +306,29 @@ class I18nMessageRenderingTest(unittest.TestCase):
         expectations = {
             "pt_BR": {
                 "fig": 'Linha 1: <fig id="f1"> não tem <graphic>',
-                "url": "O URL ftp://example.org/file deve começar com http:// ou https://",
+                "url": (
+                    'Linha 6: Em <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file">, a URL '
+                    '"ftp://example.org/file" não começa por http:// ou https://'
+                ),
                 "title": (
-                    "O atributo @xlink:title é obrigatório quando o texto "
-                    "do link é genérico ou um URL"
+                    'Linha 6: O texto "Leia mais" de <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file"> é genérico e não diz '
+                    "para onde o link leva"
                 ),
                 "inline": "Linha 4: <inline-supplementary-material> não é permitido",
             },
             "es": {
                 "fig": 'Línea 1: <fig id="f1"> no tiene <graphic>',
                 "url": (
-                    "La URL ftp://example.org/file debe comenzar con "
-                    "http:// o https://"
+                    'Línea 6: En <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file">, la URL '
+                    '"ftp://example.org/file" no comienza con http:// o https://'
                 ),
                 "title": (
-                    "El atributo @xlink:title es obligatorio cuando el texto "
-                    "del enlace es genérico o una URL"
+                    'Línea 6: El texto "Leia mais" de <ext-link ext-link-type="uri" '
+                    'xlink:href="ftp://example.org/file"> es genérico y no dice '
+                    "adónde lleva el enlace"
                 ),
                 "inline": "Línea 4: <inline-supplementary-material> no está permitido",
             },
@@ -353,19 +360,18 @@ class I18nMessageRenderingTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    ext_link_validator = ExtLinkValidation(ext_link_xml)
+                    ext_links = {
+                        r["title"]: r
+                        for r in ExtLinkValidation(ext_link_xml).validate()
+                    }
                     return {
                         "fig": [
                             item
                             for item in ArticleFigValidation(fig_xml).validate()
                             if item["title"] == "<graphic>"
                         ][0],
-                        "url": next(
-                            ext_link_validator.validate_xlink_href_format()
-                        ),
-                        "title": next(
-                            ext_link_validator.validate_xlink_title_when_generic()
-                        ),
+                        "url": ext_links["@xlink:href URL format"],
+                        "title": ext_links["descriptive link text"],
                         "inline": next(
                             XmlSupplementaryMaterialValidation(
                                 inline_xml,
@@ -389,7 +395,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     results["url"]["expected_value"],
                 )
                 self.assertEqual(
-                    "@xlink:title attribute when text is generic or URL",
+                    "descriptive text or @xlink:title",
                     results["title"]["expected_value"],
                 )
                 self.assertEqual(
