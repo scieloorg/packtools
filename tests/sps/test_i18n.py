@@ -598,6 +598,51 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(msg_text.format(**params), result["message"])
                 self.assertEqual(adv_text.format(**params), result["advice"])
 
+    def test_catalogs_translate_sec_content_message_and_advice(self):
+        from packtools.sps.validation.sec import XMLSecValidation
+
+        xmltree = etree.fromstring(
+            "<article><body>\n"
+            "<sec><title>Results</title></sec>\n"
+            "</body><back>\n"
+            '<sec sec-type="supplementary-material"><title>Supplementary</title></sec>\n'
+            "</back></article>"
+        )
+        expected = {
+            "pt_BR": [
+                (
+                    "Linha 2: A seção <sec> tem 0 parágrafos <p> e 0 subseções <sec>; esperado pelo menos um parágrafo ou uma subseção",
+                    "Marque o texto da seção com parágrafos <p> ou divida a seção em subseções <sec>",
+                ),
+                (
+                    'Linha 4: A seção de material suplementar <sec sec-type="supplementary-material"> tem 0 <supplementary-material>; esperado um para cada item suplementar',
+                    "Marque cada item suplementar com <supplementary-material> dentro desta seção",
+                ),
+            ],
+            "es": [
+                (
+                    "Línea 2: La sección <sec> tiene 0 párrafos <p> y 0 subsecciones <sec>; se esperaba al menos un párrafo o una subsección",
+                    "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>",
+                ),
+                (
+                    'Línea 4: La sección de material suplementario <sec sec-type="supplementary-material"> tiene 0 <supplementary-material>; se esperaba uno por cada ítem suplementario',
+                    "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección",
+                ),
+            ],
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        (item["message"], item["advice"])
+                        for item in XMLSecValidation(xmltree).validate()
+                        if item["title"] in ("sec content", "supplementary material sec content")
+                    ]
+
+                self.assertEqual(texts, Context().run(validate))
+
     def test_catalogs_translate_corresp_bold_advice(self):
         from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
 
