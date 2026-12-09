@@ -1,0 +1,42 @@
+{
+    "alternatives_rules": {
+        "children_error_level": "CRITICAL",
+        "single_child_error_level": "ERROR",
+        "both_versions_error_level": "ERROR",
+        "svg_error_level": "CRITICAL",
+        "graphic_accessibility_error_level": "CRITICAL",
+        "parent_to_children": {
+            "table-wrap": [
+                "graphic",
+                "table"
+            ],
+            "disp-formula": [
+                "graphic",
+                "mml:math",
+                "tex-math"
+            ],
+            "inline-formula": [
+                "graphic",
+                "mml:math",
+                "tex-math"
+            ],
+            "fig": [
+                "graphic",
+                "media"
+            ]
+        },
+        "coded_versions": {
+            "table-wrap": [
+                "table"
+            ],
+            "disp-formula": [
+                "mml:math",
+                "tex-math"
+            ],
+            "inline-formula": [
+                "mml:math",
+                "tex-math"
+            ]
+        }
+    }
+}

@@ -10,14 +10,8 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.article_license import ArticleLicenseValidation
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
-from packtools.sps.validation.product import ProductValidation
 from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
-from packtools.sps.validation.journal_meta import (
-    ISSNFormatValidation,
-    JournalMetaPresenceValidation,
-)
 from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
@@ -610,29 +604,59 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(msg_text.format(**params), result["message"])
                 self.assertEqual(adv_text.format(**params), result["advice"])
 
-    def test_catalogs_translate_corresp_label_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
+    def test_catalogs_translate_sec_content_message_and_advice(self):
+        from packtools.sps.validation.sec import XMLSecValidation
 
+        xmltree = etree.fromstring(
+            "<article><body>\n"
+            "<sec><title>Results</title></sec>\n"
+            "</body><back>\n"
+            '<sec sec-type="supplementary-material"><title>Supplementary</title></sec>\n'
+            "</back></article>"
+        )
         expected = {
-            "pt_BR": 'Se <corresp> tem rótulo, como "Autor correspondente", marque-o com <corresp><label>. A SPS 1.10 marca os rótulos das notas com <label>; a SPS 1.9 não exige <label> em <corresp>. Se não há rótulo, nada precisa mudar',
-            "es": 'Si <corresp> tiene etiqueta, como "Autor de correspondencia", márquela con <corresp><label>. SPS 1.10 marca las etiquetas de las notas con <label>; SPS 1.9 no exige <label> en <corresp>. Si no hay etiqueta, no es necesario cambiar nada',
+            "pt_BR": [
+                (
+                    "Linha 2: A seção <sec> tem 0 parágrafos <p> e 0 subseções <sec>; esperado pelo menos um parágrafo ou uma subseção",
+                    "Marque o texto da seção com parágrafos <p> ou divida a seção em subseções <sec>",
+                ),
+                (
+                    'Linha 4: A seção de material suplementar <sec sec-type="supplementary-material"> tem 0 <supplementary-material>; esperado um para cada item suplementar',
+                    "Marque cada item suplementar com <supplementary-material> dentro desta seção",
+                ),
+            ],
+            "es": [
+                (
+                    "Línea 2: La sección <sec> tiene 0 párrafos <p> y 0 subsecciones <sec>; se esperaba al menos un párrafo o una subsección",
+                    "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>",
+                ),
+                (
+                    'Línea 4: La sección de material suplementario <sec sec-type="supplementary-material"> tiene 0 <supplementary-material>; se esperaba uno por cada ítem suplementario',
+                    "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección",
+                ),
+            ],
         }
-        for locale, adv_text in expected.items():
+        for locale, texts in expected.items():
             with self.subTest(locale=locale):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_label": None},
-                        {"corresp_label_error_level": "WARNING"},
-                    ).validate_label()
+                    return [
+                        (item["message"], item["advice"])
+                        for item in XMLSecValidation(xmltree).validate()
+                        if item["title"] in ("sec content", "supplementary material sec content")
+                    ]
 
-                result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(texts, Context().run(validate))
 
     def test_catalogs_translate_corresp_bold_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
+        from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
 
+        xmltree = etree.fromstring(
+            "<article><front><article-meta><author-notes>"
+            '<corresp id="c1"><bold>Correspondence:</bold> a@b.org</corresp>'
+            "</author-notes></article-meta></front></article>"
+        )
         expected = {
             "pt_BR": 'Se o <bold> marca o rótulo de <corresp>, como "Autor correspondente:", substitua <corresp><bold> por <corresp><label>. A SPS 1.10 não permite <bold> para identificar rótulos de notas',
             "es": 'Si el <bold> marca la etiqueta de <corresp>, como "Autor de correspondencia:", reemplace <corresp><bold> con <corresp><label>. SPS 1.10 no permite <bold> para identificar etiquetas de notas',
@@ -642,13 +666,66 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_bold": "Correspondence:"},
-                        {"corresp_bold_error_level": "CRITICAL"},
-                    ).validate_bold()
+                    return next(XMLAuthorNotesValidation(xmltree).validate())
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(adv_text, result["advice"])
+
+    def test_catalogs_translate_date_format_advice(self):
+        # #1511: a quantidade de dígitos vem antes da palavra "dígitos"
+        expected = {
+            "pt_BR": 'Complete <{tag} date-type="{date_type}"><{label}> com {number} dígitos',
+            "es": 'Complete <{tag} date-type="{date_type}"><{label}> con {number} dígitos',
+        }
+        msgid = 'Complete <{tag} date-type="{date_type}"><{label}> with {number}-digits'
+        for locale, msgstr in expected.items():
+            with self.subTest(locale=locale):
+                translation = gettext.translation(
+                    i18n.DOMAIN, i18n.LOCALE_DIR, languages=[locale]
+                )
+                self.assertEqual(msgstr, translation.gettext(msgid))
+
+    def test_catalogs_translate_date_part_format(self):
+        from packtools.sps.validation.dates import (
+            DEFAULT_RULES,
+            validate_date_parts_format_and_value,
+        )
+
+        xmltree = etree.fromstring(
+            '<article>\n<pub-date date-type="pub">'
+            "<day>5</day><month>01</month><year>2024</year></pub-date></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 2: O conteúdo "5" de <day> não segue o formato DD',
+                'Corrija "5" seguindo o formato DD. Exemplo: 15',
+            ),
+            "es": (
+                'Línea 2: El contenido "5" de <day> no sigue el formato DD',
+                'Corrija "5" siguiendo el formato DD. Ejemplo: 15',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(
+                        validate_date_parts_format_and_value(
+                            xmltree.find("pub-date"), DEFAULT_RULES
+                        )
+                    )
+
+                results = Context().run(validate)
+                self.assertEqual(
+                    ["year format", "month format", "day format"],
+                    [item["title"] for item in results],
+                )
+                day = results[2]
+                self.assertEqual("CRITICAL", day["response"])
+                self.assertEqual(message, day["message"])
+                self.assertEqual(advice, day["advice"])
+                self.assertEqual(2, day["line"])
 
     def test_spanish_catalog_translates_parameterized_validator_template(self):
         xmltree = etree.fromstring(
@@ -720,10 +797,12 @@ class I18nTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    product = ProductValidation(
-                        product_data,
-                        {"product_type_presence_error_level": "CRITICAL"},
-                    ).validate_product_type_presence()
+                    product = next(
+                        ArticleProductValidation(
+                            product_xml,
+                            {"product_type_presence_error_level": "CRITICAL"},
+                        ).validate()
+                    )
                     issn = [
                         item
                         for item in XMLJournalMetaValidation(issn_xml).validate()
@@ -742,9 +821,6 @@ class I18nTest(unittest.TestCase):
                     ),
                     product["advice"],
                 )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual({}, product["adv_params"])
-                # resultado de result(): advice já vem no idioma ativo
                 self.assertEqual(
                     translated["issn"].format(value="invalid"), issn["advice"]
                 )
