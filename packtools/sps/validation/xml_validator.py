@@ -110,6 +110,10 @@ def validate_xml_content(xmltree, rules):
         "items": xml_validations.validate_tablewraps(xmltree, params),
     }
     yield {
+        "group": "alternatives",
+        "items": xml_validations.validate_alternatives(xmltree, params),
+    }
+    yield {
         "group": "disp-formula",
         "items": xml_validations.validate_equations(xmltree, params),
     }
@@ -160,6 +164,10 @@ def validate_xml_content(xmltree, rules):
     yield {
         "group": "graphic",
         "items": xml_validations.validate_graphics(xmltree, params),
+    }
+    yield {
+        "group": "file name",
+        "items": xml_validations.validate_file_names(xmltree, params),
     }
     yield {
         "group": "response",

@@ -10,12 +10,10 @@ from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
-from packtools.sps.validation.article_license import ArticleLicenseValidation
-from packtools.sps.validation.journal_meta import (
-    ISSNFormatValidation,
-    JournalMetaPresenceValidation,
-)
-from packtools.sps.validation.product import ProductValidation
+from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
+from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
+from packtools.sps.validation.funding_group import FundingGroupValidation
+from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
 
 
@@ -94,6 +92,10 @@ class I18nTest(unittest.TestCase):
         incomplete = []
 
         for path in validation_dir.glob("*.py"):
+            if path.name == "result.py":
+                # result() entrega message/advice já traduzidos e formatados,
+                # sem os modelos (ver tests/sps/validation/test_checks.py)
+                continue
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Dict):
@@ -502,22 +504,13 @@ class I18nTest(unittest.TestCase):
         def validate():
             i18n.set_locale("pt_BR")
 
-            return next(
-                JournalMetaPresenceValidation(
-                    xmltree
-                ).validate_journal_meta_presence()
-            )
+            return next(XMLJournalMetaValidation(xmltree).validate())
 
         result = Context().run(validate)
 
-        self.assertEqual(
-            "Obtido {obtained}, esperado {expected}",
-            result["msg_text"],
-        )
-        self.assertEqual(
-            "Adicione o elemento <journal-meta> dentro de <front>",
-            result["adv_text"],
-        )
+        # message e advice já vêm no idioma ativo
+        self.assertEqual("Linha 1: <front> não tem <journal-meta>", result["message"])
+        self.assertEqual("Acrescente <journal-meta> dentro de <front>", result["advice"])
 
     def test_catalogs_translate_earlier_sps_version_advice(self):
         from packtools.sps.validation.article_and_subarticles import (
@@ -543,22 +536,27 @@ class I18nTest(unittest.TestCase):
                     )
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
-                    {"declared": "sps-1.9", "current": "sps-1.10"},
-                    result["adv_params"],
+                    adv_text.format(
+                        line=1,
+                        element='<article dtd-version="1.1" specific-use="sps-1.9" xml:lang="en">',
+                        declared="sps-1.9",
+                        current="sps-1.10",
+                    ),
+                    result["advice"],
                 )
 
     def test_catalogs_translate_nested_subsection_advice(self):
         from packtools.sps.validation.article_toc_sections import (
-            SubjectValidation,
+            XMLTocSectionsValidation,
         )
 
-        data = {
-            "parent_lang": "en",
-            "subject": "ORIGINAL ARTICLE",
-            "subsections": ["Forest Management"],
-        }
+        xmltree = etree.fromstring(
+            '<article xml:lang="en"><front><article-meta><article-categories>'
+            '<subj-group subj-group-type="heading"><subject>ORIGINAL ARTICLE</subject>'
+            "<subj-group><subject>Forest Management</subject></subj-group>"
+            "</subj-group></article-categories></article-meta></front></article>"
+        )
         expected = {
             "pt_BR": "A partir da SPS 1.10, a subseção fica no mesmo <subject> da seção, separada por dois pontos, traço ou similar; na SPS 1.9, ela era marcada com um <subj-group> aninhado. Escreva <subj-group subj-group-type=\"heading\"><subject>{subject}: {subsection}</subject></subj-group> e remova <subj-group><subject>{subsection}</subject></subj-group>",
             "es": "A partir de SPS 1.10, la subsección va en el mismo <subject> que la sección, separada por dos puntos, guion o similar; en SPS 1.9, se marcaba con un <subj-group> anidado. Escriba <subj-group subj-group-type=\"heading\"><subject>{subject}: {subsection}</subject></subj-group> y elimine <subj-group><subject>{subsection}</subject></subj-group>",
@@ -568,13 +566,18 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return SubjectValidation(data, {}).validate_subsection()
+                    return [
+                        item
+                        for item in XMLTocSectionsValidation(xmltree).validate()
+                        if item["title"] == "table of contents section with subsection"
+                    ][0]
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
                 self.assertEqual(
-                    {"subject": "ORIGINAL ARTICLE", "subsection": "Forest Management"},
-                    result["adv_params"],
+                    adv_text.format(
+                        subject="ORIGINAL ARTICLE", subsection="Forest Management"
+                    ),
+                    result["advice"],
                 )
 
     def test_catalogs_translate_unchecked_license_code(self):
@@ -586,12 +589,12 @@ class I18nTest(unittest.TestCase):
         )
         expected = {
             "pt_BR": (
-                "Obtido {obtained}, mas não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
-                "Não foi possível conferir o código da licença porque o código de licença do periódico não foi informado",
+                'Linha {line}: {element} indica a licença "{code}", que não foi comparada com a licença do periódico porque o código de licença do periódico não foi informado',
+                'Verifique se "{code}" é a licença adotada pelo periódico',
             ),
             "es": (
-                "Se obtuvo {obtained}, pero no se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
-                "No se pudo comprobar el código de la licencia porque no se informó el código de licencia de la revista",
+                'Línea {line}: {element} indica la licencia "{code}", que no se comparó con la licencia de la revista porque no se informó el código de licencia de la revista',
+                'Verifique si "{code}" es la licencia adoptada por la revista',
             ),
         }
         for locale, (msg_text, adv_text) in expected.items():
@@ -599,36 +602,402 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return next(ArticleLicenseValidation(xmltree).validate_license_code(None))
+                    return next(validate_license_code_is_checked_against_journal(xmltree, PERMISSIONS_RULES))
 
                 result = Context().run(validate)
-                self.assertEqual(msg_text, result["msg_text"])
-                self.assertEqual(adv_text, result["adv_text"])
-                self.assertEqual({"obtained": "by"}, result["msg_params"])
+                params = {"line": result["line"], "element": result["xml"], "code": "by"}
+                self.assertEqual(msg_text.format(**params), result["message"])
+                self.assertEqual(adv_text.format(**params), result["advice"])
 
-    def test_catalogs_translate_corresp_label_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
+    def test_catalogs_translate_file_name_message_and_advice(self):
+        from packtools.sps.validation.file_name import (
+            XMLFileNameValidation,
+            validate_package_file_names,
+        )
 
+        xmltree = etree.fromstring(
+            '<article xmlns:xlink="http://www.w3.org/1999/xlink" '
+            'article-type="research-article" xml:lang="en">'
+            '<body><graphic xlink:href="pasta.errada/gf_1.jpg"/></body></article>'
+        )
+        element = '<graphic xlink:href="pasta.errada/gf_1.jpg">'
         expected = {
-            "pt_BR": 'Se <corresp> tem rótulo, como "Autor correspondente", marque-o com <corresp><label>. A SPS 1.10 marca os rótulos das notas com <label>; a SPS 1.9 não exige <label> em <corresp>. Se não há rótulo, nada precisa mudar',
-            "es": 'Si <corresp> tiene etiqueta, como "Autor de correspondencia", márquela con <corresp><label>. SPS 1.10 marca las etiquetas de las notas con <label>; SPS 1.9 no exige <label> en <corresp>. Si no hay etiqueta, no es necesario cambiar nada',
+            "pt_BR": (
+                'Linha 1: O nome de pasta "pasta.errada" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                f'Renomeie "pasta.errada" usando apenas letras sem acento, números e hífen, no pacote e em @xlink:href de {element}. Não permitidos: "."',
+                'Linha 1: O nome de arquivo "gf_1.jpg" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                f'Renomeie "gf_1.jpg" usando apenas letras sem acento, números e hífen, no pacote e em @xlink:href de {element}. Não permitidos: "_"',
+                'O nome de arquivo "a_b.zip" não segue o SPS: é proibido o uso de underline, ponto, en dash, em dash, acentuação, espaço ou caracteres especiais',
+                'Renomeie "a_b.zip" usando apenas letras sem acento, números e hífen. Não permitidos: "_"',
+            ),
+            "es": (
+                'Línea 1: El nombre de carpeta "pasta.errada" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                f'Cambie el nombre de "pasta.errada" usando solo letras sin tilde, números y guion, en el paquete y en @xlink:href de {element}. No permitidos: "."',
+                'Línea 1: El nombre de archivo "gf_1.jpg" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                f'Cambie el nombre de "gf_1.jpg" usando solo letras sin tilde, números y guion, en el paquete y en @xlink:href de {element}. No permitidos: "_"',
+                'El nombre de archivo "a_b.zip" no sigue el SPS: está prohibido el uso de guion bajo, punto, semirraya (en dash), raya (em dash), tildes, espacios o caracteres especiales',
+                'Cambie el nombre de "a_b.zip" usando solo letras sin tilde, números y guion. No permitidos: "_"',
+            ),
         }
-        for locale, adv_text in expected.items():
+        for locale, texts in expected.items():
             with self.subTest(locale=locale):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_label": None},
-                        {"corresp_label_error_level": "WARNING"},
-                    ).validate_label()
+                    folder, file = XMLFileNameValidation(xmltree).validate()
+                    package = next(validate_package_file_names(["a_b.zip"]))
+                    return (
+                        folder["message"],
+                        folder["advice"],
+                        file["message"],
+                        file["advice"],
+                        package["message"],
+                        package["advice"],
+                    )
+
+                self.assertEqual(texts, Context().run(validate))
+
+    def test_catalogs_translate_repeated_contrib_id_in_sub_article(self):
+        """#1515: @id/@rid de <contrib> do subartigo que repete o do artigo."""
+        from packtools.sps.validation.article_contribs import (
+            validate_sub_article_contrib_ids_are_unique,
+        )
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article">'
+            "<front><article-meta><contrib-group>"
+            '<contrib id="c1" rid="x1"><name><surname>Silva</surname></name></contrib>'
+            "</contrib-group></article-meta></front>"
+            '<sub-article article-type="reviewer-report" id="s1"><front-stub><contrib-group>'
+            '<contrib id="c1" rid="x1"><name><surname>Souza</surname></name></contrib>'
+            "</contrib-group></front-stub></sub-article>"
+            "</article>"
+        )
+        expected = {
+            "pt_BR": (
+                (
+                    'Linha 1: O @id de <contrib id="c1" rid="x1"> em <sub-article article-type="reviewer-report" id="s1"> repete um valor já usado no artigo principal (linha 1): c1',
+                    'Cada @id deve ser único no XML. Use outro valor, por exemplo "c1-s1"',
+                ),
+                (
+                    'Linha 1: O @rid de <contrib id="c1" rid="x1"> em <sub-article article-type="reviewer-report" id="s1"> repete um valor já usado no artigo principal (linha 1): x1',
+                    'Use outro valor, por exemplo "x1-s1"',
+                ),
+            ),
+            "es": (
+                (
+                    'Línea 1: El @id de <contrib id="c1" rid="x1"> en <sub-article article-type="reviewer-report" id="s1"> repite un valor ya usado en el artículo principal (línea 1): c1',
+                    'Cada @id debe ser único en el XML. Use otro valor, por ejemplo "c1-s1"',
+                ),
+                (
+                    'Línea 1: El @rid de <contrib id="c1" rid="x1"> en <sub-article article-type="reviewer-report" id="s1"> repite un valor ya usado en el artículo principal (línea 1): x1',
+                    'Use otro valor, por ejemplo "x1-s1"',
+                ),
+            ),
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(
+                        validate_sub_article_contrib_ids_are_unique(
+                            xmltree, {"subarticle_collab_id_error_level": "ERROR"}
+                        )
+                    )
+
+                results = Context().run(validate)
+                self.assertEqual(
+                    texts,
+                    tuple((r["message"], r["advice"]) for r in results),
+                )
+
+    def test_catalogs_translate_reference_source_and_title_advice(self):
+        # #1519 / #1512: sem partes em inglês interpoladas na orientação
+        from packtools.sps.validation.references import ReferencesValidation
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>\n'
+            '<ref id="B12"><mixed-citation>Silva J. 2010.</mixed-citation>\n'
+            '<element-citation publication-type="journal"><year>2010</year>'
+            "</element-citation></ref></ref-list></back></article>"
+        )
+        params = {"publication_type_requires": {"journal": ["source", "article-title"]}}
+        ec = '<element-citation publication-type="journal">'
+        levels = {"reference source": "CRITICAL", "reference article-title": "ERROR"}
+        expected = {
+            ("pt_BR", "reference source"): (
+                f"Linha 3: {ec} não tem <source>",
+                f"Acrescente <source>Cadernos de Saúde Pública</source> dentro de {ec}",
+            ),
+            ("pt_BR", "reference article-title"): (
+                f"Linha 3: {ec} não tem <article-title>",
+                f"Acrescente <article-title> dentro de {ec}",
+            ),
+            ("es", "reference source"): (
+                f"Línea 3: {ec} no tiene <source>",
+                f"Agregue <source>Cadernos de Saúde Pública</source> dentro de {ec}",
+            ),
+            ("es", "reference article-title"): (
+                f"Línea 3: {ec} no tiene <article-title>",
+                f"Agregue <article-title> dentro de {ec}",
+            ),
+        }
+        for (locale, title), (message, advice) in expected.items():
+            with self.subTest(locale=locale, title=title):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree, params).validate()
+                        if item["title"] == title
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(1, len(results))
+                self.assertEqual(levels[title], results[0]["response"])
+                self.assertEqual(3, results[0]["line"])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
+
+    def test_catalogs_translate_reference_publisher_name_advice(self):
+        # revisão do #1597: <publisher-name> exigido em referências de livro
+        from packtools.sps.validation.references import ReferencesValidation
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>\n'
+            '<ref id="B1"><mixed-citation>Silva J. Saúde. 2010.</mixed-citation>\n'
+            '<element-citation publication-type="book"><person-group>'
+            "<collab>OMS</collab></person-group><source>Saúde</source>"
+            "<year>2010</year></element-citation></ref></ref-list></back></article>"
+        )
+        ec = '<element-citation publication-type="book">'
+        example = "<publisher-name>Editora Fiocruz</publisher-name>"
+        expected = {
+            "pt_BR": (
+                f"Linha 3: {ec} não tem <publisher-name>",
+                f"Acrescente {example} dentro de {ec}",
+            ),
+            "es": (
+                f"Línea 3: {ec} no tiene <publisher-name>",
+                f"Agregue {example} dentro de {ec}",
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree).validate()
+                        if item["title"] == "reference publisher-name"
+                    ]
+
+                results = Context().run(validate)
+                self.assertEqual(1, len(results))
+                self.assertEqual("ERROR", results[0]["response"])
+                self.assertEqual(message, results[0]["message"])
+                self.assertEqual(advice, results[0]["advice"])
+
+    def test_catalogs_translate_funding_statement_mismatch(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "<funding-statement>Texto diferente</funding-statement>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <funding-statement> não corresponde aos textos de financiamento do documento",
+                "O texto originalmente marcado em nota ou agradecimento que contenha a informação de apoio, "
+                "financiamento ou declaração negativa de financiamento deve ser replicado em "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+            "es": (
+                "Línea 1: <funding-statement> no corresponde a los textos de financiamiento del documento",
+                "El texto originalmente marcado en nota o agradecimiento que contenga la información de apoyo, "
+                "financiamiento o declaración negativa de financiamiento debe replicarse en "
+                '<funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "<funding-statement> matches ack or funding note"
+                    ][0]
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_missing_funding_statement_with_texts(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group>"
+            "<award-group><funding-source>FAPESP</funding-source></award-group>"
+            "</funding-group></article-meta></front>"
+            "<back><ack><p>Supported by FAPESP.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": "Adicione <funding-statement> dentro de <funding-group>. O texto originalmente marcado em "
+            "nota ou agradecimento que contenha a informação de apoio, financiamento ou declaração negativa "
+            'de financiamento deve ser replicado em <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+            "es": "Agregue <funding-statement> dentro de <funding-group>. El texto originalmente marcado en "
+            "nota o agradecimiento que contenga la información de apoyo, financiamiento o declaración negativa "
+            'de financiamiento debe replicarse en <funding-statement>. Textos encontrados: <ack>: "Supported by FAPESP."',
+        }
+        for locale, advice in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "<funding-statement>"
+                    ][0]
+
+                result = Context().run(validate)
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_award_id_content(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group><award-group>"
+            "<funding-source>FAPESP</funding-source>"
+            "<award-id>2012/50157-0; 2018/13076-9</award-id><award-id/>"
+            "</award-group></funding-group></article-meta></front></article>"
+        )
+        expected = {
+            "pt_BR": (
+                "Linha 1: <award-id> tem 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato em um <award-id> próprio: 2012/50157-0, 2018/13076-9",
+                "Marque o número de contrato em <award-id> ou remova o elemento",
+            ),
+            "es": (
+                "Línea 1: <award-id> tiene 2 números de contrato: 2012/50157-0, 2018/13076-9",
+                "Marque cada número de contrato en su propio <award-id>: 2012/50157-0, 2018/13076-9",
+                "Marque el número de contrato en <award-id> o elimine el elemento",
+            ),
+        }
+        for locale, (message, advice, empty_advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "award-id content"
+                    ]
+
+                many, empty = Context().run(validate)
+                self.assertEqual(message, many["message"])
+                self.assertEqual(advice, many["advice"])
+                self.assertEqual(empty_advice, empty["advice"])
+
+    def test_catalogs_translate_contract_number_different_from_award_id(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            "<front><article-meta><funding-group><award-group>"
+            "<funding-source>FAPESP</funding-source>"
+            "<award-id>2023/12231–90</award-id>"
+            "</award-group></funding-group></article-meta></front>"
+            "<back><ack><p>FAPESP 2023/12231-90.</p></ack></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 1: <p> cita "2023/12231-90", mas <award-id> tem "2023/12231–90". '
+                'Caracteres diferentes (texto × <award-id>): "-" (U+002D) × "–" (U+2013)',
+                "Escreva o número de contrato com exatamente os mesmos caracteres no texto e em <award-id>, "
+                'inclusive traços e maiúsculas/minúsculas. Se "2023/12231-90" está correto, use '
+                '<award-id>2023/12231-90</award-id>; senão, escreva "2023/12231–90" no texto',
+            ),
+            "es": (
+                'Línea 1: <p> menciona "2023/12231-90", pero <award-id> tiene "2023/12231–90". '
+                'Caracteres diferentes (texto × <award-id>): "-" (U+002D) × "–" (U+2013)',
+                "Escriba el número de contrato con exactamente los mismos caracteres en el texto y en <award-id>, "
+                'incluidos guiones y mayúsculas/minúsculas. Si "2023/12231-90" es correcto, use '
+                '<award-id>2023/12231-90</award-id>; si no, escriba "2023/12231–90" en el texto',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        r
+                        for r in FundingGroupValidation(xmltree).validate()
+                        if r["title"] == "contract number in <award-id>"
+                    ]
+
+                (result,) = Context().run(validate)
+                self.assertEqual(message, result["message"])
+                self.assertEqual(advice, result["advice"])
+
+    def test_catalogs_translate_sec_content_message_and_advice(self):
+        from packtools.sps.validation.sec import XMLSecValidation
+
+        xmltree = etree.fromstring(
+            "<article><body>\n"
+            "<sec><title>Results</title></sec>\n"
+            "</body><back>\n"
+            '<sec sec-type="supplementary-material"><title>Supplementary</title></sec>\n'
+            "</back></article>"
+        )
+        expected = {
+            "pt_BR": [
+                (
+                    "Linha 2: A seção <sec> tem 0 parágrafos <p> e 0 subseções <sec>; esperado pelo menos um parágrafo ou uma subseção",
+                    "Marque o texto da seção com parágrafos <p> ou divida a seção em subseções <sec>",
+                ),
+                (
+                    'Linha 4: A seção de material suplementar <sec sec-type="supplementary-material"> tem 0 <supplementary-material>; esperado um para cada item suplementar',
+                    "Marque cada item suplementar com <supplementary-material> dentro desta seção",
+                ),
+            ],
+            "es": [
+                (
+                    "Línea 2: La sección <sec> tiene 0 párrafos <p> y 0 subsecciones <sec>; se esperaba al menos un párrafo o una subsección",
+                    "Marque el texto de la sección con párrafos <p> o divida la sección en subsecciones <sec>",
+                ),
+                (
+                    'Línea 4: La sección de material suplementario <sec sec-type="supplementary-material"> tiene 0 <supplementary-material>; se esperaba uno por cada ítem suplementario',
+                    "Marque cada ítem suplementario con <supplementary-material> dentro de esta sección",
+                ),
+            ],
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        (item["message"], item["advice"])
+                        for item in XMLSecValidation(xmltree).validate()
+                        if item["title"] in ("sec content", "supplementary material sec content")
+                    ]
+
+                self.assertEqual(texts, Context().run(validate))
 
     def test_catalogs_translate_corresp_bold_advice(self):
-        from packtools.sps.validation.author_notes import CorrespValidation
+        from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
 
+        xmltree = etree.fromstring(
+            "<article><front><article-meta><author-notes>"
+            '<corresp id="c1"><bold>Correspondence:</bold> a@b.org</corresp>'
+            "</author-notes></article-meta></front></article>"
+        )
         expected = {
             "pt_BR": 'Se o <bold> marca o rótulo de <corresp>, como "Autor correspondente:", substitua <corresp><bold> por <corresp><label>. A SPS 1.10 não permite <bold> para identificar rótulos de notas',
             "es": 'Si el <bold> marca la etiqueta de <corresp>, como "Autor de correspondencia:", reemplace <corresp><bold> con <corresp><label>. SPS 1.10 no permite <bold> para identificar etiquetas de notas',
@@ -638,13 +1007,66 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return CorrespValidation(
-                        {"parent": "article", "corresp_bold": "Correspondence:"},
-                        {"corresp_bold_error_level": "CRITICAL"},
-                    ).validate_bold()
+                    return next(XMLAuthorNotesValidation(xmltree).validate())
 
                 result = Context().run(validate)
-                self.assertEqual(adv_text, result["adv_text"])
+                self.assertEqual(adv_text, result["advice"])
+
+    def test_catalogs_translate_date_format_advice(self):
+        # #1511: a quantidade de dígitos vem antes da palavra "dígitos"
+        expected = {
+            "pt_BR": 'Complete <{tag} date-type="{date_type}"><{label}> com {number} dígitos',
+            "es": 'Complete <{tag} date-type="{date_type}"><{label}> con {number} dígitos',
+        }
+        msgid = 'Complete <{tag} date-type="{date_type}"><{label}> with {number}-digits'
+        for locale, msgstr in expected.items():
+            with self.subTest(locale=locale):
+                translation = gettext.translation(
+                    i18n.DOMAIN, i18n.LOCALE_DIR, languages=[locale]
+                )
+                self.assertEqual(msgstr, translation.gettext(msgid))
+
+    def test_catalogs_translate_date_part_format(self):
+        from packtools.sps.validation.dates import (
+            DEFAULT_RULES,
+            validate_date_parts_format_and_value,
+        )
+
+        xmltree = etree.fromstring(
+            '<article>\n<pub-date date-type="pub">'
+            "<day>5</day><month>01</month><year>2024</year></pub-date></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 2: O conteúdo "5" de <day> não segue o formato DD',
+                'Corrija "5" seguindo o formato DD. Exemplo: 15',
+            ),
+            "es": (
+                'Línea 2: El contenido "5" de <day> no sigue el formato DD',
+                'Corrija "5" siguiendo el formato DD. Ejemplo: 15',
+            ),
+        }
+        for locale, (message, advice) in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    return list(
+                        validate_date_parts_format_and_value(
+                            xmltree.find("pub-date"), DEFAULT_RULES
+                        )
+                    )
+
+                results = Context().run(validate)
+                self.assertEqual(
+                    ["year format", "month format", "day format"],
+                    [item["title"] for item in results],
+                )
+                day = results[2]
+                self.assertEqual("CRITICAL", day["response"])
+                self.assertEqual(message, day["message"])
+                self.assertEqual(advice, day["advice"])
+                self.assertEqual(2, day["line"])
 
     def test_spanish_catalog_translates_parameterized_validator_template(self):
         xmltree = etree.fromstring(
@@ -662,37 +1084,28 @@ class I18nTest(unittest.TestCase):
         def validate():
             i18n.set_locale("es")
 
-            return next(
-                ISSNFormatValidation(xmltree).validate_issn_format()
-            )
+            return [
+                item
+                for item in XMLJournalMetaValidation(xmltree).validate()
+                if item["title"] == "ISSN format"
+            ][0]
 
         result = Context().run(validate)
 
+        self.assertTrue(result["message"].startswith("Línea "))
+        self.assertIn('El contenido "invalid" de', result["message"])
         self.assertEqual(
-            "Se obtuvo {obtained}, se esperaba {expected}",
-            result["msg_text"],
-        )
-        self.assertEqual(
-            "Corrija el formato del ISSN al patrón XXXX-XXXX. Valor actual: {issn_value}",
-            result["adv_text"],
-        )
-        self.assertEqual(
-            {"issn_value": "invalid"},
-            result["adv_params"],
-        )
-        self.assertEqual(
-            "Correct ISSN format to XXXX-XXXX pattern. Current value: invalid",
+            'Corrija "invalid": el ISSN tiene 4 dígitos, un guion y 4 '
+            "caracteres más (dígitos, o X como el último), por ejemplo 1234-567X",
             result["advice"],
         )
 
     def test_product_and_parameterized_advice_contract_in_supported_locales(self):
-        product_data = {
-            "product_type": None,
-            "parent": "article",
-            "parent_id": None,
-            "parent_article_type": "book-review",
-            "parent_lang": "en",
-        }
+        product_xml = etree.fromstring(
+            '<article article-type="book-review" xml:lang="en"><front>'
+            "<article-meta><product><source>Book</source></product>"
+            "</article-meta></front></article>"
+        )
         issn_xml = etree.fromstring(
             """
             <article>
@@ -706,17 +1119,17 @@ class I18nTest(unittest.TestCase):
         )
         expectations = {
             "pt_BR": {
-                "product": 'Adicione o atributo @product-type="book" a <product>.',
+                "product": "Acrescente o atributo {attribute} em {element}. Exemplo: {example}",
                 "issn": (
-                    "Corrija o formato do ISSN para o padrão XXXX-XXXX."
-                    " Valor atual: {issn_value}"
+                    'Corrija "{value}": o ISSN tem 4 dígitos, um hífen e mais'
+                    " 4 caracteres (dígitos, ou X como o último), por exemplo 1234-567X"
                 ),
             },
             "es": {
-                "product": 'Agregue el atributo @product-type="book" a <product>.',
+                "product": "Agregue el atributo {attribute} a {element}. Ejemplo: {example}",
                 "issn": (
-                    "Corrija el formato del ISSN al patrón XXXX-XXXX."
-                    " Valor actual: {issn_value}"
+                    'Corrija "{value}": el ISSN tiene 4 dígitos, un guion y 4'
+                    " caracteres más (dígitos, o X como el último), por ejemplo 1234-567X"
                 ),
             },
         }
@@ -725,32 +1138,32 @@ class I18nTest(unittest.TestCase):
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    product = ProductValidation(
-                        product_data,
-                        {"product_type_presence_error_level": "CRITICAL"},
-                    ).validate_product_type_presence()
-                    issn = next(
-                        ISSNFormatValidation(issn_xml).validate_issn_format()
+                    product = next(
+                        ArticleProductValidation(
+                            product_xml,
+                            {"product_type_presence_error_level": "CRITICAL"},
+                        ).validate()
                     )
+                    issn = [
+                        item
+                        for item in XMLJournalMetaValidation(issn_xml).validate()
+                        if item["title"] == "ISSN format"
+                    ][0]
                     return product, issn
 
                 product, issn = Context().run(validate)
 
+                # resultados de result(): advice já vem no idioma ativo
                 self.assertEqual(
-                    'Add @product-type="book" attribute to <product>.',
+                    translated["product"].format(
+                        attribute="@product-type",
+                        element="<product>",
+                        example='<product product-type="book">',
+                    ),
                     product["advice"],
                 )
-                self.assertEqual(translated["product"], product["adv_text"])
-                self.assertEqual({}, product["adv_params"])
                 self.assertEqual(
-                    "Correct ISSN format to XXXX-XXXX pattern."
-                    " Current value: invalid",
-                    issn["advice"],
-                )
-                self.assertEqual(translated["issn"], issn["adv_text"])
-                self.assertEqual(
-                    {"issn_value": "invalid"},
-                    issn["adv_params"],
+                    translated["issn"].format(value="invalid"), issn["advice"]
                 )
 
     def test_message_params_preserve_controlled_values_in_all_locales(self):
