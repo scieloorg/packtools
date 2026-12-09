@@ -305,9 +305,15 @@ def validate_supplementary_materials(xmltree, params):
 
 
 def validate_history(xmltree, params):
-    """Validate the <history> element according to SPS 1.10 rules."""
-    rules = {}
-    rules.update(params.get("history_dates_rules", {}))
+    """
+    Valida <history> (SPS 1.10). As regras de article_dates_rules que tratam
+    de datas de <history> (eventos obrigatórios, ordem, limite, formato) são
+    combinadas com history_dates_rules, que prevalece.
+    """
+    rules = {
+        **params.get("article_dates_rules", {}),
+        **params.get("history_dates_rules", {}),
+    }
     validator = HistoryValidation(xmltree, rules)
     yield from validator.validate()
 
