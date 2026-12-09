@@ -15,10 +15,11 @@ from lxml import etree
 
 XML_NS = "http://www.w3.org/XML/1998/namespace"
 XLINK_NS = "http://www.w3.org/1999/xlink"
+MML_NS = "http://www.w3.org/1998/Math/MathML"
 XML_LANG = f"{{{XML_NS}}}lang"
 XLINK_HREF = f"{{{XLINK_NS}}}href"
 
-NAMESPACES = {"xml": XML_NS, "xlink": XLINK_NS}
+NAMESPACES = {"xml": XML_NS, "xlink": XLINK_NS, "mml": MML_NS}
 
 DOCUMENT_TAGS = ("article", "sub-article", "response")
 

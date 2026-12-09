@@ -4,316 +4,349 @@ from unittest.mock import patch
 from lxml import etree
 
 from packtools.sps.validation.article_doi import ArticleDoiValidation
+from packtools.sps.validation.xml_validations import validate_article_ids
 
 
-class TestArticleDoiValidation(unittest.TestCase):
-    def setUp(self):
-        self.sample_xml = """
-        <article xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-                xmlns:xlink="http://www.w3.org/1999/xlink"
-                article-type="research-article" 
-                specific-use="sps-1.9" 
-                xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="publisher-id" specific-use="scielo-v3">TPg77CCrGj4wcbLCh9vG8bS</article-id>
-                    <article-id pub-id-type="publisher-id" specific-use="scielo-v2">S0104-11692020000100303</article-id>
-                    <article-id pub-id-type="doi">10.1590/1518-8345.2927.3231</article-id>
-                    <article-id pub-id-type="other">00303</article-id>
-                    <title-group>
-                        <article-title>Main article title</article-title>
-                        <trans-title-group xml:lang="pt">
-                            <trans-title>Título do artigo em português</trans-title>
-                        </trans-title-group>
-                    </title-group>
-                    <contrib-group>
-                        <contrib contrib-type="author">
-                            <n>
-                                <surname>Smith</surname>
-                                <given-names>John</given-names>
-                            </n>
-                        </contrib>
-                        <contrib contrib-type="author">
-                            <n>
-                                <surname>Johnson</surname>
-                                <given-names>Mary</given-names>
-                            </n>
-                        </contrib>
-                    </contrib-group>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation" id="s1" xml:lang="pt">
-                <front-stub>
-                    <article-id pub-id-type="doi">10.1590/2176-4573e59270</article-id>
-                    <title-group>
-                        <article-title>Título do artigo em português</article-title>
-                    </title-group>
-                </front-stub>
-            </sub-article>
-        </article>
-        """
-        self.xmltree = etree.fromstring(self.sample_xml.encode("utf-8"))
-        self.validator = ArticleDoiValidation(self.xmltree)
+ARTICLE_META = (
+    '<article-id pub-id-type="doi">10.1590/main</article-id>'
+    "<title-group><article-title>Título</article-title></title-group>"
+    '<contrib-group><contrib contrib-type="author"><name><surname>Silva</surname>'
+    "<given-names>Ana</given-names></name></contrib></contrib-group>"
+)
 
-    def test_initialization(self):
-        """Test the initialization of ArticleDoiValidation"""
-        self.assertIsNotNone(self.validator)
-        self.assertEqual(self.validator.params.get("skip_doi_check"), False)
-        self.assertIsNotNone(self.validator.articles)
-        self.assertIsNotNone(self.validator.doi)
 
-    def test_validate_doi_exists(self):
-        """Test validation of DOI existence"""
-        results = list(self.validator.validate_doi_exists())
-        errors = [r for r in results if r["response"] != "OK"]
-        self.assertEqual(len(errors), 0)
+def translation(doi="10.1590/en", id="s1", extra=""):
+    return (
+        f'<sub-article article-type="translation" id="{id}" xml:lang="en">\n'
+        f'<front-stub><article-id pub-id-type="doi">{doi}</article-id>'
+        "<title-group><article-title>Title</article-title></title-group></front-stub>\n"
+        f"{extra}</sub-article>\n"
+    )
 
-    def test_validate_doi_exists_missing_doi(self):
-        """Test validation when DOI is missing"""
-        xml_without_doi = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="other">00303</article-id>
-                </article-meta>
-            </front>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_without_doi.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
 
-        results = list(validator.validate_doi_exists())
-        errors = [r for r in results if r["response"] != "OK"]
+def xmltree(article_meta=ARTICLE_META, sub_articles=""):
+    return etree.fromstring(
+        '<article article-type="research-article" xml:lang="pt">\n'
+        f"<front><article-meta>\n{article_meta}\n</article-meta></front>\n"
+        f"{sub_articles}"
+        "</article>"
+    )
 
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0]["response"], "CRITICAL")
-        self.assertIn('Mark DOI', errors[0]["advice"])
 
-    def test_validate_doi_exists_all_subarticles(self):
-        """Test validation of DOI in ALL sub-article types"""
-        xml_with_multiple_subarticles = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/main-doi</article-id>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation" id="s1" xml:lang="pt">
-                <front-stub>
-                    <article-id pub-id-type="doi">10.1590/translation-doi</article-id>
-                </front-stub>
-            </sub-article>
-            <sub-article article-type="reviewer-report" id="s2" xml:lang="en">
-                <front-stub>
-                    <!-- Missing DOI -->
-                </front-stub>
-            </sub-article>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_with_multiple_subarticles.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
+def validate(article_meta=ARTICLE_META, sub_articles="", rules=None):
+    return list(ArticleDoiValidation(xmltree(article_meta, sub_articles), rules).validate())
 
-        results = list(validator.validate_doi_exists_all_subarticles())
-        errors = [r for r in results if r["response"] != "OK"]
 
-        # Should detect missing DOI in reviewer-report
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0]["parent_article_type"], "reviewer-report")
+def problems(results):
+    return [r for r in results if r["response"] != "OK"]
 
-    def test_validate_all_dois_are_unique(self):
-        """Test validation of DOI uniqueness"""
-        results = list(self.validator.validate_all_dois_are_unique())
-        errors = [r for r in results if r["response"] != "OK"]
-        self.assertEqual(len(errors), 0)
 
-    def test_validate_all_dois_are_unique_with_duplicates(self):
-        """Test validation when there are duplicate DOIs"""
-        xml_with_duplicate_doi = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/same-doi</article-id>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation" id="s1" xml:lang="pt">
-                <front-stub>
-                    <article-id pub-id-type="doi">10.1590/same-doi</article-id>
-                </front-stub>
-            </sub-article>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_with_duplicate_doi.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
+class DoiPresenceTest(unittest.TestCase):
+    def test_valid(self):
+        results = validate(sub_articles=translation())
+        self.assertEqual([], problems(results))
+        self.assertEqual(["DOI", "DOI format"] * 2, [r["title"] for r in results])
 
-        results = list(validator.validate_all_dois_are_unique())
-        errors = [r for r in results if r["response"] != "OK"]
+    def test_missing_in_article(self):
+        results = problems(validate("<title-group/>"))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("/article/front/article-meta", result["xpath"])
+        self.assertEqual(
+            'Line 2: <article-meta> does not have the DOI (<article-id pub-id-type="doi">)',
+            result["message"],
+        )
+        self.assertEqual(
+            'Add <article-id pub-id-type="doi">10.1590/0103-5053.20140192</article-id> '
+            "inside <article-meta>, with the DOI of the document",
+            result["advice"],
+        )
 
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0]["response"], "CRITICAL")
-        self.assertIn("10.1590/same-doi", errors[0]["advice"])
+    def test_empty_doi_is_missing(self):
+        results = problems(validate('<article-id pub-id-type="doi"> </article-id>'))
+        self.assertEqual(["DOI"], [r["title"] for r in results])
 
-    @patch("packtools.sps.validation.utils.check_doi_is_registered")
-    def test_validate_doi_registered_correct_logic(self, mock_check_doi):
-        """Test that skip_doi_check logic works correctly (bug fix)"""
-        mock_check_doi.return_value = {
-            "valid": False,
-            "registered": {
-                "article title": "Different Title",
-                "authors": ["Different Author"],
-            },
-        }
-
-        # FIXED: skip_doi_check=False should EXECUTE validation
-        self.validator.params["skip_doi_check"] = False
-
-        results = list(self.validator.validate_doi_registered(mock_check_doi))
-
-        # Should have results (validation executed)
-        self.assertEqual(len(results), 2)  # Main article + translation
-        for result in results:
-            self.assertEqual(
-                "Got {obtained}, expected DOI registered for {metadata}",
-                result["msg_text"],
+    def test_required_in_translation(self):
+        results = problems(
+            validate(
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<front-stub/></sub-article>"
+                )
             )
-            self.assertTrue(result["advice"].startswith("Check doi ("))
-            self.assertEqual(
-                "The DOI (<article-id pub-id-type=\"doi\">{xml_doi}</article-id>) "
-                "is not registered for {expected}. It is registered for {registered}",
-                result["adv_text"],
-            )
-            self.assertEqual(
-                result["got_value"],
-                result["msg_params"]["obtained"],
-            )
-            self.assertIn(
-                "article title",
-                result["msg_params"]["metadata"],
-            )
+        )
+        self.assertEqual(1, len(results))
+        result = results[0]
+        # padrão WARNING (decisão da usuária no #1590), configurável
+        self.assertEqual("WARNING", result["response"])
+        self.assertEqual("/article/sub-article/front-stub", result["xpath"])
+        self.assertEqual(6, result["line"])
+        self.assertEqual("sub-article", result["parent"])
+        self.assertEqual("s1", result["parent_id"])
+        self.assertEqual("translation", result["parent_article_type"])
+        self.assertEqual("en", result["parent_lang"])
+        self.assertEqual(
+            'Line 6: <front-stub> does not have the DOI (<article-id pub-id-type="doi">)',
+            result["message"],
+        )
 
-    def test_validate_doi_registered_after_validate_doi_exists_receives_authors(self):
-        xml = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/example-doi</article-id>
-                    <title-group>
-                        <article-title>Sample Article Title</article-title>
-                    </title-group>
-                    <contrib-group>
-                        <contrib contrib-type="author">
-                            <name>
-                                <surname>Smith</surname>
-                                <given-names>John</given-names>
-                            </name>
-                        </contrib>
-                    </contrib-group>
-                </article-meta>
-            </front>
-        </article>
-        """
-        validator = ArticleDoiValidation(etree.fromstring(xml.encode("utf-8")))
-        received_authors = []
+    def test_translation_level_is_configurable(self):
+        # decisão da usuária no #1590: nível da tradução sem DOI configurável
+        sub_article = (
+            '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+            "<front-stub/></sub-article>"
+        )
+        for level in ("ERROR", "CRITICAL"):
+            with self.subTest(level=level):
+                results = problems(
+                    validate(
+                        sub_articles=sub_article,
+                        rules={"translation_doi_presence_error_level": level},
+                    )
+                )
+                self.assertEqual([level], [r["response"] for r in results])
+                self.assertEqual(
+                    'Line 6: <front-stub> does not have the DOI (<article-id pub-id-type="doi">)',
+                    results[0]["message"],
+                )
 
-        def get_registered_data(doi_data):
-            received_authors.append(doi_data["authors"])
+    def test_article_level_is_not_the_translation_level(self):
+        results = problems(
+            validate(
+                "<title-group/>",
+                sub_articles=(
+                    '<sub-article article-type="translation" id="s1" xml:lang="en">\n'
+                    "<front-stub/></sub-article>"
+                ),
+                rules={"error_level": "CRITICAL", "translation_doi_presence_error_level": "WARNING"},
+            )
+        )
+        self.assertEqual(
+            [("article-meta", "CRITICAL"), ("front-stub", "WARNING")],
+            [(r["xpath"].split("/")[-1], r["response"]) for r in results],
+        )
+
+    def test_not_required_in_embedded_reviewer_report_and_reply(self):
+        # XML da revisão do #1590: parecer e resposta incorporados ao artigo
+        # (SPS 1.10: com exceção das traduções, sub-articles não têm DOI)
+        tree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">\n'
+            "  <front>\n"
+            "    <article-meta>\n"
+            '      <article-id pub-id-type="doi">10.1590/0074-02760250154</article-id>\n'
+            "    </article-meta>\n"
+            "  </front>\n"
+            '  <sub-article article-type="reviewer-report" id="SA1" xml:lang="en">\n'
+            "    <front-stub>\n"
+            "      <title-group><article-title>Reviewer report</article-title></title-group>\n"
+            "    </front-stub>\n"
+            "  </sub-article>\n"
+            '  <sub-article article-type="reply" id="SA2" xml:lang="en">\n'
+            "    <front-stub>\n"
+            "      <title-group><article-title>Reply to reviewer</article-title></title-group>\n"
+            "    </front-stub>\n"
+            "  </sub-article>\n"
+            "</article>"
+        )
+        results = list(ArticleDoiValidation(tree).validate())
+        self.assertEqual([], problems(results))
+        self.assertEqual(["DOI", "DOI format"], [r["title"] for r in results])
+        self.assertEqual(["article", "article"], [r["parent"] for r in results])
+
+    def test_not_required_in_translation_of_reviewer_report(self):
+        nested = (
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="pt">'
+            "<front-stub/>"
+            '<sub-article article-type="translation" id="s2" xml:lang="en">'
+            "<front-stub/></sub-article>"
+            "</sub-article>"
+        )
+        self.assertEqual([], problems(validate(sub_articles=nested)))
+
+    def test_required_in_reviewer_report_published_as_article(self):
+        tree = etree.fromstring(
+            '<article article-type="reviewer-report" xml:lang="en">\n'
+            "<front><article-meta>\n"
+            "<title-group><article-title>Reviewer report</article-title></title-group>\n"
+            "</article-meta></front>\n"
+            "</article>"
+        )
+        results = problems(ArticleDoiValidation(tree).validate())
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual("/article/front/article-meta", result["xpath"])
+        self.assertEqual(2, result["line"])
+        self.assertEqual("reviewer-report", result["parent_article_type"])
+        self.assertEqual(
+            'Line 2: <article-meta> does not have the DOI (<article-id pub-id-type="doi">)',
+            result["message"],
+        )
+        self.assertEqual(
+            'Add <article-id pub-id-type="doi">10.1590/0103-5053.20140192</article-id> '
+            "inside <article-meta>, with the DOI of the document",
+            result["advice"],
+        )
+
+    def test_not_required_in_response(self):
+        results = validate(sub_articles='<response id="r1" xml:lang="en"><front-stub/></response>')
+        self.assertEqual([], problems(results))
+
+
+class DoiFormatTest(unittest.TestCase):
+    def test_invalid_format(self):
+        results = problems(validate('<article-id pub-id-type="doi">10.1590/ação</article-id>'))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("DOI format", result["title"])
+        self.assertEqual("/article/front/article-meta/article-id", result["xpath"])
+        self.assertEqual(
+            'Line 3: The content "10.1590/ação" of <article-id pub-id-type="doi"> does not follow '
+            "the format 10.XXXX/suffix (suffix with only letters, digits and - . _ ; : ( ) /)",
+            result["message"],
+        )
+        self.assertTrue(result["advice"].endswith("Example: 10.1590/0103-5053.20140192"))
+
+    def test_valid_formats(self):
+        for doi in (
+            "10.1590/abc",
+            "10.12345/a_b;c(d)/e-f.g",
+            # revisão do #1590: registrado no Crossref
+            "10.51694/AdvWeedSci/2026;44:0011",
+        ):
+            with self.subTest(doi=doi):
+                results = validate(f'<article-id pub-id-type="doi">{doi}</article-id>')
+                self.assertEqual([], problems(results))
+
+
+    def test_colon_in_suffix(self):
+        # revisão do #1590: 2675-9462-aws-44-e020250106.xml, linha 18
+        results = validate('<article-id pub-id-type="doi">10.51694/AdvWeedSci/2026;44:0011</article-id>')
+        result = [r for r in results if r["title"] == "DOI format"][0]
+        self.assertEqual("OK", result["response"])
+        self.assertEqual(3, result["line"])
+        self.assertEqual("10.51694/AdvWeedSci/2026;44:0011", result["got_value"])
+
+class DoiUniquenessTest(unittest.TestCase):
+    def test_translation_with_same_doi_reported_once_per_node(self):
+        results = problems(validate(sub_articles=translation("10.1590/main")))
+        self.assertEqual(["unique DOI", "unique DOI"], [r["title"] for r in results])
+        main, trans = results
+        self.assertEqual("/article/front/article-meta/article-id", main["xpath"])
+        self.assertEqual(["/article/sub-article/front-stub/article-id"], [r["xpath"] for r in main["related"]])
+        self.assertEqual("s1", trans["parent_id"])
+        self.assertEqual(
+            'Line 6: <article-id pub-id-type="doi"> uses the DOI "10.1590/main", which is also used in line(s) 3',
+            trans["message"],
+        )
+        self.assertEqual(
+            'Each DOI must be used only once. Change "10.1590/main" so that it is different in each element',
+            trans["advice"],
+        )
+
+    def test_translation_level(self):
+        results = problems(
+            validate(
+                sub_articles=translation("10.1590/main"),
+                rules={"unique_error_level": "CRITICAL", "translation_doi_error_level": "WARNING"},
+            )
+        )
+        self.assertEqual(["CRITICAL", "WARNING"], [r["response"] for r in results])
+
+    def test_nested_sub_article_counted_once(self):
+        nested = (
+            '<sub-article article-type="reviewer-report" id="s1" xml:lang="en">'
+            '<front-stub><article-id pub-id-type="doi">10.1590/r1</article-id></front-stub>'
+            + translation("10.1590/r1", "s2")
+            + "</sub-article>"
+        )
+        results = problems(validate(sub_articles=nested))
+        self.assertEqual(2, len(results))
+        self.assertEqual(["s1", "s2"], [r["parent_id"] for r in results])
+
+
+class DoiRegisteredTest(unittest.TestCase):
+    def test_skipped_by_default(self):
+        with patch("packtools.sps.validation.article_doi.check_doi_is_registered") as check:
+            results = validate()
+        check.assert_not_called()
+        self.assertNotIn("registered DOI", [r["title"] for r in results])
+
+    def test_crossref_when_not_skipped(self):
+        with patch("packtools.sps.validation.article_doi.check_doi_is_registered") as check:
+            check.return_value = {"valid": True}
+            results = validate(rules={"skip_doi_check": False})
+        check.assert_called_once()
+        self.assertEqual("OK", results[-1]["response"])
+
+    def test_data_given_to_callable(self):
+        received = []
+
+        def get_data(data):
+            received.append(data)
             return {"valid": True}
 
-        list(validator.validate_doi_exists())
-        results = list(validator.validate_doi_registered(get_registered_data))
+        validate(sub_articles=translation(), rules={"doi_api_get": get_data})
+        self.assertEqual(["10.1590/main", "10.1590/en"], [d["value"] for d in received])
+        self.assertEqual(["Título", "Title"], [d["article_title"] for d in received])
+        self.assertEqual([["Silva, Ana"], ["Silva, Ana"]], [d["authors"] for d in received])
 
-        self.assertEqual(received_authors, [["Smith, John"]])
-        self.assertEqual(results[0]["response"], "OK")
+    def test_registered_for_another_document(self):
+        def get_data(data):
+            return {"valid": False, "registered": {"all_titles": ["Outro"], "authors": ["Souza, Rui"]}}
 
-    @patch("packtools.sps.validation.utils.check_doi_is_registered")
-    def test_validate_doi_registered_skip(self, mock_check_doi):
-        """Test that skip_doi_check=True skips validation"""
-        mock_check_doi.return_value = {"valid": True}
+        results = problems(validate(rules={"doi_api_get": get_data}))
+        self.assertEqual(1, len(results))
+        result = results[0]
+        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(
+            'Line 3: The DOI "10.1590/main" of <article-id pub-id-type="doi"> is registered for '
+            'another document: "Outro" (Souza, Rui)',
+            result["message"],
+        )
+        self.assertEqual(
+            'Check that "10.1590/main" is the DOI of "Título" (Silva, Ana). If it is, the DOI '
+            "registration must be updated with the title and authors of the document",
+            result["advice"],
+        )
 
-        # skip_doi_check=True should SKIP validation
-        self.validator.params["skip_doi_check"] = True
+    def test_unable_to_check(self):
+        results = problems(validate(rules={"doi_api_get": lambda data: {"exception_msg": "timeout"}}))
+        self.assertEqual(1, len(results))
+        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(
+            'Line 3: It was not possible to check whether the DOI "10.1590/main" of '
+            '<article-id pub-id-type="doi"> is registered',
+            results[0]["message"],
+        )
+        self.assertEqual(
+            'Check at https://doi.org/10.1590/main that the DOI exists and belongs to "Título"',
+            results[0]["advice"],
+        )
 
-        results = list(self.validator.validate_doi_registered(mock_check_doi))
 
-        # Should have NO results (validation skipped)
-        self.assertEqual(len(results), 0)
+class OrchestratorTest(unittest.TestCase):
+    def params(self, **rules):
+        return {
+            "article_ids_rules": {},
+            "article_doi_rules": {"skip_doi_check": True, "doi_api_get": None, **rules},
+        }
 
-    def test_validate_different_doi_in_translation(self):
-        """Test validation of different DOIs in translations"""
-        results = list(self.validator.validate_different_doi_in_translation())
-        errors = [r for r in results if r["response"] != "OK"]
-        self.assertEqual(len(errors), 0)
+    def test_skip_doi_check_is_honored(self):
+        params = self.params()
+        with patch("packtools.sps.validation.article_doi.check_doi_is_registered") as check:
+            results = list(validate_article_ids(xmltree(), params))
+        check.assert_not_called()
+        self.assertNotIn("registered DOI", [r["title"] for r in results])
+        self.assertEqual({"skip_doi_check": True, "doi_api_get": None}, params["article_doi_rules"])
 
-    def test_validate_different_doi_in_translation_with_duplicate(self):
-        """Test validation when translation has same DOI as main article"""
-        xml_with_duplicate = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/same-doi</article-id>
-                </article-meta>
-            </front>
-            <sub-article article-type="translation" id="s1" xml:lang="pt">
-                <front-stub>
-                    <article-id pub-id-type="doi">10.1590/same-doi</article-id>
-                </front-stub>
-            </sub-article>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_with_duplicate.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
-
-        results = list(validator.validate_different_doi_in_translation())
-        errors = [r for r in results if r["response"] != "OK"]
-
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0]["response"], "WARNING")
-
-    def test_validate_doi_format_valid(self):
-        """Test DOI format validation with valid DOI"""
-        results = list(self.validator.validate_doi_format())
-        errors = [r for r in results if r["response"] != "OK"]
-        self.assertEqual(len(errors), 0)
-
-    def test_validate_doi_format_invalid_characters(self):
-        """Test DOI format validation with invalid characters"""
-        xml_with_invalid_doi = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/artigo\\invalido</article-id>
-                </article-meta>
-            </front>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_with_invalid_doi.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
-
-        results = list(validator.validate_doi_format())
-        errors = [r for r in results if r["response"] != "OK"]
-
-        self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0]["response"], "ERROR")
-        self.assertIn("inválido", errors[0]["advice"].lower())
-
-    def test_validate_doi_format_with_allowed_special_chars(self):
-        """Test DOI format validation with all allowed special characters"""
-        xml_with_special_chars = """
-        <article article-type="research-article" xml:lang="en">
-            <front>
-                <article-meta>
-                    <article-id pub-id-type="doi">10.1590/test-article_2024;(part1)/section</article-id>
-                </article-meta>
-            </front>
-        </article>
-        """
-        xmltree = etree.fromstring(xml_with_special_chars.encode("utf-8"))
-        validator = ArticleDoiValidation(xmltree)
-
-        results = list(validator.validate_doi_format())
-        errors = [r for r in results if r["response"] != "OK"]
-
-        # Should be valid (all chars are allowed: - _ ; ( ) /)
-        self.assertEqual(len(errors), 0)
+    def test_doi_api_get_from_params(self):
+        params = self.params()
+        params["doi_api_get"] = lambda data: {"valid": True}
+        results = list(validate_article_ids(xmltree(), params))
+        self.assertIn("registered DOI", [r["title"] for r in results])
+        self.assertIsNone(params["article_doi_rules"]["doi_api_get"])
 
 
 if __name__ == "__main__":
