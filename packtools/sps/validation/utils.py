@@ -1,6 +1,6 @@
 import urllib.parse
 import re
-from datetime import date, timedelta
+import warnings
 
 from packtools.sps import i18n
 from packtools.sps.libs.requester import fetch_data
@@ -8,6 +8,16 @@ from packtools.sps.validation.similarity_utils import most_similar, similarity, 
 
 
 CROSSREF_MAX_LENGTH = 32
+
+
+def _deprecated(name):
+    warnings.warn(
+        f"packtools.sps.validation.utils.{name} está obsoleta: as validações "
+        "usam packtools.sps.validation.result.result e "
+        "packtools.sps.validation.checks. Será removida numa próxima versão.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
 
 
 def _normalize_message_value(value):
@@ -68,6 +78,7 @@ def format_response(
     advice_text=None,
     advice_params=None,
 ):
+    _deprecated("format_response")
     message_expected = (
         expected.removeprefix("one of ")
         if isinstance(expected, str)
@@ -166,6 +177,7 @@ def build_response(
     advice_text=None,
     advice_params=None,
 ):
+    _deprecated("build_response")
     message_expected = (
         expected.removeprefix("one of ")
         if isinstance(expected, str)
@@ -241,45 +253,6 @@ def build_response(
         ),
         "data": data,
     }
-
-
-def build_crossref_max_length_responses(values, location, parent, item, data, error_level):
-    for element_name, value in values:
-        if not value or len(value) <= CROSSREF_MAX_LENGTH:
-            continue
-        yield build_response(
-            title="max length",
-            parent=parent,
-            item=item,
-            sub_item=element_name,
-            validation_type="format",
-            is_valid=False,
-            expected=f"<{element_name}> with at most {CROSSREF_MAX_LENGTH} characters",
-            obtained=f"<{element_name}>{value}</{element_name}> ({len(value)} characters)",
-            advice=f'{location}: "{value}" is not a valid value for <{element_name}>, which accepts at most {CROSSREF_MAX_LENGTH} characters',
-            advice_text=i18n._(
-                '{location}: "{value}" is not a valid value for <{element_name}>, '
-                "which accepts at most {max_length} characters"
-            ),
-            advice_params={
-                "location": location,
-                "element_name": element_name,
-                "value": value,
-                "max_length": CROSSREF_MAX_LENGTH,
-            },
-            message_text=i18n._(
-                "{location}: <{element_name}> has {length} characters, "
-                "the maximum is {max_length}"
-            ),
-            message_params={
-                "location": location,
-                "element_name": element_name,
-                "length": len(value),
-                "max_length": CROSSREF_MAX_LENGTH,
-            },
-            data=data,
-            error_level=error_level,
-        )
 
 
 def get_doi_information(doi):
@@ -405,6 +378,7 @@ def format_advice(
     item,
     sub_item,
 ):
+    _deprecated("format_advice")
     if is_valid:
         return ""
 
@@ -460,11 +434,3 @@ def format_advice(
                 )
 
     return advice
-
-
-def get_future_date(from_date, days):
-    if isinstance(from_date, str):
-        d = date.fromisoformat(from_date)
-        future = d + timedelta(days)
-        return future.isoformat()[:10]
-    return from_date + timedelta(days)
