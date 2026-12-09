@@ -11,6 +11,7 @@
         "year_max_years_after_citing_year": 1,
         "source_error_level": "CRITICAL",
         "article_title_error_level": "ERROR",
+        "publisher_name_error_level": "ERROR",
         "authors_error_level": "ERROR",
         "publication_type_error_level": "CRITICAL",
         "comment_error_level": "ERROR",
@@ -30,6 +31,9 @@
         "size_units_error_level": "ERROR",
         "date_in_citation_content_type_error_level": "ERROR",
         "surname_error_level": "ERROR",
+        "allowed_date_in_citation_content_types": [
+            "access-date"
+        ],
         "ref_list_exempt_article_types": [
             "correction",
             "retraction",
@@ -39,7 +43,7 @@
             "reviewer-report"
         ],
         "publication_type_requires": {
-            "book": ["year", "source", "person-group"],
+            "book": ["year", "source", "person-group", "publisher-name"],
             "confproc": ["year", "source", "person-group"],
             "data": ["year", "source", "person-group"],
             "database": ["source"],

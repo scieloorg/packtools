@@ -7,7 +7,7 @@ from packtools.sps import i18n
 from packtools.sps.validation.aff import FulltextAffiliationsValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.fig import ArticleFigValidation
-from packtools.sps.validation.references import ReferenceValidation
+from packtools.sps.validation.references import ReferencesValidation
 from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.supplementary_material import (
     XmlSupplementaryMaterialValidation,
@@ -130,42 +130,39 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     self.assertEqual(expected, Context().run(translate))
 
     def test_default_reference_advice_is_localized(self):
-        reference_data = {
-            "ref_id": "B1",
-            "publication_type": "journal",
-            "source": None,
-            "parent": "article",
-        }
-        params = {
-            "publication_type_requires": {"journal": ["source"]},
-            "source_error_level": "ERROR",
-        }
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>'
+            '<ref id="B1"><mixed-citation>Title. 2020.</mixed-citation>'
+            '<element-citation publication-type="other"><year>2020</year>'
+            "</element-citation></ref></ref-list></back></article>"
+        )
         expected = {
-            "pt_BR": "B1 (journal): Marque reference source com <source>",
-            "es": "B1 (journal): Marque reference source con <source>",
+            "pt_BR": (
+                'Linha 1: <element-citation publication-type="other"> não tem <source>',
+                'Acrescente <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
+            ),
+            "es": (
+                'Línea 1: <element-citation publication-type="other"> no tiene <source>',
+                'Agregue <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
+            ),
         }
+        params = {"publication_type_requires": {"other": ["source"]}}
 
-        for locale, translated_advice in expected.items():
+        for locale, (translated_message, translated_advice) in expected.items():
             with self.subTest(locale=locale):
                 def validate():
                     i18n.set_locale(locale)
-                    return next(
-                        ReferenceValidation(
-                            reference_data,
-                            params,
-                        ).validate_source()
-                    )
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree, params).validate()
+                        if item["title"] == "reference source"
+                    ][0]
 
                 result = Context().run(validate)
 
-                self.assertEqual(
-                    "B1 (journal) : Mark reference source with <source>",
-                    result["advice"],
-                )
-                self.assertEqual(
-                    translated_advice,
-                    result["adv_text"].format(**result["adv_params"]),
-                )
+                # message e advice já vêm no idioma ativo
+                self.assertEqual(translated_message, result["message"])
+                self.assertEqual(translated_advice, result["advice"])
 
     def test_missing_sec_title_message_is_localized(self):
         xmltree = etree.fromstring(
