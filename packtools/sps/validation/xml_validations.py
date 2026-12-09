@@ -79,13 +79,7 @@ def validate_article_languages(xmltree, params):
 
 
 def validate_article_type(xmltree, params):
-    article_type_rules = params["article_type_rules"]
-
-    rules = {}
-    rules.update(article_type_rules)
-    rules["journal_data"] = params["journal_data"]
-
-    validator = ArticleTypeValidation(xmltree, rules)
+    validator = ArticleTypeValidation(xmltree, params["article_type_rules"])
     yield from validator.validate_article_type()
     yield from validator.validate_article_type_vs_subject_similarity()
 

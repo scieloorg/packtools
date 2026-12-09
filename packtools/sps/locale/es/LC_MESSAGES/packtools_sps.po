@@ -3098,3 +3098,68 @@ msgstr "{element} no tiene <issn pub-type=\"{pub_type}\">, pero la revista está
 #, python-brace-format
 msgid "Add <issn pub-type=\"{pub_type}\">{expected}</issn> inside {element}"
 msgstr "Agregue <issn pub-type=\"{pub_type}\">{expected}</issn> dentro de {element}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} does not have the SPS version (attribute specific-use)"
+msgstr "{element} no tiene la versión SPS (atributo specific-use)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Add the SPS version to {element}. Example: <article specific-use=\"{current}\">"
+msgstr "Agregue la versión SPS a {element}. Ejemplo: <article specific-use=\"{current}\">"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "In {element}, \"{sps_version}\" is not a valid SPS version (attribute specific-use)"
+msgstr "En {element}, \"{sps_version}\" no es una versión SPS válida (atributo specific-use)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Replace specific-use=\"{sps_version}\" with one of the SPS versions: {versions}"
+msgstr "Reemplace specific-use=\"{sps_version}\" por una de las versiones SPS: {versions}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "The article-type \"{article_type}\" does not match the table of contents section \"{section}\""
+msgstr "El article-type \"{article_type}\" no corresponde a la sección del sumario \"{section}\""
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Check whether article-type=\"{article_type}\" and the section \"{section}\" are correct. For this section, the expected article-type is one of: {choices}"
+msgstr "Verifique si article-type=\"{article_type}\" y la sección \"{section}\" son correctos. Para esta sección, el article-type esperado es uno de estos: {choices}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} does not have the JATS version (attribute dtd-version)"
+msgstr "{element} no tiene la versión JATS (atributo dtd-version)"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Add the JATS version to {element}. For {sps_version}, use one of: {jats_versions}. Example: <article dtd-version=\"{jats_example}\">"
+msgstr "Agregue la versión JATS a {element}. Para {sps_version}, use una de estas: {jats_versions}. Ejemplo: <article dtd-version=\"{jats_example}\">"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "In {element}, the JATS version dtd-version=\"{jats_version}\" is not compatible with the SPS version specific-use=\"{sps_version}\""
+msgstr "En {element}, la versión JATS dtd-version=\"{jats_version}\" no es compatible con la versión SPS specific-use=\"{sps_version}\""
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "For specific-use=\"{sps_version}\", use dtd-version with one of the values: {jats_versions}"
+msgstr "Para specific-use=\"{sps_version}\", use dtd-version con uno de estos valores: {jats_versions}"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "{element} uses {declared}, an earlier SPS version"
+msgstr "{element} usa {declared}, una versión SPS anterior"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} is not a number from 1 to 99999, with up to 5 digits"
+msgstr "El contenido \"{value}\" de {element} no es un número de 1 a 99999, con hasta 5 dígitos"
+
+#: packtools/sps/validation/article_and_subarticles.py
+#, python-brace-format
+msgid "Correct \"{value}\" with a number from 1 to 99999, with up to 5 digits. Example: {example}"
+msgstr "Corrija \"{value}\" con un número de 1 a 99999, con hasta 5 dígitos. Ejemplo: {example}"
