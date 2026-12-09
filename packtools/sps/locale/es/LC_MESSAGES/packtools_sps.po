@@ -3303,3 +3303,43 @@ msgstr "{element} es una declaración de disponibilidad de datos en {document}, 
 #, python-brace-format
 msgid "Move {element} to <back> of <article> or of the article translation (<sub-article article-type=\"translation\">), or remove it"
 msgstr "Mueva {element} al <back> de <article> o de la traducción del artículo (<sub-article article-type=\"translation\">), o elimínelo"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "{element} does not have the DOI (<article-id pub-id-type=\"doi\">)"
+msgstr "{element} no tiene el DOI (<article-id pub-id-type=\"doi\">)"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Add {example} inside {element}, with the DOI of the document"
+msgstr "Agregue {example} dentro de {element}, con el DOI del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "The DOI \"{doi}\" of {element} is registered for another document: \"{registered_title}\" ({registered_authors})"
+msgstr "El DOI \"{doi}\" de {element} está registrado para otro documento: \"{registered_title}\" ({registered_authors})"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check that \"{doi}\" is the DOI of \"{title}\" ({authors}). If it is, the DOI registration must be updated with the title and authors of the document"
+msgstr "Verifique si \"{doi}\" es el DOI de \"{title}\" ({authors}). Si lo es, el registro del DOI debe actualizarse con el título y los autores del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check that \"{doi}\" is the DOI of this document. If it is, the DOI registration must be updated with the title and authors of the document"
+msgstr "Verifique si \"{doi}\" es el DOI de este documento. Si lo es, el registro del DOI debe actualizarse con el título y los autores del documento"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "It was not possible to check whether the DOI \"{doi}\" of {element} is registered"
+msgstr "No fue posible verificar si el DOI \"{doi}\" de {element} está registrado"
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to \"{title}\""
+msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a \"{title}\""
+
+#: packtools/sps/validation/article_doi.py
+#, python-brace-format
+msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to this document"
+msgstr "Verifique en https://doi.org/{doi} si el DOI existe y pertenece a este documento"
