@@ -1438,6 +1438,21 @@ class TestBuildSpsPkgName(XMLWithPreTestMixin, TestCase):
         xml_with_pre.submitted_filename = "MeuArquivo.xml"
         self.assertEqual(xml_with_pre.build_sps_pkg_name(), "1234-5678-abc-10-02-00007")
 
+    def test_build_sps_pkg_name_uses_last_5_digits_of_pid_v2_when_no_elocation_or_order(self):
+        xml_with_pre = self._make_xml(
+            issn_epub="1234-5678", acron="abc", vol="10", num="2",
+            v2="S1234-56782010000200012",
+        )
+        xml_with_pre.submitted_filename = "MeuArquivo.xml"
+        self.assertEqual(xml_with_pre.build_sps_pkg_name(), "1234-5678-abc-10-02-00012")
+
+    def test_build_sps_pkg_name_order_takes_precedence_over_pid_v2(self):
+        xml_with_pre = self._make_xml(
+            issn_epub="1234-5678", acron="abc", vol="10", num="2",
+            order="00007", v2="S1234-56782010000200012",
+        )
+        self.assertEqual(xml_with_pre.build_sps_pkg_name(), "1234-5678-abc-10-02-00007")
+
     def test_build_sps_pkg_name_with_custom_issn(self):
         xml_with_pre = self._make_xml(
             issn_epub="1234-5678", issn_ppub="8765-4321",
