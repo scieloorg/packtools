@@ -937,6 +937,8 @@ class PackageNamingMixin:
                 val = self.get_page_suffix()
             elif strategy == "submitted_filename":
                 val = self.get_submitted_filename_for_pkg_name_suffix()
+            elif strategy == "last_5_digits_of_pid_v2" and self.v2:
+                val = self.v2[-5:]
             elif strategy == "doi_suffix":
                  val = self.get_main_doi_for_pkg_name_suffix()
             elif strategy == "body_fragment":
@@ -1008,7 +1010,7 @@ class PackageNamingMixin:
         """Gera o nome do pacote no padrão SPS utilizando a busca de sufixo padrão."""
         prefix = self.get_sps_prefix(issn=issn)
         suffix = self.get_pkg_suffix(
-            strategies=["elocation_id", "order", "submitted_filename"]
+            strategies=self._sps_pkg_name_suffix_strategies
         )
         return sanitize_sps_name(self.build_pkg_name(suffix=suffix, prefix=prefix, lang=lang))
 
@@ -1016,7 +1018,7 @@ class PackageNamingMixin:
         """Gera o nome do pacote no padrão SPS utilizando a busca de sufixo padrão."""
         prefix = self.get_sps_prefix(issn=issn)
         suffix = self.get_pkg_suffix(
-            strategies=["elocation_id", "raw_order", "submitted_filename"]
+            strategies=["elocation_id", "raw_order", "fpage", "submitted_filename"]
         )
         return sanitize_sps_name(self.build_pkg_name(suffix=suffix, prefix=prefix, lang=lang))
 
@@ -1884,6 +1886,14 @@ class XMLWithPre(
         self._sps_pkg_name = None
         self._default_max_body_fragment_length = 300
         self._max_body_fragment_length = None
+
+        self._sps_pkg_name_suffix_strategies = [
+            "elocation_id",
+            "order",
+            "last_5_digits_of_pid_v2",
+            "fpage",
+            "submitted_filename",
+        ]
 
     def __str__(self):
         return self.xml_name or self.submitted_filename or self.zip_file_path or self.uri or "<XMLWithPre>"
