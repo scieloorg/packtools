@@ -194,11 +194,27 @@ class IssueTest(unittest.TestCase):
             result["advice"],
         )
 
+    def test_consecutive_double_number_is_valid(self):
+        for issue in ("5-6", "13-14"):
+            with self.subTest(issue=issue):
+                self.assertEqual("OK", self.issue_result(issue)["response"])
+
+    def test_double_number_out_of_the_exception(self):
+        for issue in ("6-5", "5-5", "5-8", "0-1", "05-06", "5/6", "5 - 6", "5-6 suppl 1"):
+            with self.subTest(issue=issue):
+                result = self.issue_result(issue)
+                self.assertEqual("CRITICAL", result["response"])
+                self.assertEqual(
+                    f'Line 4: The content "{issue}" of <issue> is not an issue number, '
+                    "supplement or special issue in the SPS format",
+                    result["message"],
+                )
+
     def test_unrecognized(self):
-        result = self.issue_result("4-5")
+        result = self.issue_result("4/5")
         self.assertEqual("CRITICAL", result["response"])
         self.assertEqual(
-            'Line 4: The content "4-5" of <issue> is not an issue number, supplement '
+            'Line 4: The content "4/5" of <issue> is not an issue number, supplement '
             "or special issue in the SPS format",
             result["message"],
         )
@@ -292,6 +308,11 @@ class RegisteredIssueTest(unittest.TestCase):
         ):
             with self.subTest(meta=meta):
                 self.assertEqual("OK", self.registered(meta)[0]["response"])
+
+    def test_registered_double_number(self):
+        params = {"journal_data": {"issues": [{"volume": "3", "number": "5-6"}]}}
+        result = self.registered("<volume>3</volume><issue>5-6</issue>", params)[0]
+        self.assertEqual("OK", result["response"])
 
     def test_not_registered(self):
         result = self.registered("<volume>56</volume>\n<issue>6</issue>")[0]
