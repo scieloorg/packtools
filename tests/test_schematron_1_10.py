@@ -1846,7 +1846,7 @@ class AuthorNotesTests(PhaseBasedTestCase):
     sch_phase = 'phase.fn-group'
 
     def test_allowed_fn_types(self):
-        for fn_type in ['author', 'con', 'conflict', 'corresp', 'current-aff',
+        for fn_type in ['abbr', 'author', 'con', 'coi-statement', 'corresp', 'current-aff',
                 'deceased', 'edited-by', 'equal', 'on-leave', 'participating-researchers',
                 'present-address', 'previously-at', 'study-group-members', 'other']:
 
@@ -1872,6 +1872,24 @@ class AuthorNotesTests(PhaseBasedTestCase):
                         <article-meta>
                           <author-notes>
                             <fn fn-type="wtf">
+                              <p>foobar</p>
+                            </fn>
+                          </author-notes>
+                        </article-meta>
+                      </front>
+                    </article>
+                 """
+        sample = io.BytesIO(sample.encode('utf-8'))
+
+        self.assertFalse(self._run_validation(sample))
+
+
+    def test_conflict_is_replaced_by_coi_statement(self):
+        sample = u"""<article>
+                      <front>
+                        <article-meta>
+                          <author-notes>
+                            <fn fn-type="conflict">
                               <p>foobar</p>
                             </fn>
                           </author-notes>
@@ -2526,7 +2544,8 @@ class HistoryTests(PhaseBasedTestCase):
     def test_date_type_allowed_values(self):
         for pub_type in ['accepted', 'corrected', 'pub', 'preprint',
                 'retracted', 'received', 'rev-recd', 'rev-request',
-                'referee-report-received']:
+                'expression-of-concern', 'resubmitted',
+                'reviewer-report-received']:
             sample = u"""<article>
                           <front>
                             <article-meta>
@@ -2587,6 +2606,23 @@ class HistoryTests(PhaseBasedTestCase):
         sample = io.BytesIO(sample.encode('utf-8'))
 
         self.assertTrue(self._run_validation(sample))
+
+    def test_referee_report_received_is_replaced_by_reviewer_report_received(self):
+        sample = u"""<article>
+                      <front>
+                        <article-meta>
+                          <history>
+                            <date date-type="referee-report-received">
+                              <year>2014</year>
+                            </date>
+                          </history>
+                        </article-meta>
+                      </front>
+                    </article>
+                 """
+        sample = io.BytesIO(sample.encode('utf-8'))
+
+        self.assertFalse(self._run_validation(sample))
 
 
 class ProductTests(PhaseBasedTestCase):
@@ -4005,8 +4041,8 @@ class FNGroupTests(PhaseBasedTestCase):
     sch_phase = 'phase.fn-group'
 
     def test_allowed_fn_types(self):
-        for fn_type in ['abbr', 'com', 'financial-disclosure', 'supported-by',
-                'presented-at', 'supplementary-material', 'other']:
+        for fn_type in ['abbr', 'com', 'data-availability', 'financial-disclosure',
+                'supported-by', 'presented-at', 'supplementary-material', 'other']:
 
             sample = u"""<article>
                           <back>
@@ -4282,7 +4318,7 @@ class AuthorNotesFNTests(PhaseBasedTestCase):
     sch_phase = 'phase.fn-group'
 
     def test_allowed_fn_types(self):
-        for fn_type in ['author', 'con', 'conflict', 'corresp', 'current-aff',
+        for fn_type in ['abbr', 'author', 'con', 'coi-statement', 'corresp', 'current-aff',
                         'deceased', 'edited-by', 'equal', 'on-leave',
                         'participating-researchers', 'present-address',
                         'previously-at', 'study-group-members', 'other',
@@ -4335,7 +4371,8 @@ class ArticleAttributesTests(PhaseBasedTestCase):
                 'reply', 'retraction', 'partial-retraction', 'clinical-trial',
                 'announcement', 'calendar', 'in-brief', 'book-received', 'news',
                 'reprint', 'meeting-report', 'abstract', 'product-review',
-                'dissertation', 'translation', 'data-article', 'referee-report']:
+                'dissertation', 'translation', 'data-article', 'reviewer-report',
+                'expression-of-concern', 'clinical-instruction']:
 
             sample = u"""<article article-type="%s" xml:lang="en" dtd-version="1.0" specific-use="sps-1.10">
                         </article>
@@ -4386,6 +4423,14 @@ class ArticleAttributesTests(PhaseBasedTestCase):
 
     def test_invalid_sps_version(self):
         sample = u"""<article article-type="research-article" dtd-version="1.0" xml:lang="en" specific-use="sps-1.0">
+                    </article>
+                 """
+        sample = io.BytesIO(sample.encode('utf-8'))
+
+        self.assertFalse(self._run_validation(sample))
+
+    def test_referee_report_is_replaced_by_reviewer_report(self):
+        sample = u"""<article article-type="referee-report" xml:lang="en" dtd-version="1.0" specific-use="sps-1.10">
                     </article>
                  """
         sample = io.BytesIO(sample.encode('utf-8'))
@@ -5048,7 +5093,8 @@ class SubArticleAttributesTests(PhaseBasedTestCase):
     sch_phase = 'phase.sub-article-attrs'
 
     def test_allowed_article_types(self):
-        for art_type in ['abstract', 'letter', 'reply', 'translation', 'referee-report']:
+        for art_type in ['abstract', 'letter', 'reply', 'translation', 'reviewer-report',
+                         'article-commentary']:
             sample = u"""<article article-type="research-article" xml:lang="en" dtd-version="1.0" specific-use="sps-1.10">
                            <sub-article article-type="%s" xml:lang="pt" id="sa1"></sub-article>
                          </article>
@@ -5254,8 +5300,12 @@ class RelatedArticleTypesTests(PhaseBasedTestCase):
     sch_phase = 'phase.related-article-attrs'
 
     def test_allowed_related_article_types(self):
-        for type in ['corrected-article', 'commentary-article',
-                     'letter', 'partial-retraction', 'retracted-article']:
+        for type in ['corrected-article', 'correction-forward',
+                     'retracted-article', 'retraction-forward', 'partial-retraction',
+                     'addended-article', 'addendum', 'expression-of-concern',
+                     'object-of-concern', 'commentary-article', 'commentary',
+                     'letter', 'reply', 'reviewed-article', 'reviewer-report',
+                     'preprint']:
             sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink">
                            <front>
                              <article-meta>
@@ -5353,6 +5403,33 @@ class RelatedArticleTypesTests(PhaseBasedTestCase):
                        <front>
                          <article-meta>
                            <related-article related-article-type="corrected-article" id="01" ext-link-type="corrected-article"/>
+                         </article-meta>
+                       </front>
+                     </article>
+                 """
+        sample = io.BytesIO(sample.encode('utf-8'))
+
+        self.assertFalse(self._run_validation(sample))
+
+    def test_uri_is_allowed_for_reviewer_report_and_preprint(self):
+        for type in ['reviewer-report', 'preprint']:
+            sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink">
+                           <front>
+                             <article-meta>
+                               <related-article related-article-type="%s" id="01" ext-link-type="uri" xlink:href="https://example.org/foo"/>
+                             </article-meta>
+                           </front>
+                         </article>
+                     """ % type
+            sample = io.BytesIO(sample.encode('utf-8'))
+
+            self.assertTrue(self._run_validation(sample))
+
+    def test_uri_is_not_allowed_for_other_types(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink">
+                       <front>
+                         <article-meta>
+                           <related-article related-article-type="corrected-article" id="01" ext-link-type="uri" xlink:href="https://example.org/foo"/>
                          </article-meta>
                        </front>
                      </article>
@@ -6237,22 +6314,47 @@ class RoleTests(PhaseBasedTestCase):
 
         self.assertTrue(self._run_validation(sample))
 
+    CREDIT_ROLES = [
+        'conceptualization',
+        'data-curation',
+        'formal-analysis',
+        'funding-acquisition',
+        'investigation',
+        'methodology',
+        'project-administration',
+        'resources',
+        'software',
+        'supervision',
+        'validation',
+        'visualization',
+        'writing-original-draft',
+        'writing-review-editing',
+    ]
+
     def test_CRediT_taxonomy_urls(self):
+        for role in self.CREDIT_ROLES:
+            value = "https://credit.niso.org/contributor-roles/%s/" % role
+            sample = u"""<article>
+                          <front>
+                            <article-meta>
+                              <contrib-group>
+                                <contrib>
+                                  <role content-type="{value}">Autor correspondente</role>
+                                </contrib>
+                              </contrib-group>
+                            </article-meta>
+                          </front>
+                        </article>
+                     """.format(value=value)
+            sample = io.BytesIO(sample.encode('utf-8'))
+
+            self.assertTrue(self._run_validation(sample), value)
+
+    def test_CRediT_taxonomy_url_variants(self):
         for value in [
-            "https://casrai.org/term/contributor-roles-conceptualization",
-            "https://casrai.org/term/contributor-roles-data-curation",
-            "https://casrai.org/term/contributor-roles-formal-analysis",
-            "https://casrai.org/term/contributor-roles-funding-acquisition",
-            "https://casrai.org/term/contributor-roles-investigation",
-            "https://casrai.org/term/contributor-roles-methodology",
-            "https://casrai.org/term/contributor-roles-project-administration",
-            "https://casrai.org/term/contributor-roles-resources",
-            "https://casrai.org/term/contributor-roles-software",
-            "https://casrai.org/term/contributor-roles-supervision",
-            "https://casrai.org/term/contributor-roles-validation",
-            "https://web.archive.org/web/20180313224017/http://dictionary.casrai.org/Contributor_Roles/Visualization",
-            "https://casrai.org/term/contributor-roles-writing-original-draft",
-            "https://casrai.org/term/contributor-roles-writing-review-editing",
+            "http://credit.niso.org/contributor-roles/conceptualization/",
+            "https://credit.niso.org/contributor-roles/conceptualization",
+            "http://credit.niso.org/contributor-roles/conceptualization",
             ]:
             sample = u"""<article>
                           <front>
@@ -6268,12 +6370,17 @@ class RoleTests(PhaseBasedTestCase):
                      """.format(value=value)
             sample = io.BytesIO(sample.encode('utf-8'))
 
-            self.assertTrue(self._run_validation(sample))
+            self.assertTrue(self._run_validation(sample), value)
 
     def test_role_with_invalid_taxonomy_url(self):
         for value in [
+            "https://casrai.org/term/contributor-roles-conceptualization",
             "https://dictionary.casrai.org/Contributor_Roles/INVALID_URL",
+            "https://credit.niso.org/contributor-roles/invalid-role/",
+            "https://credit.niso.org/contributor-roles/conceptualization/extra/",
+            "https://example.org/credit.niso.org/contributor-roles/conceptualization/",
             "invalid_value",
+            "pesquisa",
             ]:
             sample = u"""<article>
                           <front>
@@ -6289,23 +6396,23 @@ class RoleTests(PhaseBasedTestCase):
                      """.format(value=value)
             sample = io.BytesIO(sample.encode('utf-8'))
 
-            self.assertFalse(self._run_validation(sample))
+            self.assertFalse(self._run_validation(sample), value)
 
 
-class RefereeReportTests(PhaseBasedTestCase):
+class ReviewerReportTests(PhaseBasedTestCase):
     """
     Validations related to open peer-review.
 
-    Tests for article[@article-type = "referee-report"] elements.
+    Tests for article[@article-type = "reviewer-report"] elements.
     """
-    sch_phase = 'phase.referee-report'
+    sch_phase = 'phase.reviewer-report'
 
-    def test_related_object_is_mandatory(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_is_mandatory(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998" 
                             ext-link-type="doi"/>
@@ -6317,8 +6424,8 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertTrue(self._run_validation(sample))
 
-    def test_missing_related_object(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_missing_related_article(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
                         </article-meta>
@@ -6329,12 +6436,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertFalse(self._run_validation(sample))
 
-    def test_related_object_with_missing_xlinkhref(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_with_missing_xlinkhref(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             ext-link-type="doi"/>
                         </article-meta>
@@ -6345,12 +6452,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertFalse(self._run_validation(sample))
 
-    def test_related_object_with_empty_xlinkhref(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_with_empty_xlinkhref(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="" 
                             ext-link-type="doi"/>
@@ -6362,12 +6469,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertFalse(self._run_validation(sample))
 
-    def test_related_object_with_empty_ext_link_type(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_with_empty_ext_link_type(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998" 
                             ext-link-type=""/>
@@ -6379,12 +6486,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertFalse(self._run_validation(sample))
 
-    def test_related_object_with_missing_ext_link_type(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_with_missing_ext_link_type(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998"/>
                         </article-meta>
@@ -6395,12 +6502,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
         self.assertFalse(self._run_validation(sample))
 
-    def test_related_object_with_invalid_ext_link_type(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+    def test_related_article_with_invalid_ext_link_type(self):
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998" 
                             ext-link-type="unknown"/>
@@ -6414,12 +6521,12 @@ class RefereeReportTests(PhaseBasedTestCase):
 
     def test_role_is_mandatory(self):
         for role in ["reviewer", "editor"]:
-            sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+            sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                           <front>
                             <article-meta>
-                              <related-object 
-                                object-type="peer-reviewed-material" 
-                                id="r01" 
+                              <related-article
+                            related-article-type="reviewed-article"
+                            id="r01" 
                                 xlink:href="10.1590/abd1806-4841.20142998" 
                                 ext-link-type="doi"/>
                               <contrib-group>
@@ -6436,11 +6543,11 @@ class RefereeReportTests(PhaseBasedTestCase):
             self.assertTrue(self._run_validation(sample))
 
     def test_role_with_missing_specific_use(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998" 
                             ext-link-type="doi"/>
@@ -6458,11 +6565,11 @@ class RefereeReportTests(PhaseBasedTestCase):
         self.assertFalse(self._run_validation(sample))
 
     def test_role_with_unknown_specific_use(self):
-        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="referee-report">
+        sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="reviewer-report">
                       <front>
                         <article-meta>
-                          <related-object 
-                            object-type="peer-reviewed-material" 
+                          <related-article
+                            related-article-type="reviewed-article"
                             id="r01" 
                             xlink:href="10.1590/abd1806-4841.20142998" 
                             ext-link-type="doi"/>
@@ -6480,18 +6587,18 @@ class RefereeReportTests(PhaseBasedTestCase):
         self.assertFalse(self._run_validation(sample))
 
 
-class RefereeReportSubArticleTests(PhaseBasedTestCase):
+class ReviewerReportSubArticleTests(PhaseBasedTestCase):
     """
     Validations related to open peer-review.
 
-    Tests for article/sub-article[@article-type = "referee-report"] elements.
+    Tests for article/sub-article[@article-type = "reviewer-report"] elements.
     """
-    sch_phase = 'phase.referee-report_sub-article'
+    sch_phase = 'phase.reviewer-report_sub-article'
 
-    def test_related_object_is_mandatory(self):
+    def test_related_article_is_mandatory(self):
         for role in ["reviewer", "editor"]:
             sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
-                           <sub-article article-type="referee-report">
+                           <sub-article article-type="reviewer-report">
                              <front-stub>
                                <contrib-group>
                                  <contrib>
@@ -6508,7 +6615,7 @@ class RefereeReportSubArticleTests(PhaseBasedTestCase):
 
     def test_related_with_missing_specific_use(self):
         sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
-                       <sub-article article-type="referee-report">
+                       <sub-article article-type="reviewer-report">
                          <front-stub>
                            <contrib-group>
                              <contrib>
@@ -6525,7 +6632,7 @@ class RefereeReportSubArticleTests(PhaseBasedTestCase):
 
     def test_related_with_unknown_specific_use(self):
         sample = u"""<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article">
-                       <sub-article article-type="referee-report">
+                       <sub-article article-type="reviewer-report">
                          <front-stub>
                            <contrib-group>
                              <contrib>
