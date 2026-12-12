@@ -30,7 +30,14 @@
             "partial-retraction",
             "addendum",
             "expression-of-concern",
-            "reviewer-report"
+            "reviewer-report",
+            "editorial",
+            "letter",
+            "article-commentary",
+            "reply",
+            "clinical-instruction",
+            "obituary",
+            "other"
         ],
         "date_list": [
             {"type": "preprint", "required": false},

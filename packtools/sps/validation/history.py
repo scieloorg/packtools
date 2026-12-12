@@ -76,6 +76,13 @@ EXEMPT_ARTICLE_TYPES = [
     "addendum",
     "expression-of-concern",
     "reviewer-report",
+    "editorial",
+    "letter",
+    "article-commentary",
+    "reply",
+    "clinical-instruction",
+    "obituary",
+    "other",
 ]
 
 # níveis que, sem valor próprio, assumem rules["error_level"]
