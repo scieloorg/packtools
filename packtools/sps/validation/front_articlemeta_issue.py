@@ -33,6 +33,7 @@ SUPPLEMENT_TERMS = ("suppl", "supl", "supp", "sup", "supplement", "s")
 SPECIAL_TERMS = ("spe", "esp", "nesp", "nspe", "especial", "noesp")
 
 LEADING_ZERO_DIGITS = re.compile(r"(?:(?<=\D)|^)(0\d+)")
+DOUBLE_NUMBER = re.compile(r"([1-9][0-9]*)-([1-9][0-9]*)")
 
 
 def parse_issue_value(issue):
@@ -96,6 +97,12 @@ def format_issue_value(parsed):
     if kind == "suppl":
         return f"{number} suppl {value}" if number else f"suppl {value}"
     return number
+
+
+def is_consecutive_double_number(value):
+    """Dois números consecutivos unidos por hífen, como "5-6"."""
+    match = DOUBLE_NUMBER.fullmatch(value)
+    return bool(match) and int(match.group(2)) == int(match.group(1)) + 1
 
 
 def remove_leading_zeros(value):
@@ -174,6 +181,8 @@ def _check_issue(value):
     Retorna (is_valid, expected, problem, advice, error_level_key) para o
     conteúdo de ``<issue>``.
     """
+    if is_consecutive_double_number(value):
+        return True, value, None, None, "number_format_error_level"
     parsed = parse_issue_value(value)
     if parsed is None:
         # número não numérico, como "4a"
@@ -250,6 +259,7 @@ def validate_issue_format(issue, rules):
     """
     ``<issue>``: número ("4"), suplemento ("4 suppl 1", "suppl 1") ou número
     especial ("spe1"), em minúsculas, sem pontuação e sem zero à esquerda.
+    Exceção: número duplo consecutivo ("5-6").
     """
     value = node_text(issue)
     if not value:
