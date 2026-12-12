@@ -56,13 +56,13 @@ default_catalog = {
         # single-file default above, used by xslt 2.0), so it needs its own default.
         'HTML_GEN_DEFAULT_JS_PATH_V3': 'https://www.scielo.br/static/js',
 
-        # As a general rule, only the latest 2 versions are supported simultaneously.
         'CURRENTLY_SUPPORTED_VERSIONS': os.environ.get(
-            'PACKTOOLS_SUPPORTED_SPS_VERSIONS', 'sps-1.8:sps-1.9').split(':'),
+            'PACKTOOLS_SUPPORTED_SPS_VERSIONS', 'sps-1.8:sps-1.9:sps-1.10').split(':'),
 
         'ALLOWED_PUBLIC_IDS': (
             '-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.0 20120330//EN',
             '-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN',
+            '-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.3 20210610//EN',
         ),
         # doctype public ids for sps <= 1.1
         'ALLOWED_PUBLIC_IDS_LEGACY': (

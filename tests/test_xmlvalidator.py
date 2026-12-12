@@ -81,6 +81,13 @@ class XMLValidatorTests(unittest.TestCase):
         self.assertTrue(domain.XMLValidator.parse(et, no_doctype=True,
             supported_sps_versions=['sps-1.1', 'sps-1.2']))
 
+    def test_sps_1_10_is_supported_by_default(self):
+        fp = io.BytesIO(b'<a specific-use="sps-1.10"><b>bar</b></a>')
+        et = etree.parse(fp)
+
+        xml = domain.XMLValidator.parse(et, no_doctype=True)
+        self.assertEqual(xml.sps_version, 'sps-1.10')
+
     def test_unsupported_sps_version(self):
         fp = io.BytesIO(b'<a specific-use="pre-sps"><b>bar</b></a>')
         et = etree.parse(fp)
@@ -173,6 +180,12 @@ class XMLValidatorTests(unittest.TestCase):
         et = etree.parse(fp)
 
         self.assertTrue(domain.XMLValidator.parse(et, no_doctype=False, sps_version='sps-1.2'))
+
+    def test_checks_allowed_doctype_public_ids_jats_1_3(self):
+        fp = io.BytesIO(b'<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE article PUBLIC "-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.3 20210610//EN" "JATS-journalpublishing1-3.dtd"><a specific-use="sps-1.10"><b>bar</b></a>')
+        et = etree.parse(fp)
+
+        self.assertTrue(domain.XMLValidator.parse(et, no_doctype=False))
 
     def test_checks_pmc3_not_allowed_doctype_public_ids(self):
         # PMC 3.0
