@@ -125,11 +125,7 @@ def validate_open_science_actions(xmltree, params):
 
 
 def validate_article_toc_sections(xmltree, params):
-    rules = {}
-    rules["journal_data"] = params.get("journal_data")
-    rules.update(params["article_toc_section_rules"])
-
-    validator = XMLTocSectionsValidation(xmltree, rules)
+    validator = XMLTocSectionsValidation(xmltree, params["article_toc_section_rules"])
     yield from validator.validate()
 
 

@@ -5,8 +5,6 @@ from lxml import etree
 from packtools.sps.validation.article_toc_sections import XMLTocSectionsValidation
 
 
-TOC = {"en": ["Health Sciences", "Original Article"], "pt": ["Ciências da Saúde"]}
-
 HEADING = '<subj-group subj-group-type="heading"><subject>{}</subject></subj-group>'
 
 
@@ -24,7 +22,6 @@ def build(meta, sub_articles="", lang="en"):
 
 
 def validate(meta, sub_articles="", params=None, lang="en"):
-    params = {"toc_sections": TOC} if params is None else params
     return list(XMLTocSectionsValidation(build(meta, sub_articles, lang), params).validate())
 
 
@@ -40,15 +37,8 @@ class ValidSectionTest(unittest.TestCase):
         results = validate(categories(HEADING.format("Health Sciences")) + TITLE)
         self.assertEqual([], problems(results))
         self.assertEqual(
-            ["@subj-group-type", "table of contents section", "registered table of contents section",
-             "document title must be meaningful"],
+            ["@subj-group-type", "table of contents section", "document title must be meaningful"],
             [r["title"] for r in results],
-        )
-        section = results[2]
-        self.assertEqual("Health Sciences", section["got_value"])
-        self.assertEqual(
-            "/article/front/article-meta/article-categories/subj-group/subject",
-            section["xpath"],
         )
 
     def test_translation(self):
@@ -63,7 +53,7 @@ class ValidSectionTest(unittest.TestCase):
         )
         self.assertEqual([], problems(results))
         self.assertEqual(
-            ["article"] * 4 + ["sub-article"] * 4, [r["parent"] for r in results]
+            ["article"] * 3 + ["sub-article"] * 3, [r["parent"] for r in results]
         )
         self.assertEqual("s1", results[-1]["parent_id"])
 
@@ -178,9 +168,7 @@ class SubsectionTest(unittest.TestCase):
             )
         )
         titles = [r["title"] for r in results]
-        self.assertEqual(
-            ["table of contents section with subsection", "registered table of contents section"], titles
-        )
+        self.assertEqual(["table of contents section with subsection"], titles)
         result = results[0]
         self.assertEqual(
             "/article/front/article-meta/article-categories/subj-group/subj-group",
@@ -196,89 +184,48 @@ class SubsectionTest(unittest.TestCase):
             "Forest Management</subject></subj-group>",
             result["advice"],
         )
-        # "Original Article: Forest Management" não está registrada
-        self.assertEqual("Original Article: Forest Management", results[1]["got_value"])
 
 
-class RegisteredSectionTest(unittest.TestCase):
-    def test_not_registered(self):
-        results = problems(validate(categories(HEADING.format("Health Science"))))
-        self.assertEqual(1, len(results))
-        result = results[0]
-        self.assertEqual("registered table of contents section", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
-        self.assertEqual(3, result["line"])
-        self.assertEqual(
-            "/article/front/article-meta/article-categories/subj-group/subject",
-            result["xpath"],
-        )
-        self.assertEqual(
-            'Line 3: "Health Science" is not a table of contents section of the journal '
-            'in the language "en"',
-            result["message"],
-        )
-        self.assertEqual(
-            'Replace "Health Science" with one of the table of contents sections of the journal: '
-            'Health Sciences; Original Article. If "Health Science" is correct, ask for it to be '
-            "added to the sections of the journal",
-            result["advice"],
-        )
-        self.assertNotIn("Ciências", result["advice"])
+class JournalSectionsTest(unittest.TestCase):
+    # o site novo não exige a seção cadastrada no periódico (spsvalidator#75):
+    # as seções informadas pelo cliente não mudam o resultado
+    TOC = {"en": ["Health Sciences", "Original Article"], "pt": ["Ciências da Saúde"]}
 
-    def test_registered_section_has_its_own_error_level(self):
-        # revisão do #1585 / #1534: o nível da seção não cadastrada é
-        # configurado à parte dos problemas do XML (sem <subj-group>, <subject> vazio)
-        params = {
-            "toc_sections": TOC,
-            "value_error_level": "ERROR",
-            "registered_section_error_level": "WARNING",
-        }
-        not_registered = problems(validate(categories(HEADING.format("Health Science")), params=params))
-        self.assertEqual(
-            [("registered table of contents section", "WARNING")],
-            [(r["title"], r["response"]) for r in not_registered],
+    def test_section_not_in_journal_sections_is_not_reported(self):
+        for params in ({"toc_sections": self.TOC}, {"journal_data": {"toc_sections": self.TOC}}):
+            with self.subTest(params=list(params)):
+                results = validate(categories(HEADING.format("Health Science")) + TITLE, params=params)
+                self.assertEqual([], problems(results))
+                self.assertNotIn(
+                    "registered table of contents section", [r["title"] for r in results]
+                )
+
+    def test_language_without_journal_sections_is_not_reported(self):
+        results = validate(
+            categories(HEADING.format("Sección")) + TITLE, params={"toc_sections": self.TOC}, lang="es"
         )
-        without_subj_group = problems(validate(TITLE, params=params))
+        self.assertEqual([], problems(results))
+
+    def test_xml_problems_keep_value_error_level(self):
+        params = {"toc_sections": self.TOC, "value_error_level": "ERROR"}
         self.assertEqual(
             [("table of contents section", "ERROR")],
-            [(r["title"], r["response"]) for r in without_subj_group],
+            [(r["title"], r["response"]) for r in problems(validate(TITLE, params=params))],
         )
-        empty_subject = problems(validate(categories(HEADING.format(" ")), params=params))
         self.assertEqual(
             [("table of contents section", "ERROR")],
-            [(r["title"], r["response"]) for r in empty_subject],
+            [
+                (r["title"], r["response"])
+                for r in problems(validate(categories(HEADING.format(" ")), params=params))
+            ],
         )
 
-    def test_registered_section_rule_in_json(self):
+    def test_rules_in_json_have_no_registered_section_level(self):
         from packtools.sps.validation.xml_validator_rules import get_default_rules
 
         rules = get_default_rules()["article_toc_section_rules"]
-        self.assertEqual("CRITICAL", rules["registered_section_error_level"])
-
-    def test_no_sections_for_language(self):
-        results = problems(validate(categories(HEADING.format("Sección")), lang="es"))
-        self.assertEqual(1, len(results))
-        self.assertIn('no table of contents section in the language "es"', results[0]["advice"])
-
-    def test_journal_sections_not_informed(self):
-        results = validate(categories(HEADING.format("Anything")), params={})
-        self.assertEqual([], problems(results))
-        self.assertNotIn("registered table of contents section", [r["title"] for r in results])
-
-    def test_sections_from_journal_data(self):
-        results = problems(
-            validate(
-                categories(HEADING.format("Other")),
-                params={"journal_data": {"toc_sections": TOC}},
-            )
-        )
-        self.assertEqual(1, len(results))
-
-    def test_subject_with_xref_is_compared_without_it(self):
-        results = problems(
-            validate(categories(HEADING.format('Health Sciences<xref ref-type="fn" rid="fn1">*</xref>')))
-        )
-        self.assertEqual([], results)
+        self.assertNotIn("registered_section_error_level", rules)
+        self.assertEqual("CRITICAL", rules["value_error_level"])
 
 
 class TitleSimilarityTest(unittest.TestCase):

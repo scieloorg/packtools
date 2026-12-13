@@ -3051,21 +3051,6 @@ msgstr "Acrescente o título da seção dentro de {element}. Exemplo: {example}"
 
 #: packtools/sps/validation/article_toc_sections.py
 #, python-brace-format
-msgid "Replace \"{section}\" with one of the table of contents sections of the journal: {allowed}. If \"{section}\" is correct, ask for it to be added to the sections of the journal"
-msgstr "Substitua \"{section}\" por uma das seções do sumário do periódico: {allowed}. Se \"{section}\" estiver correta, solicite que seja incluída nas seções do periódico"
-
-#: packtools/sps/validation/article_toc_sections.py
-#, python-brace-format
-msgid "The journal has no table of contents section in the language \"{lang}\". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal"
-msgstr "O periódico não tem seções do sumário no idioma \"{lang}\". Verifique o atributo xml:lang do documento ou solicite que as seções neste idioma sejam incluídas no periódico"
-
-#: packtools/sps/validation/article_toc_sections.py
-#, python-brace-format
-msgid "\"{section}\" is not a table of contents section of the journal in the language \"{lang}\""
-msgstr "\"{section}\" não é uma seção do sumário do periódico no idioma \"{lang}\""
-
-#: packtools/sps/validation/article_toc_sections.py
-#, python-brace-format
 msgid "The title \"{article_title}\" is almost the same as the table of contents section \"{section}\""
 msgstr "O título \"{article_title}\" é quase igual à seção do sumário \"{section}\""
 
