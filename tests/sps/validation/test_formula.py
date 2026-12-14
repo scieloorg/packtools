@@ -3,10 +3,17 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.formula import (
-    DEFAULT_RULES,
     ArticleDispFormulaValidation,
     ArticleInlineFormulaValidation,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+DISP_RULES = rules_for("formula", "disp_formula_rules")
+INLINE_RULES = rules_for("formula", "inline_formula_rules")
+RULES = {
+    ArticleDispFormulaValidation: DISP_RULES,
+    ArticleInlineFormulaValidation: INLINE_RULES,
+}
 
 MML = '<mml:math id="m1"><mml:mi>x</mml:mi></mml:math>'
 VALID_DISP = f'<disp-formula id="e1"><label>(1)</label>{MML}</disp-formula>'
@@ -20,7 +27,8 @@ def validate(body, validation=ArticleDispFormulaValidation, rules=None, sub_arti
         'article-type="research-article" xml:lang="en">\n'
         f"<body>\n{body}</body>\n{sub_articles}</article>"
     )
-    return list(validation(etree.fromstring(xml), rules or DEFAULT_RULES).validate())
+    rules = {**RULES[validation], **(rules or {})}
+    return list(validation(etree.fromstring(xml), rules).validate())
 
 
 def problems(results):
@@ -36,14 +44,14 @@ def by_title(results, title):
 
 
 class PresenceTest(unittest.TestCase):
-    def test_absent_is_not_reported_by_default(self):
-        self.assertEqual([], validate("<p>x</p>"))
-        self.assertEqual([], validate("<p>x</p>", ArticleInlineFormulaValidation))
+    def test_absent_is_not_reported_when_not_required(self):
+        rules = {"article_types_requires": []}
+        self.assertEqual([], validate("<p>x</p>", rules=rules))
+        self.assertEqual([], validate("<p>x</p>", ArticleInlineFormulaValidation, rules=rules))
 
     def test_absent_when_required(self):
-        rules = {**DEFAULT_RULES, "article_types_requires": ["research-article"]}
-        result = validate("<p>x</p>", rules=rules)[0]
-        self.assertEqual("WARNING", result["response"])
+        result = validate("<p>x</p>", rules={"article_types_requires": ["research-article"]})[0]
+        self.assertEqual(DISP_RULES["absent_error_level"], result["response"])
         self.assertIn("has no <disp-formula>", result["message"])
 
 
@@ -52,8 +60,14 @@ class DispFormulaTest(unittest.TestCase):
         results = validate(VALID_DISP)
         self.assertEqual([], problems(results))
         self.assertEqual(
-            ["@id", "@id prefix", "<label>", "mml:math or tex-math", "mml:math @id",
-             "mml:math @id prefix"],
+            [
+                "@id",
+                "@id prefix",
+                "<label>",
+                "mml:math or tex-math",
+                "mml:math @id",
+                "mml:math @id prefix",
+            ],
             titles(results),
         )
 
@@ -63,8 +77,9 @@ class DispFormulaTest(unittest.TestCase):
         self.assertTrue(result["advice"].endswith('Example: <disp-formula id="e1">'))
 
     def test_id_prefix(self):
-        result = problems(validate(f'<disp-formula id="f1"><label>(1)</label>{MML}</disp-formula>'))[0]
-        self.assertEqual("ERROR", result["response"])
+        xml = f'<disp-formula id="f1"><label>(1)</label>{MML}</disp-formula>'
+        result = problems(validate(xml))[0]
+        self.assertEqual(DISP_RULES["id_prefix_error_level"], result["response"])
         self.assertEqual(
             'Line 3: In <disp-formula id="f1">, the id "f1" does not start with "e"',
             result["message"],
@@ -77,14 +92,14 @@ class DispFormulaTest(unittest.TestCase):
 
     def test_missing_label(self):
         result = problems(validate(f'<disp-formula id="e1">{MML}</disp-formula>'))[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(DISP_RULES["label_error_level"], result["response"])
         self.assertEqual('Add <label>(1)</label> inside <disp-formula id="e1">', result["advice"])
 
     def test_without_codification(self):
         result = problems(
             validate('<disp-formula id="e1"><label>(1)</label><graphic xlink:href="f.png"/></disp-formula>')
         )[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(DISP_RULES["codification_error_level"], result["response"])
         self.assertEqual(
             'Line 3: <disp-formula id="e1"> does not have the formula coded in <mml:math> or <tex-math>',
             result["message"],
@@ -100,7 +115,9 @@ class DispFormulaTest(unittest.TestCase):
 
     def test_mml_math_id_prefix(self):
         result = problems(
-            validate('<disp-formula id="e1"><label>(1)</label><mml:math id="x1"/></disp-formula>')
+            validate(
+                '<disp-formula id="e1"><label>(1)</label><mml:math id="x1"/></disp-formula>'
+            )
         )[0]
         self.assertEqual("mml:math @id prefix", result["title"])
         self.assertIn('does not start with "m"', result["message"])
@@ -112,7 +129,7 @@ class MathMLRecommendationTest(unittest.TestCase):
             '<disp-formula id="e1"><label>(1)</label>\n<tex-math>x</tex-math></disp-formula>'
         )
         result = by_title(results, "MathML recommendation")
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(DISP_RULES["mathml_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual(
             'Line 4: <disp-formula id="e1"> has the formula only in LaTeX (<tex-math>), '
@@ -139,7 +156,7 @@ class AlternativesTest(unittest.TestCase):
             f'{MML}\n<graphic xlink:href="f.png"/></disp-formula>'
         )
         result = by_title(results, "alternatives")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(DISP_RULES["alternatives_error_level"], result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual([3, 4], [r["line"] for r in result["related"]])
         self.assertEqual(
@@ -177,9 +194,12 @@ class InlineFormulaTest(unittest.TestCase):
     def test_id_prefix(self):
         """Mesmo prefixo "e" de <disp-formula> (SPS, "Sugestão de Atribuição de @id")."""
         (result,) = problems(
-            validate(f'<p><inline-formula id="ieq4">{MML}</inline-formula></p>', ArticleInlineFormulaValidation)
+            validate(
+                f'<p><inline-formula id="ieq4">{MML}</inline-formula></p>',
+                ArticleInlineFormulaValidation,
+            )
         )
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(INLINE_RULES["id_prefix_error_level"], result["response"])
         self.assertEqual("@id prefix", result["title"])
         self.assertEqual(3, result["line"])
         self.assertEqual("/article/body/p/inline-formula", result["xpath"])
@@ -198,7 +218,7 @@ class InlineFormulaTest(unittest.TestCase):
             validate(
                 f'<p><inline-formula id="ieq4">{MML}</inline-formula></p>',
                 ArticleInlineFormulaValidation,
-                rules={**DEFAULT_RULES, "id_prefix_error_level": "WARNING"},
+                rules={"id_prefix_error_level": "WARNING"},
             )
         )
         self.assertEqual("WARNING", result["response"])

@@ -1,7 +1,7 @@
 {
     "highlight_rules": {
         "kwd_error_level": "CRITICAL",
-        "title_error_level": "WARNING",
+        "title_error_level": "INFO",
         "p_error_level": "CRITICAL",
         "list_error_level": "CRITICAL",
         "absence_error_level": "WARNING",

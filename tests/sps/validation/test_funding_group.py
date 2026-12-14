@@ -8,6 +8,9 @@ from packtools.sps.validation.funding_group import (
     looks_like_award_ids,
 )
 from packtools.sps.validation.xml_validations import validate_funding_data
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("funding_data")
 
 
 def validate(article_meta, back="", sub_articles="", rules=None):
@@ -18,7 +21,7 @@ def validate(article_meta, back="", sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(FundingGroupValidation(etree.fromstring(xml), rules).validate())
+    return list(FundingGroupValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -116,7 +119,7 @@ class SameFormTest(unittest.TestCase):
         results = self.missing("2023/12231\u201390", "FAPESP (grant 2023/12231-90).")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["award_id_error_level"], result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
         self.assertEqual(
@@ -161,7 +164,7 @@ class SameFormTest(unittest.TestCase):
         results = self.missing("2023/12231\u201390", "FAPESP 2023/12231\u201390 and 2019/24215\u20132.")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["award_id_error_level"], result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual("/article/back/fn-group/fn/p", result["xpath"])
         self.assertEqual(
@@ -206,7 +209,7 @@ class FundingGroupTest(unittest.TestCase):
         results = problems(validate(f"{FUNDING}\n{FUNDING}"))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["funding_group_uniqueness_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/funding-group[2]", result["xpath"])
         self.assertEqual(4, result["line"])
         self.assertEqual(
@@ -225,7 +228,7 @@ class FundingGroupTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["funding_statement_error_level"], results[0]["response"])
         self.assertEqual("Line 3: <funding-group> does not have <funding-statement>", results[0]["message"])
         self.assertEqual(
             "Add <funding-statement> inside <funding-group>. The text originally marked in a note or in "
@@ -340,7 +343,7 @@ class FundingStatementCombinedTextsTest(unittest.TestCase):
 
     def test_unrelated_statement_lists_the_texts_found(self):
         (result,) = self.statement_results("Outro texto completamente diferente")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["funding_statement_error_level"], result["response"])
         self.assertEqual(3, result["line"])
         self.assertEqual("/article/front/article-meta/funding-group/funding-statement", result["xpath"])
         self.assertEqual(
@@ -424,7 +427,7 @@ class AwardGroupTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["funding_source_in_award_group_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/funding-group/award-group", result["xpath"])
         self.assertEqual("Line 3: <award-group> does not have <funding-source>", result["message"])
         self.assertEqual(
@@ -448,7 +451,7 @@ class AwardGroupTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["award_id_consistency_error_level"], results[0]["response"])
         self.assertEqual("Line 3: <award-group> has 2 <award-id> and 3 <funding-source>", results[0]["message"])
 
 
@@ -491,7 +494,7 @@ class AwardIdContentTest(unittest.TestCase):
 
     def test_two_numbers_in_one_award_id(self):
         (result,) = self.results("#2012/50157-0 and 2018/13076-9")
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["award_id_content_error_level"], result["response"])
         self.assertEqual(3, result["line"])
         self.assertEqual("/article/front/article-meta/funding-group/award-group/award-id", result["xpath"])
         self.assertEqual(
@@ -509,14 +512,14 @@ class AwardIdContentTest(unittest.TestCase):
         ):
             with self.subTest(award_id=award_id):
                 (result,) = self.results(award_id)
-                self.assertEqual("WARNING", result["response"])
+                self.assertEqual(RULES["award_id_content_error_level"], result["response"])
                 self.assertEqual(
                     f"Mark each contract number in its own <award-id>: {numbers}", result["advice"]
                 )
 
     def test_empty_award_id(self):
         (result,) = self.results("")
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["award_id_content_error_level"], result["response"])
         self.assertEqual("Line 3: <award-id> is empty", result["message"])
         self.assertEqual("Mark the contract number in <award-id> or remove the element", result["advice"])
 
@@ -540,7 +543,7 @@ class AwardIdContentTest(unittest.TestCase):
         main, translation = [r for r in results if r["title"] == "award-id content"]
         self.assertEqual(("article", None, "pt", "OK"), (main["parent"], main["parent_id"], main["parent_lang"], main["response"]))
         self.assertEqual(
-            ("sub-article", "s1", "en", "translation", "WARNING", 7),
+            ("sub-article", "s1", "en", "translation", RULES["award_id_content_error_level"], 7),
             (
                 translation["parent"],
                 translation["parent_id"],
@@ -558,7 +561,7 @@ class AwardIdMentionedTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("contract number in <award-id>", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["award_id_error_level"], result["response"])
         self.assertEqual("/article/back/ack/p", result["xpath"])
         self.assertEqual(
             'Line 5: <p> mentions "123.456-7", which looks like a contract number, but there is no '

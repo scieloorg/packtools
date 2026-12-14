@@ -1,23 +1,23 @@
 {
     "disp_formula_rules": {
-        "absent_error_level": "WARNING",
+        "absent_error_level": "INFO",
         "id_error_level": "CRITICAL",
-        "id_prefix_error_level": "ERROR",
-        "label_error_level": "WARNING",
-        "codification_error_level": "CRITICAL",
-        "mml_math_id_error_level": "CRITICAL",
-        "mml_math_id_prefix_error_level": "ERROR",
-        "mathml_error_level": "WARNING",
+        "id_prefix_error_level": "IGNORED",
+        "label_error_level": "INFO",
+        "codification_error_level": "ERROR",
+        "mml_math_id_error_level": "ERROR",
+        "mml_math_id_prefix_error_level": "IGNORED",
+        "mathml_error_level": "INFO",
         "alternatives_error_level": "CRITICAL"
     },
     "inline_formula_rules": {
-        "absent_error_level": "WARNING",
+        "absent_error_level": "INFO",
         "id_error_level": "CRITICAL",
-        "id_prefix_error_level": "ERROR",
-        "codification_error_level": "CRITICAL",
-        "mml_math_id_error_level": "CRITICAL",
-        "mml_math_id_prefix_error_level": "ERROR",
-        "mathml_error_level": "WARNING",
+        "id_prefix_error_level": "IGNORED",
+        "codification_error_level": "ERROR",
+        "mml_math_id_error_level": "ERROR",
+        "mml_math_id_prefix_error_level": "IGNORED",
+        "mathml_error_level": "INFO",
         "alternatives_error_level": "CRITICAL"
     }
 }

@@ -13,6 +13,7 @@ from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.supplementary_material import (
     XmlSupplementaryMaterialValidation,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
 
 
 def render_message(result):
@@ -360,7 +361,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     i18n.set_locale(locale)
                     ext_links = {
                         r["title"]: r
-                        for r in ExtLinkValidation(ext_link_xml).validate()
+                        for r in ExtLinkValidation(ext_link_xml, rules_for("ext_link")).validate()
                     }
                     return {
                         "fig": [
@@ -373,7 +374,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                         "inline": next(
                             XmlSupplementaryMaterialValidation(
                                 inline_xml,
-                                {"inline_error_level": "CRITICAL"},
+                                rules_for("supplementary_material", "supplementary_materials_rules"),
                             ).validate_prohibited_inline()
                         ),
                     }
@@ -436,6 +437,7 @@ class I18nMessageRenderingTest(unittest.TestCase):
                 f"CRediT correspondiente. Ejemplo: {example}",
             ),
         }
+        rules = rules_for("article_contribs")
         for locale, (message, advice) in expected.items():
             with self.subTest(locale=locale):
 
@@ -443,12 +445,12 @@ class I18nMessageRenderingTest(unittest.TestCase):
                     i18n.set_locale(locale)
                     return [
                         item
-                        for item in XMLContribsValidation(xmltree).validate()
+                        for item in XMLContribsValidation(xmltree, rules).validate()
                         if item["title"] == "CRediT taxonomy consistency - translation"
                     ]
 
                 results = Context().run(validate)
-                self.assertEqual(["ERROR"], [r["response"] for r in results])
+                self.assertEqual([rules["credit_consistency_error_level"]], [r["response"] for r in results])
                 self.assertEqual(message, results[0]["message"])
                 self.assertEqual(advice, results[0]["advice"])
 

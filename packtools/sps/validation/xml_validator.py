@@ -1,14 +1,33 @@
 from packtools.sps.validation import xml_validations
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from packtools.sps.validation.xml_validator_rules import (
+    get_default_rules,
+    unreported_error_levels,
+)
+
+
+def is_reported(item, unreported):
+    """
+    ``False`` para o resultado de uma validação cujo nível está em
+    ``unreported`` (inclusive quando ``response`` é ``OK``).
+    """
+    return item.get("error_level", item.get("response")) not in unreported
 
 
 def get_validation_results(xmltree, params):
+    """
+    Resultados das validações de ``xmltree``, sem os de nível não reportado
+    (``error_level_rules.unreported_error_levels`` de ``params`` ou de
+    ``error_level_rules.json``).
+    """
+    unreported = unreported_error_levels(params)
     for result in validate_xml_content(xmltree, params):
         try:
             group = None
             group = result["group"]
             for index, item in enumerate(result["items"]):
                 if not item:
+                    continue
+                if not is_reported(item, unreported):
                     continue
                 try:
                     data = {}

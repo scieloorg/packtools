@@ -3,17 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.fig import ArticleFigValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
 
-
-RULES = {
-    "article_types_requires": ["research-article"],
-    "absent_error_level": "WARNING",
-    "id_error_level": "CRITICAL",
-    "graphic_error_level": "CRITICAL",
-    "fig_type_error_level": "ERROR",
-    "xml_lang_in_fig_group_error_level": "ERROR",
-    "allowed_fig_types": ["graphic", "chart", "diagram", "drawing", "illustration", "map"],
-}
+RULES = rules_for("fig", article_types_requires=["research-article"])
 
 
 def validate(body, article_type="research-article", rules=None, sub_articles=""):
@@ -24,7 +16,7 @@ def validate(body, article_type="research-article", rules=None, sub_articles="")
         f"{sub_articles}"
         "</article>"
     )
-    return list(ArticleFigValidation(etree.fromstring(xml), rules or RULES).validate())
+    return list(ArticleFigValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -38,7 +30,7 @@ class FigPresenceTest(unittest.TestCase):
         result = results[0]
         self.assertEqual("fig presence", result["title"])
         self.assertEqual("fig", result["item"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["absent_error_level"], result["response"])
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(
             'Line 1: <article article-type="research-article" xml:lang="pt"> has no <fig>, '
@@ -85,7 +77,7 @@ class FigTest(unittest.TestCase):
     def test_missing_id(self):
         results = problems(validate('<fig><graphic xlink:href="image.jpg"/></fig>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["id_error_level"], results[0]["response"])
         self.assertEqual("/article/body/fig", results[0]["xpath"])
         self.assertEqual("Line 2: <fig> does not have the attribute @id", results[0]["message"])
         self.assertEqual(
@@ -95,7 +87,7 @@ class FigTest(unittest.TestCase):
     def test_missing_graphic(self):
         results = problems(validate('<fig id="f1"><label>Figure 1</label></fig>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["graphic_error_level"], results[0]["response"])
         self.assertEqual('Line 2: <fig id="f1"> does not have <graphic>', results[0]["message"])
         self.assertEqual(
             'Add <graphic xlink:href="image.jpg"/> inside <fig id="f1">',
@@ -114,7 +106,7 @@ class FigTest(unittest.TestCase):
             validate('<fig id="f1" fig-type="photo"><graphic xlink:href="a.jpg"/></fig>')
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["fig_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: In <fig id="f1" fig-type="photo">, the value "photo" of @fig-type is not allowed',
             results[0]["message"],

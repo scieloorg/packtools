@@ -6,6 +6,9 @@ from lxml import etree
 from packtools.sps import i18n
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.xml_validations import validate_journal_meta
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("journal")
 
 JOURNAL_META = """<journal-meta>
 <journal-id journal-id-type="publisher-id">rsp</journal-id>
@@ -39,7 +42,9 @@ def validate(journal_meta=JOURNAL_META, journal_data=None, rules=None, sub_artic
         f"<front>\n{journal_meta}</front>\n{sub_articles}</article>"
     )
     return list(
-        XMLJournalMetaValidation(etree.fromstring(xml), rules, journal_data).validate()
+        XMLJournalMetaValidation(
+            etree.fromstring(xml), {**RULES, **(rules or {})}, journal_data
+        ).validate()
     )
 
 
@@ -70,14 +75,14 @@ class JournalMetaTest(unittest.TestCase):
     def test_missing_journal_meta(self):
         results = validate("")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["journal_meta_error_level"], results[0]["response"])
         self.assertEqual("Line 2: <front> does not have <journal-meta>", results[0]["message"])
         self.assertEqual("/article/front", results[0]["xpath"])
 
     def test_more_than_one_journal_meta(self):
         results = validate(JOURNAL_META + "<journal-meta/>\n")
         result = by_title(results, "<journal-meta> occurrence")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["journal_meta_error_level"], result["response"])
         self.assertEqual("/article/front/journal-meta[2]", result["xpath"])
         self.assertEqual([3], [r["line"] for r in result["related"]])
 
@@ -94,7 +99,14 @@ class JournalMetaTest(unittest.TestCase):
             [r["message"] for r in problems(results)],
         )
         self.assertEqual(
-            {"CRITICAL"}, {r["response"] for r in problems(results)}
+            [
+                RULES["publisher_id_error_level"],
+                RULES["journal_title_error_level"],
+                RULES["abbrev_journal_title_presence_error_level"],
+                RULES["issn_error_level"],
+                RULES["publisher_name_presence_error_level"],
+            ],
+            [r["response"] for r in problems(results)],
         )
         self.assertEqual(
             '<issn pub-type="epub">1234-5678</issn> (electronic) or '
@@ -124,7 +136,7 @@ class AttributesTest(unittest.TestCase):
             JOURNAL_META.replace('journal-id-type="nlm-ta"', 'journal-id-type="nlm"')
         )
         result = problems(results)[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["journal_id_type_error_level"], result["response"])
         self.assertEqual(
             'Line 5: In <journal-id journal-id-type="nlm">, the value "nlm" of @journal-id-type is not allowed',
             result["message"],
@@ -133,7 +145,7 @@ class AttributesTest(unittest.TestCase):
 
     def test_issn_pub_type(self):
         result = problems(validate(JOURNAL_META.replace('pub-type="ppub"', 'pub-type="print"')))[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["issn_pub_type_error_level"], result["response"])
         self.assertEqual(10, result["line"])
         self.assertEqual('Replace "print" with one of the allowed values: epub, ppub', result["advice"])
 
@@ -142,9 +154,10 @@ class AttributesTest(unittest.TestCase):
         self.assertEqual("Line 10: <issn> does not have the attribute @pub-type", result["message"])
 
     def test_issn_format(self):
+        invalid = RULES["issn_format_error_level"]
         for value, expected in (
-            ("0034-8910", "OK"), ("1234-567X", "OK"), ("1234-567x", "ERROR"),
-            ("12345678", "ERROR"), ("1234-56789", "ERROR"),
+            ("0034-8910", "OK"), ("1234-567X", "OK"), ("1234-567x", invalid),
+            ("12345678", invalid), ("1234-56789", invalid),
         ):
             with self.subTest(value=value):
                 results = validate(JOURNAL_META.replace("0034-8910", value))
@@ -160,7 +173,9 @@ class AttributesTest(unittest.TestCase):
     def test_repeated_issn_pub_type(self):
         results = validate(JOURNAL_META.replace('pub-type="ppub"', 'pub-type="epub"'))
         repeated = by_title(results, "unique ISSN @pub-type")
-        self.assertEqual(["WARNING", "WARNING"], [r["response"] for r in repeated])
+        self.assertEqual(
+            [RULES["issn_pub_type_uniqueness_error_level"]] * 2, [r["response"] for r in repeated]
+        )
         self.assertEqual([10, 11], [r["line"] for r in repeated])
         self.assertEqual([11], [r["line"] for r in repeated[0]["related"]])
         self.assertTrue(repeated[0]["advice"].startswith('Keep only one <issn pub-type="epub">'))
@@ -170,7 +185,7 @@ class JournalDataTest(unittest.TestCase):
     def test_abbrev_journal_title_differs(self):
         data = {**JOURNAL_DATA, "abbrev_journal_title": "Rev Saude Publ"}
         result = problems(validate(journal_data=data))[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["abbrev_journal_title_error_level"], result["response"])
         self.assertEqual(
             'Line 8: <abbrev-journal-title abbrev-type="publisher"> has "Rev. Saúde Pública", '
             'but the journal is registered with "Rev Saude Publ"',
@@ -272,7 +287,7 @@ class RegisteredJournalDataTest(unittest.TestCase):
     def test_journal_title_differs(self):
         data = {"journal_title": "Revista de Saude Publica"}
         result = problems(validate(journal_data=data))[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["registered_journal_title_error_level"], result["response"])
         self.assertEqual("journal-title value", result["title"])
         self.assertEqual("/article/front/journal-meta/journal-title-group/journal-title", result["xpath"])
         self.assertEqual(
@@ -286,7 +301,7 @@ class RegisteredJournalDataTest(unittest.TestCase):
 
     def test_journal_acron_differs(self):
         result = problems(validate(journal_data={"journal_acron": "rsap"}))[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["registered_journal_acron_error_level"], result["response"])
         self.assertEqual("publisher-id value", result["title"])
         self.assertEqual(
             'Line 4: <journal-id journal-id-type="publisher-id"> has "rsp", '
@@ -302,7 +317,9 @@ class RegisteredJournalDataTest(unittest.TestCase):
     def test_issn_differs(self):
         data = {"issn_epub": "1518-878X", "issn_ppub": "0034-8910"}
         results = by_title(validate(journal_data=data), "ISSN value")
-        self.assertEqual(["CRITICAL", "OK"], [r["response"] for r in results])
+        self.assertEqual(
+            [RULES["registered_issn_epub_error_level"], "OK"], [r["response"] for r in results]
+        )
         self.assertEqual(
             'Line 11: <issn pub-type="epub"> has "1518-8787", '
             'but the journal is registered with "1518-878X"',
@@ -319,7 +336,7 @@ class RegisteredJournalDataTest(unittest.TestCase):
         journal_meta = JOURNAL_META.replace('<issn pub-type="epub">1518-8787</issn>\n', "")
         results = problems(validate(journal_meta, journal_data={"issn_epub": "1518-8787"}))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["registered_issn_epub_error_level"], results[0]["response"])
         self.assertEqual("/article/front/journal-meta", results[0]["xpath"])
         self.assertEqual(
             'Line 3: <journal-meta> does not have <issn pub-type="epub">, '
@@ -333,7 +350,7 @@ class RegisteredJournalDataTest(unittest.TestCase):
     def test_empty_issn_counts_as_missing(self):
         journal_meta = JOURNAL_META.replace(">1518-8787<", "><")
         results = by_title(validate(journal_meta, journal_data={"issn_epub": "1518-8787"}), "ISSN value")
-        self.assertEqual(["CRITICAL"], [r["response"] for r in results])
+        self.assertEqual([RULES["registered_issn_epub_error_level"]], [r["response"] for r in results])
         self.assertEqual(3, results[0]["line"])
 
     def test_issn_in_xml_without_registered_issn_is_not_compared(self):

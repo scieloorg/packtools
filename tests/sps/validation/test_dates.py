@@ -8,6 +8,9 @@ from packtools.sps.validation.dates import (
     date_value,
     publication_date,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("article_dates")
 
 PUB = '<pub-date publication-format="electronic" date-type="pub"><day>15</day><month>01</month><year>2025</year></pub-date>'
 COLLECTION = '<pub-date publication-format="electronic" date-type="collection"><year>2025</year></pub-date>'
@@ -23,7 +26,7 @@ def xml(meta=PUB + COLLECTION, sub_articles=""):
 
 
 def validate(tree, **rules):
-    return list(FulltextDatesValidation(tree, {"today": TODAY, **rules}).validate())
+    return list(FulltextDatesValidation(tree, {**RULES, "today": TODAY, **rules}).validate())
 
 
 def problems(results, title=None):
@@ -40,7 +43,7 @@ class PresenceTest(unittest.TestCase):
     def test_pub_missing(self):
         results = problems(validate(xml(COLLECTION)))
         self.assertEqual(["pub-date pub presence"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["pub_date_presence_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta", results[0]["xpath"])
         self.assertEqual(
             "Line 2: <article-meta> does not have the publication date of the "
@@ -125,7 +128,7 @@ class DatePartsTest(unittest.TestCase):
         meta = PUB.replace("<day>15</day><month>01</month>", "<day>00</day><month>00</month>") + COLLECTION
         results = problems(validate(xml(meta)))
         self.assertEqual(["month value"], [r["title"] for r in results])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["month_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: The month "00" of <pub-date publication-format="electronic" date-type="pub"> does not exist',
             results[0]["message"],
@@ -200,7 +203,7 @@ class ReviewTest(unittest.TestCase):
         results = validate(tree)
         errors = problems(results)
         self.assertEqual(["year value"], [r["title"] for r in errors])
-        self.assertEqual("CRITICAL", errors[0]["response"])
+        self.assertEqual(RULES["year_value_error_level"], errors[0]["response"])
         self.assertEqual(8, errors[0]["line"])
         self.assertEqual("/article/front/article-meta/pub-date[2]/year", errors[0]["xpath"])
         self.assertEqual(

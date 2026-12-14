@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.permissions import PermissionsValidation, license_code
+from tests.sps.validation.rules_for_tests import permissions_rules
+
+RULES = permissions_rules()
 
 
 LICENSE_EN = (
@@ -21,7 +24,7 @@ def validate(article_meta, sub_articles="", rules=None):
         "</article>"
     )
     rules = {"journal_license_code": "by"} if rules is None else rules
-    return list(PermissionsValidation(etree.fromstring(xml), rules).validate())
+    return list(PermissionsValidation(etree.fromstring(xml), {**RULES, **rules}).validate())
 
 
 def problems(results):
@@ -65,7 +68,7 @@ class PermissionsOccurrenceTest(unittest.TestCase):
         results = problems(validate("<title-group/>"))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["permissions_presence_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(2, result["line"])
         self.assertEqual("Line 2: <article-meta> does not have <permissions>", result["message"])
@@ -84,7 +87,7 @@ class PermissionsOccurrenceTest(unittest.TestCase):
         results = by_title(results, "<permissions> occurrence")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["permissions_uniqueness_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/permissions[2]", result["xpath"])
         self.assertEqual("Line 4: <article-meta> has 2 <permissions>, but only one is allowed", result["message"])
         self.assertEqual("/article/front/article-meta/permissions[1]", result["related"][0]["xpath"])
@@ -92,7 +95,7 @@ class PermissionsOccurrenceTest(unittest.TestCase):
     def test_missing_license(self):
         results = problems(validate("<permissions/>"))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["license_presence_error_level"], results[0]["response"])
         self.assertEqual("Line 3: <permissions> does not have <license>", results[0]["message"])
 
 
@@ -117,7 +120,7 @@ class LicenseAttributesTest(unittest.TestCase):
             validate(f"<permissions>{LICENSE_EN.replace('open-access', 'closed')}</permissions>")
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["license_type_error_level"], results[0]["response"])
         self.assertIn('the value "closed" of @license-type is not allowed', results[0]["message"])
         self.assertEqual(
             'Replace "closed" with one of the allowed values: open-access', results[0]["advice"]
@@ -174,7 +177,7 @@ class LicenseCodeValidationTest(unittest.TestCase):
         xml = LICENSE_EN.replace("/by/", "/by-nc/")
         results = problems(validate(f"<permissions>{xml}</permissions>", rules={"journal_license_code": "by"}))
         self.assertEqual(["license code"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["license_code_error_level"], results[0]["response"])
         self.assertIn('indicates the license "by-nc", but the journal license is "by"', results[0]["message"])
         self.assertEqual(
             "Check which license applies to the document. If it is the journal license, "
@@ -192,7 +195,7 @@ class LicenseCodeValidationTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("license code", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["unchecked_license_code_error_level"], result["response"])
         self.assertIn(
             'indicates the license "by", which was not compared with the journal license because '
             "the journal license code was not provided",
@@ -220,7 +223,7 @@ class CopyrightTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["copyright_structure_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/permissions/copyright-statement", result["xpath"])
         self.assertEqual(
             "Line 3: <copyright-statement> mentions the year 2025, but <permissions> does not have <copyright-year>",

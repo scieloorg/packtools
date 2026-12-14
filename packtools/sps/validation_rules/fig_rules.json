@@ -1,14 +1,14 @@
 {
     "fig_rules": {
-        "absent_error_level": "WARNING",
+        "absent_error_level": "INFO",
         "id_error_level": "CRITICAL",
         "graphic_error_level": "CRITICAL",
         "xlink_href_error_level": "CRITICAL",
-        "file_extension_error_level": "ERROR",
+        "file_extension_error_level": "CRITICAL",
         "fig_type_error_level": "ERROR",
         "xml_lang_in_fig_group_error_level": "ERROR",
-        "accessibility_error_level": "WARNING",
-        "alt_text_length_error_level": "WARNING",
+        "accessibility_error_level": "IGNORED",
+        "alt_text_length_error_level": "ERROR",
         "allowed_file_extensions": ["jpg", "jpeg", "png", "tif", "tiff"],
         "allowed_fig_types": ["graphic", "chart", "diagram", "drawing", "illustration", "map"],
         "alt_text_max_length": 120,

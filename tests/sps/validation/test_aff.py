@@ -4,6 +4,7 @@ from lxml import etree
 
 from packtools.sps.validation.aff import FulltextAffiliationsValidation
 from packtools.sps.validation.xml_validations import validate_affiliations
+from tests.sps.validation.rules_for_tests import rules as rules_for
 
 AFF = """<aff id="aff1">
 <label>1</label>
@@ -15,7 +16,9 @@ AFF = """<aff id="aff1">
 </aff>
 """
 
-RULES = {"country_codes_list": ["BR", "PT"], "orgdiv2_error_level": "WARNING"}
+RULES = rules_for("aff", country_codes_list=["BR", "PT"])
+# nas traduções valem as regras de translation_aff_rules
+TRANSLATION_RULES = {**RULES, **RULES["translation_aff_rules"]}
 
 
 def article(affs, sub_articles=""):
@@ -27,7 +30,7 @@ def article(affs, sub_articles=""):
 
 def validate(affs=AFF, sub_articles="", rules=None):
     xml = article(affs, sub_articles)
-    return list(FulltextAffiliationsValidation(xml, rules or RULES).validate())
+    return list(FulltextAffiliationsValidation(xml, {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -42,7 +45,7 @@ class PresenceTest(unittest.TestCase):
     def test_valid(self):
         results = validate()
         self.assertEqual(
-            [("orgdiv2", "WARNING")],
+            [("orgdiv2", RULES["orgdiv2_error_level"])],
             [(r["title"], r["response"]) for r in problems(results)],
         )
         self.assertEqual("article", results[0]["parent"])
@@ -65,13 +68,16 @@ class PresenceTest(unittest.TestCase):
         )
         self.assertEqual("Add <addr-line><city>city</city></addr-line> inside <aff>", results[7]["advice"])
         self.assertEqual(
-            ["CRITICAL", "ERROR", "CRITICAL", "ERROR", "WARNING", "CRITICAL", "CRITICAL", "CRITICAL"],
+            [
+                RULES[f"{name}_error_level"]
+                for name in ("id", "label", "orgname", "orgdiv1", "orgdiv2", "country", "state", "city")
+            ],
             [r["response"] for r in results[:8]],
         )
 
     def test_empty_component_is_missing(self):
         results = validate(AFF.replace("<city>São Paulo</city>", "<city> </city>"))
-        self.assertEqual("CRITICAL", by_title(results, "city")[0]["response"])
+        self.assertEqual(RULES["city_error_level"], by_title(results, "city")[0]["response"])
 
     def test_named_content_city_and_state(self):
         results = validate(
@@ -92,15 +98,15 @@ class PresenceTest(unittest.TestCase):
         self.assertNotIn("orgname", [r["title"] for r in results])
 
     def test_rules_are_not_changed(self):
-        rules = dict(RULES)
+        rules = {"orgdiv2_error_level": "WARNING", "country_codes_list": ["BR"]}
         validate(rules=rules)
-        self.assertEqual(RULES, rules)
+        self.assertEqual({"orgdiv2_error_level": "WARNING", "country_codes_list": ["BR"]}, rules)
 
 
 class CountryCodeTest(unittest.TestCase):
     def test_invalid_code(self):
         result = by_title(validate(AFF.replace('country="BR"', 'country="Brasil"')), "country code")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["country_code_error_level"], result["response"])
         self.assertEqual(
             'Line 10: In <country country="Brasil">, "Brasil" is not a valid country code',
             result["message"],
@@ -115,13 +121,15 @@ class CountryCodeTest(unittest.TestCase):
     def test_without_country_no_code_result(self):
         results = validate(AFF.replace('<country country="BR">Brasil</country>', ""))
         self.assertEqual([], by_title(results, "country code"))
-        self.assertEqual("CRITICAL", by_title(results, "country")[0]["response"])
+        self.assertEqual(RULES["country_error_level"], by_title(results, "country")[0]["response"])
 
     def test_without_codes_list_checks_format(self):
-        rules = {"orgdiv2_error_level": "WARNING"}
+        rules = {"country_codes_list": None}
         self.assertEqual("OK", by_title(validate(rules=rules), "country code")[0]["response"])
         results = validate(AFF.replace('country="BR"', 'country="br"'), rules=rules)
-        self.assertEqual("CRITICAL", by_title(results, "country code")[0]["response"])
+        self.assertEqual(
+            RULES["country_code_error_level"], by_title(results, "country code")[0]["response"]
+        )
 
 
 class EmailTest(unittest.TestCase):
@@ -134,7 +142,7 @@ class EmailTest(unittest.TestCase):
     def test_email_not_in_original(self):
         aff = AFF.replace("</aff>", "<email>a@b.br</email>\n</aff>")
         result = by_title(validate(aff), "email in original")[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["email_in_original_error_level"], result["response"])
         self.assertEqual(11, result["line"])
         self.assertEqual([6], [r["line"] for r in result["related"]])
         self.assertEqual(
@@ -198,7 +206,7 @@ class ComponentsInOriginalTest(unittest.TestCase):
         )
         results = validate(aff)
         self.assertEqual([], by_title(results, "aff component in original"))
-        self.assertEqual("CRITICAL", by_title(results, "original")[0]["response"])
+        self.assertEqual(RULES["original_error_level"], by_title(results, "original")[0]["response"])
 
 
 TRANSLATION_AFF = AFF.replace("Brasil</institution>", "Brazil</institution>").replace(
@@ -219,9 +227,9 @@ class TranslationTest(unittest.TestCase):
         sub = [r for r in results if r["parent"] == "sub-article"]
         self.assertEqual("s1", sub[0]["parent_id"])
         levels = {r["title"]: r["response"] for r in sub}
-        self.assertEqual("CRITICAL", levels["original"])
-        self.assertEqual("INFO", levels["orgname"])
-        self.assertEqual("INFO", levels["city"])
+        self.assertEqual(TRANSLATION_RULES["original_error_level"], levels["original"])
+        self.assertEqual(TRANSLATION_RULES["orgname_error_level"], levels["orgname"])
+        self.assertEqual(TRANSLATION_RULES["city_error_level"], levels["city"])
 
     def test_corresponding_translation(self):
         results = validate(sub_articles=translation(TRANSLATION_AFF.replace("aff1", "aff10")))
@@ -231,7 +239,7 @@ class TranslationTest(unittest.TestCase):
     def test_count_mismatch(self):
         results = validate(AFF + AFF.replace("aff1", "aff2"), sub_articles=translation(TRANSLATION_AFF))
         result = by_title(results, "translation count mismatch")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(TRANSLATION_RULES["translation_qty_error_level"], result["response"])
         self.assertEqual("/article/sub-article", result["xpath"])
         self.assertEqual([4, 12], [r["line"] for r in result["related"]])
         self.assertEqual(
@@ -246,7 +254,7 @@ class TranslationTest(unittest.TestCase):
             "Universidade de São Paulo", "Universidade Estadual de Campinas"
         )
         result = by_title(validate(sub_articles=translation(other)), "low similarity")[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(TRANSLATION_RULES["translation_similarity_error_level"], result["response"])
         self.assertEqual([4], [r["line"] for r in result["related"]])
         self.assertTrue(
             result["message"].startswith(
@@ -285,12 +293,12 @@ class ScopeTest(unittest.TestCase):
 class XMLValidationsTest(unittest.TestCase):
     def test_validate_affiliations_does_not_change_params(self):
         params = {
-            "aff_rules": {"orgdiv2_error_level": "INFO"},
+            "aff_rules": {"orgdiv2_error_level": "WARNING"},
             "country_codes_list": ["BR"],
         }
         results = list(validate_affiliations(article(AFF), params))
-        self.assertEqual([("orgdiv2", "INFO")], [(r["title"], r["response"]) for r in problems(results)])
-        self.assertEqual({"orgdiv2_error_level": "INFO"}, params["aff_rules"])
+        self.assertEqual([("orgdiv2", "WARNING")], [(r["title"], r["response"]) for r in problems(results)])
+        self.assertEqual({"orgdiv2_error_level": "WARNING"}, params["aff_rules"])
 
 
 if __name__ == "__main__":

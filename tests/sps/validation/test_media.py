@@ -2,7 +2,10 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.media import DEFAULT_RULES, XMLMediaValidation
+from packtools.sps.validation.media import XMLMediaValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("visual_resource_base")
 
 
 def validate(body, rules=None):
@@ -11,7 +14,7 @@ def validate(body, rules=None):
         'article-type="research-article" xml:lang="en">\n'
         f"<body>\n{body}</body></article>"
     )
-    return list(XMLMediaValidation(etree.fromstring(xml), rules or DEFAULT_RULES).validate())
+    return list(XMLMediaValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def by_title(results):
@@ -31,7 +34,7 @@ class MediaTest(unittest.TestCase):
 
     def test_missing_id(self):
         result = by_title(validate(f"<media {VIDEO}/>"))["@id"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["media_attributes_error_level"], result["response"])
         self.assertEqual(3, result["line"])
         self.assertTrue(result["message"].endswith("does not have the attribute @id"))
         self.assertTrue(result["advice"].endswith('Example: <media id="m1">'))
@@ -46,17 +49,17 @@ class MediaTest(unittest.TestCase):
 
     def test_xlink_href(self):
         result = by_title(validate('<media id="m1" mimetype="video" mime-subtype="mp4"/>'))["@xlink:href"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["xlink_href_error_level"], result["response"])
         result = by_title(validate('<media id="m1" mimetype="video" mime-subtype="mp4" xlink:href="v.MP4"/>'))["@xlink:href"]
         self.assertEqual("OK", result["response"])
         result = by_title(validate('<media id="m1" mimetype="video" mime-subtype="mp4" xlink:href="v.avi"/>'))["@xlink:href"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["xlink_href_error_level"], result["response"])
 
     def test_xlink_href_with_no_value(self):
         result = by_title(
             validate('<media id="m1" mimetype="video" mime-subtype="mp4" xlink:href=""/>')
         )["@xlink:href"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["xlink_href_error_level"], result["response"])
         self.assertEqual(
             'Line 3: <media id="m1" mimetype="video" mime-subtype="mp4" xlink:href=""> '
             "has the attribute @xlink:href with no value",
@@ -79,7 +82,7 @@ class MediaTest(unittest.TestCase):
         result = by_title(
             validate('<media id="m1" mimetype="audio" mime-subtype="mp4" xlink:href="a.mp3"/>')
         )["mime type and subtype"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["mime_type_error_level"], result["response"])
         self.assertEqual("audio/mp4", result["got_value"])
         self.assertEqual(
             'Line 3: In <media id="m1" mimetype="audio" mime-subtype="mp4" xlink:href="a.mp3">, '
@@ -91,7 +94,7 @@ class MediaTest(unittest.TestCase):
 
     def test_mime_type_missing(self):
         result = by_title(validate('<media id="m1" xlink:href="a.mp3"/>'))["mime type and subtype"]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["mime_type_error_level"], result["response"])
         self.assertIn('mimetype="" mime-subtype=""', result["message"])
 
 

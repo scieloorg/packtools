@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.article_toc_sections import XMLTocSectionsValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("article_toc_section")
 
 
 HEADING = '<subj-group subj-group-type="heading"><subject>{}</subject></subj-group>'
@@ -22,7 +25,11 @@ def build(meta, sub_articles="", lang="en"):
 
 
 def validate(meta, sub_articles="", params=None, lang="en"):
-    return list(XMLTocSectionsValidation(build(meta, sub_articles, lang), params).validate())
+    return list(
+        XMLTocSectionsValidation(
+            build(meta, sub_articles, lang), {**RULES, **(params or {})}
+        ).validate()
+    )
 
 
 def problems(results):
@@ -63,7 +70,7 @@ class MissingSectionTest(unittest.TestCase):
         results = validate(TITLE)
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["value_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(
             "Line 2: <article-meta> does not have the table of contents section "
@@ -221,11 +228,9 @@ class JournalSectionsTest(unittest.TestCase):
         )
 
     def test_rules_in_json_have_no_registered_section_level(self):
-        from packtools.sps.validation.xml_validator_rules import get_default_rules
-
-        rules = get_default_rules()["article_toc_section_rules"]
+        rules = rules_for("article_toc_section")
         self.assertNotIn("registered_section_error_level", rules)
-        self.assertEqual("CRITICAL", rules["value_error_level"])
+        self.assertIn("value_error_level", rules)
 
 
 class TitleSimilarityTest(unittest.TestCase):
@@ -238,7 +243,9 @@ class TitleSimilarityTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(
+            RULES["article_title_and_toc_section_are_similar_error_level"], result["response"]
+        )
         self.assertEqual(
             "/article/front/article-meta/title-group/article-title", result["xpath"]
         )

@@ -4,7 +4,12 @@ from datetime import date
 from lxml import etree
 
 from packtools.sps.validation.history import HistoryValidation, get_rules
-from packtools.sps.validation.xml_validator_rules import get_group_rules
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+# como em xml_validations.validate_history: article_dates_rules + history_dates_rules
+RULES = {**rules_for("article_dates"), **rules_for("history_dates")}
+# níveis efetivos (error_level vale para os níveis de HISTORY_LEVELS sem valor próprio)
+LEVELS = get_rules(RULES)
 
 PUB = '<pub-date publication-format="electronic" date-type="pub"><day>15</day><month>06</month><year>2024</year></pub-date>'
 
@@ -31,7 +36,7 @@ def xml(history=VALID_HISTORY, article_type="research-article", extra_meta="", s
 
 
 def validate(tree, params=None):
-    return list(HistoryValidation(tree, {"today": date(2024, 7, 1), **(params or {})}).validate())
+    return list(HistoryValidation(tree, {**RULES, "today": date(2024, 7, 1), **(params or {})}).validate())
 
 
 def problems(results, title=None):
@@ -115,7 +120,7 @@ class RequiredDatesTest(unittest.TestCase):
     def test_missing_accepted(self):
         results = problems(validate(xml("<history>" + d("received") + "</history>")))
         self.assertEqual(["required date: accepted"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(LEVELS["required_date_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta/history", results[0]["xpath"])
         self.assertEqual(
             'Line 3: <history> does not have <date date-type="accepted">, which is required',
@@ -146,20 +151,19 @@ class RequiredDatesTest(unittest.TestCase):
                 self.assertEqual([], [r for r in results if r["title"].startswith("required date")])
 
     def test_exempt_article_types_from_json_rules(self):
-        params = get_group_rules("history_dates")["history_dates_rules"]
         for article_type in (
             "editorial", "letter", "article-commentary", "reply",
             "clinical-instruction", "obituary", "other",
         ):
             with self.subTest(article_type=article_type):
-                results = validate(xml("", article_type=article_type), params)
+                results = validate(xml("", article_type=article_type))
                 self.assertEqual([], [r for r in results if r["title"].startswith("required date")])
 
     def test_research_article_without_history_is_still_critical(self):
-        params = get_group_rules("history_dates")["history_dates_rules"]
-        results = problems(validate(xml(""), params), "required date")
+        results = problems(validate(xml("")), "required date")
+        level = LEVELS["required_date_error_level"]
         self.assertEqual(
-            [("required date: received", "CRITICAL"), ("required date: accepted", "CRITICAL")],
+            [("required date: received", level), ("required date: accepted", level)],
             [(r["title"], r["response"]) for r in results],
         )
 
@@ -316,7 +320,7 @@ class ReviewTest(unittest.TestCase):
             f'        <date date-type="{date_type}"><day>{day}</day><month>{month}</month><year>2025</year></date>\n'
             for date_type, day, month in dates
         )
-        return list(HistoryValidation(self.tree(history), {"today": date(2025, 5, 1)}).validate())
+        return list(HistoryValidation(self.tree(history), {**RULES, "today": date(2025, 5, 1)}).validate())
 
     def test_review_rounds_in_chronological_order(self):
         results = self.run_history(
@@ -341,7 +345,7 @@ class ReviewTest(unittest.TestCase):
             ("accepted", "01", "04"),
         ))
         self.assertEqual(["ordered events"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(LEVELS["history_order_error_level"], results[0]["response"])
         self.assertEqual(14, results[0]["line"])
         self.assertEqual("/article/front/article-meta/history/date[4]", results[0]["xpath"])
         self.assertEqual(
@@ -398,7 +402,7 @@ class ReviewTest(unittest.TestCase):
             '        <date date-type="rev-request"><day>01</day><month>03</month><year>2025</year></date>\n'
             '        <date date-type="accepted"><day>01</day><month>04</month><year>2025</year></date>\n'
         )
-        params = {"today": date(2025, 5, 1), "review_round_events": []}
+        params = {**RULES, "today": date(2025, 5, 1), "review_round_events": []}
         results = problems(list(HistoryValidation(tree, params).validate()))
         self.assertEqual(["unique date-type", "unique date-type"], [r["title"] for r in results])
 
@@ -407,9 +411,12 @@ class ReviewTest(unittest.TestCase):
             '        <date date-type="received"><day>5</day><month>2</month><year>2025</year></date>\n'
             '        <date date-type="accepted"><day>01</day><month>04</month><year>2025</year></date>\n'
         )
-        results = problems(list(HistoryValidation(tree, {"today": date(2025, 5, 1)}).validate()))
+        results = problems(list(HistoryValidation(tree, {**RULES, "today": date(2025, 5, 1)}).validate()))
         self.assertEqual(["month format", "day format"], [r["title"] for r in results])
-        self.assertEqual(["CRITICAL", "CRITICAL"], [r["response"] for r in results])
+        self.assertEqual(
+            [LEVELS["month_format_error_level"], LEVELS["day_format_error_level"]],
+            [r["response"] for r in results],
+        )
         self.assertEqual([11, 11], [r["line"] for r in results])
         self.assertEqual(
             [

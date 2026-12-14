@@ -43,7 +43,7 @@ class XMLDataCheckerCSVTest(unittest.TestCase):
         rows = self._list_rows(csv_path)
         row = [r for r in rows if r["title"] == "@list-type presence"][0]
         self.assertEqual(self.xml_path, row["xml"])
-        self.assertEqual("CRITICAL", row["response"])
+        self.assertEqual("ERROR", row["response"])
         # linha do arquivo, contando a declaração e o DOCTYPE
         self.assertEqual("6", row["line"])
         self.assertEqual("/article/body/sec/list", row["xpath"])

@@ -21,7 +21,7 @@ XML = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="resea
 
 RESULT_KEYS = {
     "title", "parent", "parent_id", "parent_article_type", "parent_lang",
-    "item", "sub_item", "validation_type", "response", "expected_value",
+    "item", "sub_item", "validation_type", "response", "error_level", "expected_value",
     "got_value", "message", "advice", "xpath", "line", "xml", "related",
 }
 
@@ -55,6 +55,12 @@ class ResultTest(BaseTest):
         self.assertEqual("OK", response["response"])
         self.assertEqual("Line 5: Got f1, expected @id", response["message"])
         self.assertIsNone(response["advice"])
+
+    def test_result_has_the_configured_error_level(self):
+        # error_level fica no resultado mesmo quando response é OK: é por ele
+        # que get_validation_results deixa de fora os níveis não reportados
+        self.assertEqual("IGNORED", checks.required_attribute(self.figs[0], "id", "IGNORED")["error_level"])
+        self.assertEqual("IGNORED", checks.required_attribute(self.figs[1], "id", "IGNORED")["error_level"])
 
     def test_custom_messages(self):
         response = result(

@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.app_group import AppValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("app_group")
 
 
 def validate(back, sub_articles="", article_type="research-article", rules=None):
@@ -13,7 +16,7 @@ def validate(back, sub_articles="", article_type="research-article", rules=None)
         f"{sub_articles}"
         "</article>"
     )
-    return list(AppValidation(etree.fromstring(xml), rules).validate())
+    return list(AppValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -37,14 +40,14 @@ class AppTest(unittest.TestCase):
     def test_missing_id(self):
         results = problems(validate("<app-group><app><label>Appendix 1</label></app></app-group>"))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["app_id_error_level"], results[0]["response"])
         self.assertEqual("Line 3: <app> does not have the attribute @id", results[0]["message"])
         self.assertEqual('Add the attribute @id to <app>. Example: <app id="app1">', results[0]["advice"])
 
     def test_missing_label(self):
         results = problems(validate('<app-group><app id="app1"><p>Text</p></app></app-group>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["app_label_error_level"], results[0]["response"])
         self.assertEqual("/article/back/app-group/app", results[0]["xpath"])
         self.assertEqual('Line 3: <app id="app1"> does not have <label>', results[0]["message"])
         self.assertEqual('Add <label>Appendix 1</label> inside <app id="app1">', results[0]["advice"])
@@ -53,7 +56,7 @@ class AppTest(unittest.TestCase):
         # XML da revisão do #1576
         results = problems(validate('<app-group>\n<app id="app1"><label/><p>...</p></app></app-group>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["app_label_error_level"], results[0]["response"])
         self.assertEqual("<app> <label> element", results[0]["title"])
         self.assertEqual("/article/back/app-group/app/label", results[0]["xpath"])
         self.assertEqual(4, results[0]["line"])
@@ -79,7 +82,7 @@ class AppGroupTest(unittest.TestCase):
         results = problems(validate(APP))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["app_group_wrapper_error_level"], result["response"])
         self.assertEqual("/article/back/app", result["xpath"])
         self.assertEqual("/article/back", result["related"][0]["xpath"])
         self.assertEqual(
@@ -132,7 +135,7 @@ class AppPresenceTest(unittest.TestCase):
     def test_no_app_when_required(self):
         results = validate("", rules={"article_types_requires": ["research-article"]})
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["app_existence_error_level"], results[0]["response"])
         self.assertEqual("/article", results[0]["xpath"])
         self.assertEqual(
             'Line 1: <article article-type="research-article" xml:lang="en"> has no <app>, '

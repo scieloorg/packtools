@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.list import ArticleListValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("list")
 
 
 def validate(body, sub_articles="", rules=None):
@@ -12,7 +15,7 @@ def validate(body, sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(ArticleListValidation(etree.fromstring(xml), rules).validate())
+    return list(ArticleListValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -43,7 +46,7 @@ class ListTypeTest(unittest.TestCase):
         results = problems(validate(f"<list>{ITEMS}</list>"))
         self.assertEqual(1, len(results))
         self.assertEqual("@list-type presence", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["list_type_presence_error_level"], results[0]["response"])
         self.assertEqual("Line 2: <list> does not have the attribute @list-type", results[0]["message"])
         self.assertEqual(
             "Add the attribute @list-type to <list> with one of the values: order, bullet, "
@@ -59,7 +62,7 @@ class ListTypeTest(unittest.TestCase):
     def test_invalid(self):
         results = problems(validate(f'<list list-type="numbered">{ITEMS}</list>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["list_type_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: In <list list-type="numbered">, the value "numbered" of @list-type is not allowed',
             results[0]["message"],
@@ -93,7 +96,7 @@ class ListItemsTest(unittest.TestCase):
     def test_one_item(self):
         results = problems(validate('<list list-type="bullet"><list-item><p>One</p></list-item></list>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["min_list_items_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: <list list-type="bullet"> has 1 <list-item>, but a list must have at least 2',
             results[0]["message"],
@@ -119,7 +122,7 @@ class ListItemsTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["label_in_list_item_error_level"], result["response"])
         self.assertEqual("/article/body/list/list-item[1]/label", result["xpath"])
         self.assertEqual(3, result["line"])
         self.assertEqual("/article/body/list/list-item[2]/label", result["related"][0]["xpath"])

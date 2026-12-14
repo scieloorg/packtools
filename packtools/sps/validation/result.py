@@ -7,6 +7,10 @@ Todo resultado tem as chaves:
   verificação;
 - ``response``: ``OK`` ou o nível do problema (``CRITICAL``, ``ERROR``,
   ``WARNING``, ``INFO``);
+- ``error_level``: o nível configurado para a validação, mesmo quando
+  ``response`` é ``OK``. É por ele que ``xml_validator.get_validation_results``
+  deixa de fora os níveis não reportados (``unreported_error_levels``, por
+  exemplo ``IGNORED``);
 - ``parent``, ``parent_id``, ``parent_article_type``, ``parent_lang``: o
   documento (``<article>``, ``<sub-article>``, ``<response>``) a que o nó
   pertence;
@@ -116,6 +120,7 @@ def result(
         "sub_item": sub_item,
         "validation_type": validation_type,
         "response": "OK" if is_valid else error_level,
+        "error_level": error_level,
         "expected_value": expected,
         "got_value": obtained,
         "message": message,

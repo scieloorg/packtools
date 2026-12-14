@@ -5,11 +5,16 @@ from lxml import etree
 
 from packtools.sps.validation.file_name import (
     XMLFileNameValidation,
+    package_error_level,
     validate_package_file_names,
 )
 from packtools.sps.validation.xml_validations import validate_file_names
 from packtools.sps.validation.xml_validator import validate_xml_content
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from packtools.sps.validation.xml_validator_rules import group_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("file_name")
+LEVEL = RULES["file_name_error_level"]
 
 PROBLEM = (
     'The file name "{}" does not follow SPS: underscores, dots, en dashes, '
@@ -30,7 +35,7 @@ def article(body, sub_article=""):
 
 
 def validate(xmltree, params=None):
-    return list(XMLFileNameValidation(xmltree, params).validate())
+    return list(XMLFileNameValidation(xmltree, {**RULES, **(params or {})}).validate())
 
 
 def summary(results):
@@ -58,7 +63,7 @@ class XlinkHrefFileNameTest(unittest.TestCase):
     def test_underscore_is_critical(self):
         file_name = "0103-2003-resr-64-e305708n_gf1.jpg"
         result = validate(article(f'<graphic xlink:href="{file_name}"/>'))[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(LEVEL, result["response"])
         self.assertEqual(file_name, result["got_value"])
         self.assertEqual(2, result["line"])
         self.assertEqual("/article/body/graphic", result["xpath"])
@@ -90,7 +95,7 @@ class XlinkHrefFileNameTest(unittest.TestCase):
                 results = validate(article(f'<graphic xlink:href="{file_name}"/>'))
                 self.assertEqual(1, len(results))
                 result = results[0]
-                self.assertEqual("CRITICAL", result["response"])
+                self.assertEqual(LEVEL, result["response"])
                 self.assertEqual(file_name, result["got_value"])
                 self.assertEqual(
                     "Line 2: " + PROBLEM.format(file_name), result["message"]
@@ -106,7 +111,7 @@ class XlinkHrefFileNameTest(unittest.TestCase):
 
     def test_href_with_only_spaces_is_critical(self):
         results = validate(article('<graphic xlink:href="   "/>'))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(LEVEL, results[0]["response"])
         self.assertEqual("   ", results[0]["got_value"])
 
     def test_all_file_elements_are_checked(self):
@@ -121,7 +126,7 @@ class XlinkHrefFileNameTest(unittest.TestCase):
         body = "".join(f'<{name} xlink:href="a_{name}.pdf"/>' for name in tags)
         results = validate(article(body))
         self.assertEqual(tags, [result["item"] for result in results])
-        self.assertEqual({"CRITICAL"}, {result["response"] for result in results})
+        self.assertEqual({LEVEL}, {result["response"] for result in results})
 
     def test_graphic_inside_supplementary_material_is_checked_once(self):
         results = validate(article(
@@ -130,8 +135,8 @@ class XlinkHrefFileNameTest(unittest.TestCase):
         ))
         self.assertEqual(
             [
-                ("file name", "suppl_1.pdf", "CRITICAL"),
-                ("file name", "gf_1.jpg", "CRITICAL"),
+                ("file name", "suppl_1.pdf", LEVEL),
+                ("file name", "gf_1.jpg", LEVEL),
             ],
             summary(results),
         )
@@ -159,8 +164,8 @@ class XlinkHrefFileNameTest(unittest.TestCase):
                 ("folder name", "imagens", "OK"),
                 ("file name", "figura-1.jpg", "OK"),
                 ("file name", "figura-2.jpg", "OK"),
-                ("folder name", "pasta.errada", "CRITICAL"),
-                ("file name", "figura_3.jpg", "CRITICAL"),
+                ("folder name", "pasta.errada", LEVEL),
+                ("file name", "figura_3.jpg", LEVEL),
             ],
             summary(results),
         )
@@ -211,32 +216,33 @@ class XlinkHrefFileNameTest(unittest.TestCase):
 
     def test_default_rules_make_it_critical(self):
         xmltree = article('<graphic xlink:href="gf_1.jpg"/>')
-        results = list(validate_file_names(xmltree, get_default_rules()))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        results = list(validate_file_names(xmltree, all_rules()))
+        self.assertEqual(LEVEL, results[0]["response"])
 
     def test_file_name_group_in_xml_validator(self):
         xmltree = article('<graphic xlink:href="gf_1.jpg"/>')
         groups = {
             group["group"]: group["items"]
-            for group in validate_xml_content(xmltree, get_default_rules())
+            for group in validate_xml_content(xmltree, all_rules())
         }
         self.assertIn("file name", groups)
         self.assertEqual(
-            [("file name", "gf_1.jpg", "CRITICAL")], summary(groups["file name"])
+            [("file name", "gf_1.jpg", LEVEL)], summary(groups["file name"])
         )
 
 
 class PackageFileNamesTest(unittest.TestCase):
     def responses(self, paths, **kwargs):
+        kwargs.setdefault("error_level", LEVEL)
         return summary(validate_package_file_names(paths, **kwargs))
 
     def test_each_package_file_name_is_checked(self):
         self.assertEqual(
             [
-                ("file name", "0103-2003-resr-64-e 305708n.zip", "CRITICAL"),
+                ("file name", "0103-2003-resr-64-e 305708n.zip", LEVEL),
                 ("file name", "0103-2003-resr-64-e305708n.xml", "OK"),
                 ("file name", "0103-2003-resr-64-e305708n-pt.pdf", "OK"),
-                ("file name", "0103-2003-resr-64-e305708n_en.pdf", "CRITICAL"),
+                ("file name", "0103-2003-resr-64-e305708n_en.pdf", LEVEL),
             ],
             self.responses([
                 "0103-2003-resr-64-e 305708n.zip",
@@ -247,7 +253,7 @@ class PackageFileNamesTest(unittest.TestCase):
         )
 
     def test_package_result_has_no_xml_node(self):
-        result = next(validate_package_file_names(["0103-2003-resr-64-e 305708n.zip"]))
+        result = next(validate_package_file_names(["0103-2003-resr-64-e 305708n.zip"], LEVEL))
         self.assertEqual(
             {
                 "title": "file name",
@@ -258,7 +264,8 @@ class PackageFileNamesTest(unittest.TestCase):
                 "item": "package",
                 "sub_item": None,
                 "validation_type": "format",
-                "response": "CRITICAL",
+                "response": LEVEL,
+                "error_level": LEVEL,
                 "expected_value": (
                     "file name with only letters without accents, numbers and hyphens"
                 ),
@@ -277,7 +284,7 @@ class PackageFileNamesTest(unittest.TestCase):
         )
 
     def test_valid_package_file_name(self):
-        result = next(validate_package_file_names(["artigo.xml"]))
+        result = next(validate_package_file_names(["artigo.xml"], LEVEL))
         self.assertEqual("OK", result["response"])
         self.assertEqual(
             "Got artigo.xml, expected file name with only letters without "
@@ -289,10 +296,10 @@ class PackageFileNamesTest(unittest.TestCase):
     def test_folders_in_the_path_are_checked_once(self):
         self.assertEqual(
             [
-                ("folder name", "pasta_errada", "CRITICAL"),
+                ("folder name", "pasta_errada", LEVEL),
                 ("file name", "artigo.xml", "OK"),
                 ("file name", "artigo.pdf", "OK"),
-                ("folder name", "pasta errada", "CRITICAL"),
+                ("folder name", "pasta errada", LEVEL),
                 ("file name", "artigo.pdf", "OK"),
             ],
             self.responses([
@@ -304,20 +311,20 @@ class PackageFileNamesTest(unittest.TestCase):
 
     def test_dot_is_not_allowed_in_folder_name(self):
         self.assertEqual(
-            [("folder name", "pasta.errada", "CRITICAL")],
+            [("folder name", "pasta.errada", LEVEL)],
             self.responses(["pasta.errada/"]),
         )
         self.assertEqual(
             [
                 ("folder name", "pasta-certa", "OK"),
-                ("folder name", "sub.pasta", "CRITICAL"),
+                ("folder name", "sub.pasta", LEVEL),
             ],
             self.responses(["pasta-certa/sub.pasta/"]),
         )
 
     def test_dot_at_the_end_of_a_file_name_is_not_allowed(self):
         self.assertEqual(
-            [("file name", "artigo.", "CRITICAL")],
+            [("file name", "artigo.", LEVEL)],
             self.responses(["artigo."]),
         )
 
@@ -328,7 +335,7 @@ class PackageFileNamesTest(unittest.TestCase):
         )
 
     def test_folder_message_and_advice(self):
-        result = next(validate_package_file_names(["pasta errada/"]))
+        result = next(validate_package_file_names(["pasta errada/"], LEVEL))
         self.assertEqual(FOLDER_PROBLEM.format("pasta errada"), result["message"])
         self.assertEqual(
             'Rename "pasta errada" using only letters without accents, numbers '
@@ -348,15 +355,16 @@ class PackageFileNamesTest(unittest.TestCase):
         rules = {"file_name_rules": {"file_name_error_level": "WARNING"}}
         with patch(
             "packtools.sps.validation.file_name.get_group_rules", return_value=rules
-        ) as get_group_rules:
+        ) as rules_of_group:
             self.assertEqual(
-                [("file name", "a_b.xml", "WARNING")], self.responses(["a_b.xml"])
+                [("file name", "a_b.xml", "WARNING")],
+                summary(validate_package_file_names(["a_b.xml"])),
             )
-        get_group_rules.assert_called_with("file_name")
+        rules_of_group.assert_called_with("file_name")
 
     def test_default_error_level_is_the_json_one(self):
         self.assertEqual(
-            [("file name", "a_b.xml", "CRITICAL")], self.responses(["a_b.xml"])
+            group_rules("file_name")["file_name_error_level"], package_error_level()
         )
 
 

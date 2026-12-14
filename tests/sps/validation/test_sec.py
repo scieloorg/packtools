@@ -4,10 +4,9 @@ from lxml import etree
 
 from packtools.sps.validation.sec import XMLSecValidation
 from packtools.sps.validation.xml_validations import validate_secs
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
 
-
-RULES = get_default_rules()["sec_rules"]
+RULES = rules_for("sec")
 
 
 def validate(body="", back="", front="", sub_articles="", rules=None):
@@ -19,7 +18,7 @@ def validate(body="", back="", front="", sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(XMLSecValidation(etree.fromstring(xml), rules or RULES).validate())
+    return list(XMLSecValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -50,7 +49,7 @@ class SecTitleTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("sec title", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["title_error_level"], result["response"])
         self.assertEqual("/article/body/sec", result["xpath"])
         self.assertEqual(3, result["line"])
         self.assertEqual(
@@ -78,7 +77,7 @@ class SecTypeTest(unittest.TestCase):
     def test_invalid_value(self):
         results = problems(validate('<sec sec-type="method"><title>M</title><p>T</p></sec>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["sec_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <sec sec-type="method">, the value "method" of @sec-type is not allowed',
             results[0]["message"],
@@ -98,7 +97,7 @@ class SecTypeTest(unittest.TestCase):
     def test_combined_with_wrong_separator(self):
         results = problems(validate('<sec sec-type="materials, methods"><title>M</title><p>T</p></sec>'))
         self.assertEqual(["sec type combined format"], [r["title"] for r in results])
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["combined_format_error_level"], results[0]["response"])
         self.assertEqual(
             'Separate the types with "|", without spaces: sec-type="materials|methods"',
             results[0]["advice"],
@@ -118,7 +117,7 @@ class SecTypeTest(unittest.TestCase):
     def test_transcript_without_id(self):
         results = problems(validate('<sec sec-type="transcript"><title>T</title><p>T</p></sec>'))
         self.assertEqual(["transcript id"], [r["title"] for r in results])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["transcript_id_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <sec sec-type="transcript"> is a transcript and does not have the attribute '
             "@id, which allows <xref> to refer to it",
@@ -139,7 +138,7 @@ class SecContentTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("sec content", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["content_error_level"], result["response"])
         self.assertEqual(3, result["line"])
         self.assertEqual("/article/body/sec", result["xpath"])
         self.assertEqual(
@@ -244,7 +243,7 @@ class SecSupplementaryMaterialContentTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("supplementary material sec content", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["content_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual("/article/back/sec", result["xpath"])
         self.assertEqual(
@@ -295,9 +294,9 @@ class SecSupplementaryMaterialContentTest(unittest.TestCase):
         results = problems(XMLSecValidation(etree.fromstring(xml), RULES).validate())
         self.assertEqual(
             [
-                ("sec content", "WARNING", 3, "/article/body/sec"),
-                ("supplementary material sec content", "WARNING", 6, "/article/back/sec[1]"),
-                ("supplementary material sec content", "WARNING", 10, "/article/back/sec[2]"),
+                ("sec content", RULES["content_error_level"], 3, "/article/body/sec"),
+                ("supplementary material sec content", RULES["content_error_level"], 6, "/article/back/sec[1]"),
+                ("supplementary material sec content", RULES["content_error_level"], 10, "/article/back/sec[2]"),
             ],
             [(r["title"], r["response"], r["line"], r["xpath"]) for r in results],
         )
@@ -354,15 +353,15 @@ class ValidateSecsTest(unittest.TestCase):
             '<sec sec-type="methods"><title>Methods</title><p>Text.</p></sec>'
             "</body></article>"
         )
-        results = list(validate_secs(xml, get_default_rules()))
+        results = list(validate_secs(xml, all_rules()))
         self.assertEqual([], problems(results))
         self.assertNotIn("data availability section", [r["title"] for r in results])
 
     def test_rules_received_are_not_changed(self):
-        rules = {"title_error_level": "ERROR"}
+        rules = {"title_error_level": "WARNING"}
         validator = XMLSecValidation(etree.fromstring("<article/>"), rules)
-        self.assertEqual({"title_error_level": "ERROR"}, rules)
-        self.assertEqual("ERROR", validator.params["title_error_level"])
+        self.assertEqual({"title_error_level": "WARNING"}, rules)
+        self.assertEqual("WARNING", validator.params["title_error_level"])
 
 
 if __name__ == "__main__":

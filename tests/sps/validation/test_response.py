@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.response import ResponseValidation, validate_response
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("response")
 
 
 VALID = (
@@ -21,7 +24,7 @@ def validate(responses, sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(ResponseValidation(etree.fromstring(xml), rules).validate())
+    return list(ResponseValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -65,7 +68,7 @@ class ResponseAttributesTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["response_type_presence_error_level"], result["response"])
         self.assertEqual("@response-type", result["sub_item"])
         self.assertEqual(
             'Line 3: <response xml:lang="en" id="r1"> does not have the attribute @response-type',
@@ -81,7 +84,7 @@ class ResponseAttributesTest(unittest.TestCase):
         results = problems(validate(VALID.replace('"reply"', '"addendum"')))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["response_type_value_error_level"], result["response"])
         self.assertEqual("addendum", result["got_value"])
         self.assertEqual(["reply"], result["expected_value"])
         self.assertEqual(
@@ -97,7 +100,7 @@ class ResponseAttributesTest(unittest.TestCase):
     def test_missing_xml_lang(self):
         results = problems(validate(VALID.replace(' xml:lang="en"', "")))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["xml_lang_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <response response-type="reply" id="r1"> does not have the attribute @xml:lang',
             results[0]["message"],
@@ -111,7 +114,7 @@ class ResponseAttributesTest(unittest.TestCase):
     def test_missing_id(self):
         results = problems(validate(VALID.replace(' id="r1"', "")))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["id_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Add the attribute @id to <response response-type="reply" xml:lang="en">. '
             'Example: <response id="r1">',
@@ -122,10 +125,10 @@ class ResponseAttributesTest(unittest.TestCase):
         results = problems(
             validate(
                 '<response xml:lang="en" id="r1"><front-stub/><body/></response>',
-                rules={"response_type_presence_error_level": "ERROR"},
+                rules={"response_type_presence_error_level": "WARNING"},
             )
         )
-        self.assertEqual(["ERROR"], [r["response"] for r in results])
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
 
 
 class ResponseChildrenTest(unittest.TestCase):
@@ -138,7 +141,7 @@ class ResponseChildrenTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["front_stub_presence_error_level"], result["response"])
         self.assertEqual("<front-stub>", result["title"])
         self.assertEqual("/article/response", result["xpath"])
         self.assertEqual(
@@ -159,7 +162,7 @@ class ResponseChildrenTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["body_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Add <body> inside <response response-type="reply" xml:lang="en" id="r1">, '
             "with the text of the response",
@@ -196,7 +199,7 @@ class ResponseIdUniquenessTest(unittest.TestCase):
         )
         self.assertEqual(2, len(results))
         first, second = results
-        self.assertEqual("ERROR", first["response"])
+        self.assertEqual(RULES["id_uniqueness_error_level"], first["response"])
         self.assertEqual("uniqueness", first["validation_type"])
         self.assertEqual("/article/response", first["xpath"])
         self.assertEqual("/article/sub-article/response", second["xpath"])
@@ -259,10 +262,17 @@ class ResponseSubArticleTest(unittest.TestCase):
 class ValidateResponseFunctionTest(unittest.TestCase):
     def test_partial_rules_are_merged_with_defaults(self):
         node = etree.fromstring('<response response-type="reply" xml:lang="en" id="r1"/>')
-        rules = {"body_presence_error_level": "ERROR"}
+        rules = {
+            "front_stub_presence_error_level": RULES["front_stub_presence_error_level"],
+            "body_presence_error_level": "WARNING",
+        }
+        expected = dict(rules)
         results = problems(list(validate_response(node, rules)))
-        self.assertEqual(["WARNING", "ERROR"], [r["response"] for r in results])
-        self.assertEqual({"body_presence_error_level": "ERROR"}, rules)
+        self.assertEqual(
+            [RULES["front_stub_presence_error_level"], "WARNING"],
+            [r["response"] for r in results],
+        )
+        self.assertEqual(expected, rules)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,9 @@ from packtools.sps.validation.front_articlemeta_issue import (
     issue_number_and_supplement,
     parse_issue_value,
 )
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("front_articlemeta_issue")
 
 
 def xml(meta, sub_articles=""):
@@ -25,7 +27,7 @@ def xml(meta, sub_articles=""):
 
 
 def validate(meta, params=None, sub_articles=""):
-    results = IssueValidation(xml(meta, sub_articles), params).validate()
+    results = IssueValidation(xml(meta, sub_articles), {**RULES, **(params or {})}).validate()
     return [r for r in results if r]
 
 
@@ -83,7 +85,7 @@ class VolumeTest(unittest.TestCase):
 
     def test_leading_zero(self):
         result = by_title(validate("<volume>012</volume>"), "issue volume format")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["volume_format_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/volume", result["xpath"])
         self.assertEqual(4, result["line"])
         self.assertEqual("article", result["parent"])
@@ -94,7 +96,7 @@ class VolumeTest(unittest.TestCase):
 
     def test_zero(self):
         result = by_title(validate("<volume>0</volume>"), "issue volume format")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["volume_format_error_level"], result["response"])
         self.assertEqual(
             'Replace "0" with the volume number. Zero is not a valid volume',
             result["advice"],
@@ -102,7 +104,7 @@ class VolumeTest(unittest.TestCase):
 
     def test_punctuation(self):
         result = by_title(validate("<volume>v. 12</volume>"), "issue volume format")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["volume_format_error_level"], result["response"])
         self.assertEqual(
             'Line 4: The content "v. 12" of <volume> has characters other than letters and numbers',
             result["message"],
@@ -130,7 +132,7 @@ class IssueTest(unittest.TestCase):
         results = [r for r in validate("<issue>Suppl. 1</issue>") if r["response"] != "OK"]
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["issue_format_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/issue", result["xpath"])
         self.assertEqual(
             'Line 4: The content "Suppl. 1" of <issue> does not follow the SPS format',
@@ -154,7 +156,8 @@ class IssueTest(unittest.TestCase):
         for issue, expected in cases.items():
             with self.subTest(issue=issue):
                 result = self.issue_result(issue)
-                self.assertEqual("CRITICAL", result["response"])
+                level = "number" if issue in ("04", "04A") else "issue"
+                self.assertEqual(RULES[f"{level}_format_error_level"], result["response"])
                 self.assertEqual(expected, result["expected_value"])
                 self.assertEqual(f'Replace "{issue}" with "{expected}"', result["advice"])
 
@@ -163,7 +166,7 @@ class IssueTest(unittest.TestCase):
         for issue, expected in cases.items():
             with self.subTest(issue=issue):
                 result = self.issue_result(issue)
-                self.assertEqual("CRITICAL", result["response"])
+                self.assertEqual(RULES["issue_format_error_level"], result["response"])
                 self.assertEqual(
                     "Line 4: <issue> does not have the number of the supplement or special issue",
                     result["message"],
@@ -176,7 +179,7 @@ class IssueTest(unittest.TestCase):
 
     def test_number_with_special_issue(self):
         result = self.issue_result("4 spe1")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["issue_format_error_level"], result["response"])
         self.assertEqual(
             'Line 4: The content "4 spe1" of <issue> has the issue number 4 together '
             "with a special issue, which SPS does not provide for",
@@ -188,7 +191,7 @@ class IssueTest(unittest.TestCase):
 
     def test_zero(self):
         result = self.issue_result("0")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["number_format_error_level"], result["response"])
         self.assertEqual(
             'Replace "0" with the issue number. If the document has no issue number, remove <issue>',
             result["advice"],
@@ -203,7 +206,7 @@ class IssueTest(unittest.TestCase):
         for issue in ("6-5", "5-5", "5-8", "0-1", "05-06", "5/6", "5 - 6", "5-6 suppl 1"):
             with self.subTest(issue=issue):
                 result = self.issue_result(issue)
-                self.assertEqual("CRITICAL", result["response"])
+                self.assertEqual(RULES["issue_format_error_level"], result["response"])
                 self.assertEqual(
                     f'Line 4: The content "{issue}" of <issue> is not an issue number, '
                     "supplement or special issue in the SPS format",
@@ -212,7 +215,7 @@ class IssueTest(unittest.TestCase):
 
     def test_unrecognized(self):
         result = self.issue_result("4/5")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["issue_format_error_level"], result["response"])
         self.assertEqual(
             'Line 4: The content "4/5" of <issue> is not an issue number, supplement '
             "or special issue in the SPS format",
@@ -233,7 +236,7 @@ class IssueTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["issue_element_uniqueness_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/issue[2]", result["xpath"])
         self.assertEqual(5, result["line"])
         self.assertEqual(
@@ -247,7 +250,7 @@ class IssueTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["no_supplement_element_error_level"], result["response"])
         self.assertEqual("Line 5: <supplement> is not allowed in <article-meta>", result["message"])
         self.assertEqual(
             "Remove <supplement> from <article-meta> and identify the supplement in <issue>. "
@@ -269,7 +272,7 @@ class MaxLengthTest(unittest.TestCase):
         long = "1" * 33
         results = by_title(validate(f"<volume>{long}</volume>"), "max length")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["crossref_max_length_error_level"], results[0]["response"])
         self.assertEqual(
             "Line 4: <volume> has 33 characters, but Crossref accepts at most 32",
             results[0]["message"],
@@ -316,7 +319,7 @@ class RegisteredIssueTest(unittest.TestCase):
 
     def test_not_registered(self):
         result = self.registered("<volume>56</volume>\n<issue>6</issue>")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["expected_issues_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta/issue", result["xpath"])
         self.assertEqual(
             "/article/front/article-meta/volume", result["related"][0]["xpath"]
@@ -357,14 +360,14 @@ class RegisteredIssueLeadingZeroTest(unittest.TestCase):
             "</article-meta>\n</front>\n</article>"
         )
         params = {"journal_data": {"issues": [{"volume": "78", "number": number, "supplement": None}]}}
-        return [r for r in IssueValidation(tree, params).validate() if r]
+        return [r for r in IssueValidation(tree, {**RULES, **params}).validate() if r]
 
     def test_leading_zero_in_xml_and_in_registered_issue(self):
         results = self.validate("01", "01")
         registered = by_title(results, "registered issue")
         self.assertEqual(["OK"], [r["response"] for r in registered])
         issue_format = by_title(results, "issue format")
-        self.assertEqual("CRITICAL", issue_format[0]["response"])
+        self.assertEqual(RULES["number_format_error_level"], issue_format[0]["response"])
         self.assertEqual(5, issue_format[0]["line"])
         self.assertEqual(
             'Line 5: The content "01" of <issue> does not follow the SPS format',
@@ -380,7 +383,7 @@ class RegisteredIssueLeadingZeroTest(unittest.TestCase):
 
     def test_other_number_is_not_registered(self):
         registered = by_title(self.validate("02", "01"), "registered issue")
-        self.assertEqual("CRITICAL", registered[0]["response"])
+        self.assertEqual(RULES["expected_issues_error_level"], registered[0]["response"])
         self.assertEqual(
             "Line 5: The issue identified by <volume> and <issue> (volume 78, number 2) "
             "is not registered for this journal",
@@ -395,7 +398,7 @@ class RegisteredIssueLeadingZeroTest(unittest.TestCase):
 
 class PaginationTest(unittest.TestCase):
     def validate(self, meta, params=None):
-        return PaginationValidation(xml(meta), params).validate()
+        return PaginationValidation(xml(meta), {**RULES, **(params or {})}).validate()
 
     def test_valid(self):
         for meta in (
@@ -408,7 +411,7 @@ class PaginationTest(unittest.TestCase):
 
     def test_without_pagination(self):
         result = self.validate("<volume>1</volume><issue>2</issue>")
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["pagination_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(
             "Line 3: <article-meta> has neither <elocation-id> nor <fpage> and <lpage>",
@@ -427,7 +430,7 @@ class PaginationTest(unittest.TestCase):
 
 class XMLValidationsTest(unittest.TestCase):
     def test_validate_bibliographic_strip(self):
-        params = get_default_rules()
+        params = all_rules()
         params["journal_data"] = {"issues": [{"volume": "1", "number": "2"}]}
         tree = xml("<volume>1</volume><issue>2</issue><fpage>1</fpage><lpage>2</lpage>")
         results = [r for r in xml_validations.validate_bibliographic_strip(tree, params) if r]

@@ -5,6 +5,9 @@ from lxml import etree
 
 from packtools.sps.validation.article_doi import ArticleDoiValidation
 from packtools.sps.validation.xml_validations import validate_article_ids
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("article_doi")
 
 
 ARTICLE_META = (
@@ -34,7 +37,11 @@ def xmltree(article_meta=ARTICLE_META, sub_articles=""):
 
 
 def validate(article_meta=ARTICLE_META, sub_articles="", rules=None):
-    return list(ArticleDoiValidation(xmltree(article_meta, sub_articles), rules).validate())
+    return list(
+        ArticleDoiValidation(
+            xmltree(article_meta, sub_articles), {**RULES, **(rules or {})}
+        ).validate()
+    )
 
 
 def problems(results):
@@ -51,7 +58,7 @@ class DoiPresenceTest(unittest.TestCase):
         results = problems(validate("<title-group/>"))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(
             'Line 2: <article-meta> does not have the DOI (<article-id pub-id-type="doi">)',
@@ -78,8 +85,8 @@ class DoiPresenceTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        # padrão WARNING (decisão da usuária no #1590), configurável
-        self.assertEqual("WARNING", result["response"])
+        # nível próprio da tradução (decisão da usuária no #1590), configurável
+        self.assertEqual(RULES["translation_doi_presence_error_level"], result["response"])
         self.assertEqual("/article/sub-article/front-stub", result["xpath"])
         self.assertEqual(6, result["line"])
         self.assertEqual("sub-article", result["parent"])
@@ -149,7 +156,7 @@ class DoiPresenceTest(unittest.TestCase):
             "  </sub-article>\n"
             "</article>"
         )
-        results = list(ArticleDoiValidation(tree).validate())
+        results = list(ArticleDoiValidation(tree, RULES).validate())
         self.assertEqual([], problems(results))
         self.assertEqual(["DOI", "DOI format"], [r["title"] for r in results])
         self.assertEqual(["article", "article"], [r["parent"] for r in results])
@@ -172,10 +179,10 @@ class DoiPresenceTest(unittest.TestCase):
             "</article-meta></front>\n"
             "</article>"
         )
-        results = problems(ArticleDoiValidation(tree).validate())
+        results = problems(ArticleDoiValidation(tree, RULES).validate())
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(2, result["line"])
         self.assertEqual("reviewer-report", result["parent_article_type"])
@@ -299,7 +306,7 @@ class DoiRegisteredTest(unittest.TestCase):
         results = problems(validate(rules={"doi_api_get": get_data}))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["registered_doi_error_level"], result["response"])
         self.assertEqual(
             'Line 3: The DOI "10.1590/main" of <article-id pub-id-type="doi"> is registered for '
             'another document: "Outro" (Souza, Rui)',
@@ -312,9 +319,10 @@ class DoiRegisteredTest(unittest.TestCase):
         )
 
     def test_unable_to_check(self):
-        results = problems(validate(rules={"doi_api_get": lambda data: {"exception_msg": "timeout"}}))
+        get_data = lambda data: {"exception_msg": "timeout"}
+        results = problems(validate(rules={"doi_api_get": get_data}))
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["unchecked_registered_doi_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: It was not possible to check whether the DOI "10.1590/main" of '
             '<article-id pub-id-type="doi"> is registered',

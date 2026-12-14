@@ -1,7 +1,7 @@
 {
     "graphical_abstract_rules": {
         "kwd_error_level": "CRITICAL",
-        "title_error_level": "WARNING",
+        "title_error_level": "INFO",
         "graphic_error_level": "CRITICAL",
         "absence_error_level": "WARNING",
         "article_type_accepts": [

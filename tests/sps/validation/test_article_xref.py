@@ -4,7 +4,9 @@ from lxml import etree
 
 from packtools.sps.validation.article_xref import ArticleXrefValidation
 from packtools.sps.validation.xml_validations import validate_id_and_rid_match
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("xref")
 
 
 def article(body="", back="", front="", sub_articles="", article_type="research-article"):
@@ -23,7 +25,7 @@ CITE = '<p><xref ref-type="bibr" rid="B1">1</xref></p>'
 
 
 def validate(*args, params=None, **kwargs):
-    return list(ArticleXrefValidation(article(*args, **kwargs), params).validate())
+    return list(ArticleXrefValidation(article(*args, **kwargs), {**RULES, **(params or {})}).validate())
 
 
 def problems(results):
@@ -57,7 +59,7 @@ class XrefTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("xref @rid", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["rid_presence_error_level"], result["response"])
         self.assertEqual("/article/body/p[1]/xref", result["xpath"])
         self.assertEqual(3, result["line"])
         self.assertEqual(
@@ -74,7 +76,7 @@ class XrefTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("xref @rid", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["rid_presence_error_level"], result["response"])
         self.assertEqual(3, result["line"])
         self.assertEqual(
             'Line 3: <xref ref-type="bibr" rid=""> has the attribute @rid with no value',
@@ -89,12 +91,12 @@ class XrefTest(unittest.TestCase):
     def test_missing_ref_type(self):
         results = problems(validate('<p><xref rid="B1">1</xref></p>' + CITE, REF))
         self.assertEqual(["xref @ref-type"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["ref_type_presence_error_level"], results[0]["response"])
 
     def test_invalid_ref_type(self):
         results = problems(validate('<p><xref ref-type="figure" rid="B1">1</xref></p>' + CITE, REF))
         self.assertEqual(["xref @ref-type value"], [r["title"] for r in results])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["ref_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <xref ref-type="figure" rid="B1">, the value "figure" of @ref-type is not allowed',
             results[0]["message"],
@@ -108,7 +110,7 @@ class XrefTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("xref @rid id correspondence", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["xref_rid_error_level"], result["response"])
         self.assertEqual([], result["related"])
         self.assertEqual(
             'Line 3: <xref ref-type="fig" rid="f9"> refers to "f9", but there is no element with id="f9"',
@@ -165,7 +167,7 @@ class BibrPresenceTest(unittest.TestCase):
         results = titled(validate("<p>Text.</p>"), "xref @ref-type bibr")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["bibr_presence_error_level"], result["response"])
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(
             'Line 1: <article article-type="research-article" xml:lang="en"> has no '
@@ -233,7 +235,7 @@ class CitedElementsTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("<fig> is linked to <xref>", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["element_id_error_level"], result["response"])
         self.assertEqual("/article/body/fig", result["xpath"])
         self.assertEqual(4, result["line"])
         self.assertEqual(
@@ -277,7 +279,7 @@ class CitedElementsTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         self.assertEqual("<sec> is linked to <xref>", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["attrib_name_and_value_requires_xref_error_level"], results[0]["response"])
         self.assertIn('<xref ref-type="sec" rid="s1">', results[0]["advice"])
 
     def test_element_must_be_cited_in_its_own_document(self):
@@ -314,7 +316,7 @@ class CitedElementsTest(unittest.TestCase):
         )
         refs_results = titled(results, "<ref> is linked to <xref>")
         self.assertEqual(
-            [('<ref id="B1">', "OK"), ('<ref id="B21">', "OK"), ('<ref id="B28">', "ERROR")],
+            [('<ref id="B1">', "OK"), ('<ref id="B21">', "OK"), ('<ref id="B28">', RULES["element_id_error_level"])],
             [(r["xml"], r["response"]) for r in refs_results],
         )
         b21 = refs_results[1]
@@ -363,7 +365,7 @@ class CitedElementsTest(unittest.TestCase):
 
 class ValidateIdAndRidMatchTest(unittest.TestCase):
     def test_default_rules(self):
-        params = get_default_rules()
+        params = all_rules()
         xml = article(CITE + '<fig id="f1"/>', REF, front='<author-notes><corresp id="c1">a</corresp></author-notes>')
         results = problems(validate_id_and_rid_match(xml, params))
         self.assertEqual(['<fig id="f1">'], [r["xml"] for r in results])

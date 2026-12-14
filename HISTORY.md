@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+* Revisão da criticidade das validações (planilha de revisão dos analistas de
+  qualidade, com estes critérios: lista fixa de valores é CRITICAL, salvo
+  listas de pouco efeito; elemento opcional ausente é INFO; acessibilidade é
+  IGNORED). Os níveis revisados ficam só nos arquivos
+  `validation_rules/*_rules.json`, que sobrescrevem os `DEFAULT_RULES` dos
+  módulos (estes não mudam).
+* Níveis não reportados, configuráveis: `xml_validator.get_validation_results`
+  deixa de fora os resultados (inclusive `OK`) cujo nível está em
+  `error_level_rules.unreported_error_levels`, vindo de `params` ou, se ausente,
+  de `error_level_rules.json` (hoje `["IGNORED"]`). As classes de validação
+  continuam devolvendo tudo. Cada resultado ganha a chave `error_level`, o
+  nível configurado, mesmo quando `response` é `OK`. `IGNORED` é usado nas
+  validações de acessibilidade (ausência de `<alt-text>`, `<long-desc>`,
+  transcrição, texto descritivo de link...), nas de `<product>` e nas excluídas
+  (prefixo de `@id` de fórmula, `fn-type="con"`, semelhança entre tipo de
+  documento e seção, resumo em tipo que não o espera, consulta de ORCID
+  registrado, DOI cuja consulta falhou). Para voltar a validar, basta trocar o
+  nível no JSON.
+* Os testes leem o nível esperado dos JSON (`tests/sps/validation/rules_for_tests.py`):
+  mudar a criticidade não exige mudar os testes.
+* `author_notes_rules["fn_type_presence_error_level"]` (ERROR): `@fn-type`
+  ausente em `<author-notes>`; valor fora da lista continua em
+  `fn_type_error_level` (CRITICAL).
 * Validações (`packtools.sps.validation`) refatoradas para validar direto na
   árvore XML, sem `packtools.sps.models` (épico #1535). Cada resultado ganha
   `xpath`, `line`, `xml` e `related`, e as mensagens trazem a linha, o problema
