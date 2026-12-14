@@ -4,6 +4,7 @@ from datetime import date
 from lxml import etree
 
 from packtools.sps.validation.history import HistoryValidation, get_rules
+from packtools.sps.validation.xml_validator_rules import get_group_rules
 
 PUB = '<pub-date publication-format="electronic" date-type="pub"><day>15</day><month>06</month><year>2024</year></pub-date>'
 
@@ -135,10 +136,43 @@ class RequiredDatesTest(unittest.TestCase):
         self.assertEqual("/article/front/article-meta", results[0]["xpath"])
 
     def test_exempt_article_types_have_no_result(self):
-        for article_type in ("correction", "retraction", "addendum", "expression-of-concern"):
+        for article_type in (
+            "correction", "retraction", "partial-retraction", "addendum",
+            "expression-of-concern", "editorial", "letter", "article-commentary",
+            "reply", "clinical-instruction", "obituary", "other",
+        ):
             with self.subTest(article_type=article_type):
                 results = validate(xml("", article_type=article_type))
                 self.assertEqual([], [r for r in results if r["title"].startswith("required date")])
+
+    def test_exempt_article_types_from_json_rules(self):
+        params = get_group_rules("history_dates")["history_dates_rules"]
+        for article_type in (
+            "editorial", "letter", "article-commentary", "reply",
+            "clinical-instruction", "obituary", "other",
+        ):
+            with self.subTest(article_type=article_type):
+                results = validate(xml("", article_type=article_type), params)
+                self.assertEqual([], [r for r in results if r["title"].startswith("required date")])
+
+    def test_research_article_without_history_is_still_critical(self):
+        params = get_group_rules("history_dates")["history_dates_rules"]
+        results = problems(validate(xml(""), params), "required date")
+        self.assertEqual(
+            [("required date: received", "CRITICAL"), ("required date: accepted", "CRITICAL")],
+            [(r["title"], r["response"]) for r in results],
+        )
+
+    def test_exempt_sub_article_without_history(self):
+        sub = '<sub-article article-type="reply" id="s1" xml:lang="en"><front-stub/></sub-article>'
+        results = validate(xml(sub_articles=sub))
+        self.assertEqual([], problems(results, "required date"))
+
+    def test_exempt_dates_are_still_validated_when_present(self):
+        history = "<history>" + d("received", month="13") + "</history>"
+        results = problems(validate(xml(history, article_type="editorial")))
+        self.assertTrue(results)
+        self.assertEqual([], problems(results, "required date"))
 
     def test_required_by_article_type(self):
         results = problems(validate(xml("<history/>", article_type="reviewer-report")))
@@ -192,13 +226,13 @@ class RequiredDatesTest(unittest.TestCase):
         sub = (
             '<sub-article article-type="reviewer-report" id="s1" xml:lang="en"><front-stub>'
             "<history>" + d("reviewer-report-received") + "</history></front-stub>"
-            '<sub-article article-type="reply" id="s2" xml:lang="en"><front-stub>'
+            '<sub-article article-type="translation" id="s2" xml:lang="pt"><front-stub>'
             "<history>" + d("received") + "</history></front-stub></sub-article>"
             "</sub-article>"
         )
         results = problems(validate(xml(sub_articles=sub)))
         self.assertEqual(
-            [("sub-article", "s2", "required date: accepted")],
+            [("sub-article", "s2", "required date: reviewer-report-received")],
             [(r["parent"], r["parent_id"], r["title"]) for r in results],
         )
 
