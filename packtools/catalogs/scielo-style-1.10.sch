@@ -304,14 +304,14 @@ code for more information.
     <active pattern="role_content-type-values"/>
   </phase>
 
-  <phase id="phase.referee-report">
-    <active pattern="referee-report_mandatory_elements"/>
-    <active pattern="referee-report_related-object_href_notempty"/>
-    <active pattern="referee-report_role_specific-use_values"/>
+  <phase id="phase.reviewer-report">
+    <active pattern="reviewer-report_mandatory_elements"/>
+    <active pattern="reviewer-report_related-article_attributes"/>
+    <active pattern="reviewer-report_role_specific-use_values"/>
   </phase>
 
-  <phase id="phase.referee-report_sub-article">
-    <active pattern="referee-report_role_specific-use_values"/>
+  <phase id="phase.reviewer-report_sub-article">
+    <active pattern="reviewer-report_role_specific-use_values"/>
   </phase>
 
   <!--
@@ -754,7 +754,9 @@ code for more information.
                     @date-type = 'retracted' or
                     @date-type = 'rev-request' or
                     @date-type = 'rev-recd' or
-                    @date-type = 'referee-report-received'">
+                    @date-type = 'expression-of-concern' or
+                    @date-type = 'resubmitted' or
+                    @date-type = 'reviewer-report-received'">
         Element 'date', attribute date-type: Invalid value "<value-of select="@date-type"/>".
       </assert>
     </rule>
@@ -1082,6 +1084,7 @@ code for more information.
     <rule context="article/back/fn-group/fn[@fn-type]">
       <assert test="@fn-type = 'abbr' or
                     @fn-type = 'com' or 
+                    @fn-type = 'data-availability' or
                     @fn-type = 'financial-disclosure' or
                     @fn-type = 'supported-by' or
                     @fn-type = 'presented-at' or
@@ -1091,9 +1094,10 @@ code for more information.
       </assert>
     </rule>
     <rule context="article/front/article-meta/author-notes/fn[@fn-type]">
-      <assert test="@fn-type = 'author' or
+      <assert test="@fn-type = 'abbr' or
+                    @fn-type = 'author' or
                     @fn-type = 'con' or
-                    @fn-type = 'conflict' or
+                    @fn-type = 'coi-statement' or
                     @fn-type = 'corresp' or
                     @fn-type = 'current-aff' or
                     @fn-type = 'deceased' or
@@ -1214,7 +1218,9 @@ code for more information.
             @article-type = 'dissertation' or
             @article-type = 'translation' or
             @article-type = 'data-article' or
-            @article-type = 'referee-report'">
+            @article-type = 'reviewer-report' or
+            @article-type = 'expression-of-concern' or
+            @article-type = 'clinical-instruction'">
         Element 'article', attribute article-type: Invalid value '<value-of select="@article-type"/>'.
       </assert>
     </rule>
@@ -1444,7 +1450,8 @@ code for more information.
                     @article-type = 'letter' or 
                     @article-type = 'reply' or 
                     @article-type = 'translation' or
-                    @article-type = 'referee-report'">
+                    @article-type = 'reviewer-report' or
+                    @article-type = 'article-commentary'">
         Element 'sub-article', attribute article-type: Invalid value '<value-of select="@article-type"/>'.
       </assert>
     </rule>
@@ -1541,10 +1548,21 @@ code for more information.
 
     <rule context="//related-article[@related-article-type]">
       <assert test="@related-article-type = 'corrected-article' or 
-                    @related-article-type = 'commentary-article' or
-                    @related-article-type = 'letter' or
+                    @related-article-type = 'correction-forward' or
+                    @related-article-type = 'retracted-article' or
+                    @related-article-type = 'retraction-forward' or
                     @related-article-type = 'partial-retraction' or
-                    @related-article-type = 'retracted-article'">
+                    @related-article-type = 'addended-article' or
+                    @related-article-type = 'addendum' or
+                    @related-article-type = 'expression-of-concern' or
+                    @related-article-type = 'object-of-concern' or
+                    @related-article-type = 'commentary-article' or
+                    @related-article-type = 'commentary' or
+                    @related-article-type = 'letter' or
+                    @related-article-type = 'reply' or
+                    @related-article-type = 'reviewed-article' or
+                    @related-article-type = 'reviewer-report' or
+                    @related-article-type = 'preprint'">
         Element 'related-article', attribute related-article-type: Invalid value '<value-of select="@related-article-type"/>'.
       </assert>
     </rule>
@@ -1749,54 +1767,66 @@ code for more information.
     </title>
 
     <rule context="article/front/article-meta/related-article[@ext-link-type]">
-      <assert test="@ext-link-type = 'doi'">
+      <assert test="@ext-link-type = 'doi' or
+                    (@ext-link-type = 'uri' and
+                     (@related-article-type = 'reviewer-report' or
+                      @related-article-type = 'preprint'))">
         Element 'related-article', attribute ext-link-type: Invalid value '<value-of select="@ext-link-type"/>'.
       </assert>
     </rule>
   </pattern>
 
   <pattern id="role_content-type-values">
+    <title>
+      CRediT taxonomy: https://credit.niso.org/contributor-roles/{role}/
+      (http or https, with or without the trailing slash).
+    </title>
     <rule context="//contrib-group/contrib/role[@content-type]">
-      <assert test="@content-type = 'https://casrai.org/term/contributor-roles-conceptualization' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-data-curation' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-formal-analysis' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-funding-acquisition' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-investigation' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-methodology' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-project-administration' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-resources' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-software' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-supervision' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-validation' or
-                    @content-type = 'https://web.archive.org/web/20180313224017/http://dictionary.casrai.org/Contributor_Roles/Visualization' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-writing-original-draft' or
-                    @content-type = 'https://casrai.org/term/contributor-roles-writing-review-editing'">
+      <let name="path" value="concat(substring-after(@content-type, '://credit.niso.org/contributor-roles/'), '/')"/>
+      <let name="slug" value="substring-before($path, '/')"/>
+      <assert test="(starts-with(@content-type, 'https://credit.niso.org/contributor-roles/') or
+                     starts-with(@content-type, 'http://credit.niso.org/contributor-roles/')) and
+                    ($path = concat($slug, '/') or $path = concat($slug, '//')) and
+                    ($slug = 'conceptualization' or
+                     $slug = 'data-curation' or
+                     $slug = 'formal-analysis' or
+                     $slug = 'funding-acquisition' or
+                     $slug = 'investigation' or
+                     $slug = 'methodology' or
+                     $slug = 'project-administration' or
+                     $slug = 'resources' or
+                     $slug = 'software' or
+                     $slug = 'supervision' or
+                     $slug = 'validation' or
+                     $slug = 'visualization' or
+                     $slug = 'writing-original-draft' or
+                     $slug = 'writing-review-editing')">
         Element 'role', attribute content-type: Invalid value '<value-of select="@content-type"/>'.
       </assert>
     </rule>
   </pattern>
 
-  <pattern id="referee-report_mandatory_elements">
-    <rule context="article[@article-type = 'referee-report']/front/article-meta">
-      <assert test="related-object/@object-type = 'peer-reviewed-material'">
-        Element 'article-meta': missing element related-object with object-type='peer-reviewed-material'.
+  <pattern id="reviewer-report_mandatory_elements">
+    <rule context="article[@article-type = 'reviewer-report']/front/article-meta">
+      <assert test="related-article/@related-article-type = 'reviewed-article'">
+        Element 'article-meta': missing element related-article with related-article-type='reviewed-article'.
       </assert>
     </rule>
   </pattern>
 
-  <pattern id="referee-report_related-object_href_notempty">
-    <rule context="article[@article-type = 'referee-report']/front/article-meta/related-object[@object-type='peer-reviewed-material']">
+  <pattern id="reviewer-report_related-article_attributes">
+    <rule context="article[@article-type = 'reviewer-report']/front/article-meta/related-article[@related-article-type='reviewed-article']">
       <assert test="string-length(normalize-space(@xlink:href)) > 0">
-        Element 'related-object', attribute xlink:href: Missing value.
+        Element 'related-article', attribute xlink:href: Missing value.
       </assert>
       <assert test="@ext-link-type = 'doi'">
-        Element 'related-object': Missing attribute ext-link-type='doi'. 
+        Element 'related-article': Missing attribute ext-link-type='doi'.
       </assert>
     </rule>
   </pattern>
 
-  <pattern id="referee-report_role_specific-use_values">
-    <rule context="article[@article-type = 'referee-report']/front/article-meta/contrib-group | article/sub-article[@article-type = 'referee-report']/front-stub/contrib-group">
+  <pattern id="reviewer-report_role_specific-use_values">
+    <rule context="article[@article-type = 'reviewer-report']/front/article-meta/contrib-group | article/sub-article[@article-type = 'reviewer-report']/front-stub/contrib-group">
       <assert test="count(contrib/role[@specific-use = 'reviewer'] | contrib/role[@specific-use = 'editor']) > 0">
         Element 'contrib': missing element role with specific-use='reviewer' or specific-use='editor'.
       </assert>

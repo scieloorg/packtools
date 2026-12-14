@@ -238,6 +238,8 @@ class XMLValidator(object):
 
           - SciELO PS >= 1.2:
             - ``-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.0 20120330//EN``
+            - ``-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.1 20151215//EN``
+            - ``-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.3 20210610//EN``
           - SciELO PS 1.1:
             - ``-//NLM//DTD JATS (Z39.96) Journal Publishing DTD v1.0 20120330//EN``
             - ``-//NLM//DTD Journal Publishing DTD v3.0 20080202//EN``
