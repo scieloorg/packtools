@@ -49,12 +49,12 @@ with open('packtools/version.py') as fp:
 
 INSTALL_REQUIRES = [
     'Babel>=2.10.0',
-    'aiohttp>=3.14.3',
+    'aiohttp>=3.14.4',
     'lxml>=6.1.0',
     'langcodes>=3.5.1',
     'langdetect>=1.0.9',
     'picles.plumber>=0.11',
-    'Pillow>=12.3.0',
+    'Pillow>=13.0.0',
     'requests>=2.34.2',
     'openpyxl>=3.1.5',
     'python-docx>=1.2.0',
@@ -66,17 +66,17 @@ INSTALL_REQUIRES = [
 
 EXTRAS_REQUIRE = {
     'webapp':[
-        'Flask',
-        'flask-babel',
+        'Flask>=3.1.3',
+        'flask-babel>=4.0.0',
         'Flask-WTF>=1.2.0',
-        'Werkzeug<3.0',
+        'Werkzeug>=3.1.9',
     ]
 }
 
 
 TESTS_REQUIRE = [
     'Flask-Testing>=0.6.2',
-    'flask-babel',
+    'flask-babel>=4.0.0',
     'Flask-WTF>=1.2.0',
     'python-magic>=0.4.27',
     'charset-normalizer>=3.5.1',
