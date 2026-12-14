@@ -1,73 +1,59 @@
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
+def _text(node, xpath):
+    elem = node.find(xpath)
+    return elem.text if elem is not None else None
+
+
 class Fulltext:
+    """<article>, <sub-article> ou <response>: atributos e partes do texto."""
 
     def __init__(self, node, original_article_type=None):
-        """
-        node : article or sub-article
-        """
-        self._original_article_type = original_article_type
         self.node = node
         self.tag = node.tag
-        self.lang = node.get("{http://www.w3.org/XML/1998/namespace}lang")
-        self.article_type = node.get("article-type")
         self.id = node.get("id")
-
-    @property
-    def original_article_type(self):
-        if not self._original_article_type:
-            if self.article_type == "translation":
-                self._original_article_type = self.node.getparent().get("article-type")
-            else:
-                self._original_article_type = self.node.get("article-type")
-        return self._original_article_type
+        self.lang = node.get(XML_LANG)
+        self.article_type = node.get("article-type")
+        if not original_article_type:
+            parent = node.getparent()
+            source = parent if self.article_type == "translation" and parent is not None else node
+            original_article_type = source.get("article-type")
+        self.original_article_type = original_article_type
 
     @property
     def front(self):
-        if not hasattr(self, "_front"):
-            if self.tag == "article":
-                self._front = self.node.find("front")
-            else:
-                self._front = self.node.find("front-stub")
-        return self._front
+        return self.node.find("front" if self.tag == "article" else "front-stub")
 
     @property
     def body(self):
-        if not hasattr(self, "_body"):
-            self._body = self.node.find("body")
-        return self._body
+        return self.node.find("body")
 
     @property
     def back(self):
-        if not hasattr(self, "_back"):
-            self._back = self.node.find("back")
-        return self._back
+        return self.node.find("back")
 
     @property
     def sub_articles(self):
-        if not hasattr(self, "_sub_articles"):
-            self._sub_articles = self.node.xpath("sub-article")
-        return self._sub_articles
+        return self.node.xpath("sub-article")
 
     @property
     def translations(self):
-        if not hasattr(self, "_translations"):
-            self._translations = self.node.xpath(
-                "sub-article[@article-type='translation']"
-            )
-        return self._translations
+        return self.node.xpath("sub-article[@article-type='translation']")
 
     @property
     def not_translations(self):
-        if not hasattr(self, "_not_translations"):
-            self._not_translations = self.node.xpath(
-                "sub-article[@article-type!='translation']"
-            )
-        return self._not_translations
+        return self.node.xpath("sub-article[@article-type!='translation']")
 
     @property
     def responses(self):
-        if not hasattr(self, "_responses"):
-            self._responses = self.node.xpath("response")
-        return self._responses
+        return self.node.xpath("response")
+
+    def content_nodes(self, xpath):
+        """Nós `xpath` em front, front-stub, body e back deste texto (não dos sub-articles)."""
+        return self.node.xpath(
+            " | ".join(f"./{part}//{xpath}" for part in ("front", "front-stub", "body", "back"))
+        )
 
     @property
     def attribs(self):
@@ -88,15 +74,16 @@ class Fulltext:
             "original_article_type": self.original_article_type,
         }
 
-    @property
-    def fulltexts(self):
-        data = {}
-        data["attribs"] = self.attribs
-        data["attribs_parent_prefixed"] = self.attribs_parent_prefixed
-        data["translations"] = [Fulltext(node) for node in self.translations]
-        data["not_translations"] = [Fulltext(node) for node in self.not_translations]
-        data["sub_articles"] = [Fulltext(node) for node in self.sub_articles]
-        return data
+
+def iter_fulltexts(xmltree, translations_only=False):
+    """Fulltext do article e dos sub-articles (de qualquer nível) ou só das traduções."""
+    xpath = (
+        ". | ./sub-article[@article-type='translation']"
+        if translations_only
+        else ". | .//sub-article"
+    )
+    for node in xmltree.xpath(xpath):
+        yield Fulltext(node)
 
 
 class ArticleAndSubArticles:
@@ -109,11 +96,7 @@ class ArticleAndSubArticles:
 
     @property
     def main_lang(self):
-        return self.xmltree.find(".").get("{http://www.w3.org/XML/1998/namespace}lang")
-
-    @property
-    def main_line_number(self):
-        return self.xmltree.find(".").sourceline
+        return self.xmltree.find(".").get(XML_LANG)
 
     @property
     def specific_use(self):
@@ -124,62 +107,27 @@ class ArticleAndSubArticles:
         return self.xmltree.find(".").get("dtd-version")
 
     @property
-    def doi(self):
-        elem = self.xmltree.find('.//article-meta/article-id[@pub-id-type="doi"]')
-        return elem.text if elem is not None else None
-
-    @property
-    def main_subject(self):
-        return self.xmltree.findtext(".//subject")
-
-    @property
-    def article(self):
-        node = self.xmltree.find(".//article-meta")
-        if node is not None:
-            yield node
-
-    @property
-    def sub_articles(self):
-        nodes = self.xmltree.xpath(".//sub-article")
-        for node in nodes:
-            yield node
-
-    @property
-    def article_and_sub_articles(self):
-        yield from self.article
-        yield from self.sub_articles
-
-    @property
     def data(self):
-        _data = []
+        """Um dict por article (se tiver @article-type) e por sub-article."""
+        items = []
         if self.main_article_type:
-            _data.append(
+            items.append(
                 {
-                    "lang": self.main_lang,
-                    "article_type": self.main_article_type,
-                    "article_id": None,
-                    "line_number": self.main_line_number,
-                    "subject": self.main_subject,
                     "parent_name": "article",
-                    "doi": self.doi
+                    "article_id": None,
+                    "article_type": self.main_article_type,
+                    "lang": self.main_lang,
+                    "doi": _text(self.xmltree, './/article-meta/article-id[@pub-id-type="doi"]'),
                 }
             )
-
-        for sub_article in self.xmltree.xpath(".//sub-article"):
-            lang = sub_article.get("{http://www.w3.org/XML/1998/namespace}lang")
-
-            subject = sub_article.find(".//subject")
-            doi = sub_article.find('.//article-id[@pub-id-type="doi"]')
-
-            _data.append(
+        for node in self.xmltree.xpath(".//sub-article"):
+            items.append(
                 {
-                    "lang": lang,
-                    "article_type": sub_article.get("article-type"),
-                    "article_id": sub_article.get("id"),
-                    "line_number": sub_article.sourceline,
-                    "subject": subject.text if subject is not None else None,
                     "parent_name": "sub-article",
-                    "doi": doi.text if doi is not None else None
+                    "article_id": node.get("id"),
+                    "article_type": node.get("article-type"),
+                    "lang": node.get(XML_LANG),
+                    "doi": _text(node, './/article-id[@pub-id-type="doi"]'),
                 }
             )
-        return _data
+        return items

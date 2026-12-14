@@ -1,365 +1,163 @@
 from unittest import TestCase
+
 from lxml import etree
 
-from packtools.sps.utils import xml_utils
-from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles, Fulltext
+from packtools.sps.models.article_and_subarticles import (
+    ArticleAndSubArticles,
+    Fulltext,
+    iter_fulltexts,
+)
+
+XML = """
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article"
+    xml:lang="pt" dtd-version="1.1" specific-use="sps-1.9">
+  <front>
+    <article-meta>
+      <article-id pub-id-type="doi">10.1/main</article-id>
+      <subj-group><subject>Ciências</subject></subj-group>
+    </article-meta>
+  </front>
+  <body><p><graphic id="g1"/></p></body>
+  <back><p><graphic id="g2"/></p></back>
+  <sub-article article-type="translation" id="s1" xml:lang="en">
+    <front-stub>
+      <article-id pub-id-type="doi">10.1/en</article-id>
+      <graphic id="g3"/>
+    </front-stub>
+    <body><p>text</p></body>
+    <sub-article article-type="reviewer-report" id="s1-1" xml:lang="en">
+      <body><graphic id="g4"/></body>
+    </sub-article>
+  </sub-article>
+  <sub-article article-type="reviewer-report" id="s2" xml:lang="pt">
+    <front-stub/>
+  </sub-article>
+</article>
+"""
 
 
-class ArticleAndSubarticlesTest(TestCase):
-    def test_main_lang(self):
-        data = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en"></article>"""
-        xmltree = xml_utils.get_xml_tree(data)
-
-        expected = "en"
-        obtained = ArticleAndSubArticles(xmltree).main_lang
-
-        self.assertEqual(expected, obtained)
-
-    def test_all_lang(self):
-        with open(
-            "tests/samples/article-abstract-en-sub-articles-pt-es.xml", "r"
-        ) as data:
-            xmltree = xml_utils.get_xml_tree(data.read())
-
-        expected = ["en", "pt", "es"]
-        obtained = [d["lang"] for d in ArticleAndSubArticles(xmltree).data]
-
-        self.assertListEqual(expected, obtained)
-
-    def test_main_article_type(self):
-        data = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en"></article>"""
-        xmltree = xml_utils.get_xml_tree(data)
-
-        expected = "research-article"
-        obtained = ArticleAndSubArticles(xmltree).main_article_type
-
-        self.assertEqual(expected, obtained)
-
-    def test_all_article_type(self):
-        with open(
-            "tests/samples/article-abstract-en-sub-articles-pt-es.xml", "r"
-        ) as data:
-            xmltree = xml_utils.get_xml_tree(data.read())
-
-        expected = ["research-article", "translation", "translation"]
-        obtained = [d["article_type"] for d in ArticleAndSubArticles(xmltree).data]
-
-        self.assertListEqual(expected, obtained)
-
-    def test_elements_order(self):
-        self.maxDiff = None
-        with open(
-            "tests/samples/artigo-com-traducao-e-pareceres-traduzidos.xml", "r"
-        ) as data:
-            xmltree = xml_utils.get_xml_tree(data.read())
-
-        expected = [
-            {
-                "article_id": None,
-                "article_type": "research-article",
-                "lang": "pt",
-                "line_number": 2,
-                "subject": "ARTIGOS",
-                "parent_name": "article",
-                "doi": "10.1590/2176-4573p59270",
-            },
-            {
-                "article_id": "s2",
-                "article_type": "reviewer-report",
-                "lang": "pt",
-                "line_number": 93,
-                "subject": "Pareceres",
-                "parent_name": "sub-article",
-                "doi": None,
-            },
-            {
-                "article_id": "s3",
-                "article_type": "reviewer-report",
-                "lang": "pt",
-                "line_number": 141,
-                "subject": "Pareceres",
-                "parent_name": "sub-article",
-                "doi": None,
-            },
-            {
-                "article_id": "s1",
-                "article_type": "translation",
-                "lang": "en",
-                "line_number": 189,
-                "subject": "ARTICLES",
-                "parent_name": "sub-article",
-                "doi": "10.1590/2176-4573e59270",
-            },
-            {
-                "article_id": "s5",
-                "article_type": "reviewer-report",
-                "lang": "en",
-                "line_number": 233,
-                "subject": "Reviews",
-                "parent_name": "sub-article",
-                "doi": None,
-            },
-            {
-                "article_id": "s6",
-                "article_type": "reviewer-report",
-                "lang": "en",
-                "line_number": 271,
-                "subject": "Reviews",
-                "parent_name": "sub-article",
-                "doi": None,
-            },
-        ]
-        obtained = [d for d in ArticleAndSubArticles(xmltree).data]
-
-        self.assertListEqual(expected, obtained)
-
-    def test_main_specific_use(self):
-        data = """<article xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-        xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" 
-        dtd-version="1.1" specific-use="sps-1.9" xml:lang="en"></article>"""
-        xmltree = xml_utils.get_xml_tree(data)
-
-        expected = 'sps-1.9'
-        obtained = ArticleAndSubArticles(xmltree).specific_use
-
-        self.assertEqual(expected, obtained)
-
-    def test_main_dtd_version(self):
-        data = """<article xmlns:mml="http://www.w3.org/1998/Math/MathML" 
-        xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" 
-        dtd-version="1.1" specific-use="sps-1.9" xml:lang="en"></article>"""
-        xmltree = xml_utils.get_xml_tree(data)
-
-        expected = '1.1'
-        obtained = ArticleAndSubArticles(xmltree).dtd_version
-
-        self.assertEqual(expected, obtained)
-
-    def test_main_article_subject(self):
-        with open(
-            "tests/samples/article-abstract-en-sub-articles-pt-es.xml", "r"
-        ) as data:
-            xmltree = xml_utils.get_xml_tree(data.read())
-
-        expected = "Original Article"
-        obtained = ArticleAndSubArticles(xmltree).main_subject
-
-        self.assertEqual(expected, obtained)
-
-    def test_all_article_subject(self):
-        self.maxDiff = None
-        with open(
-            "tests/samples/article-abstract-en-sub-articles-pt-es.xml", "r"
-        ) as data:
-            xmltree = xml_utils.get_xml_tree(data.read())
-
-        expected = ["Original Article", "Artigo Original", "Artículo Original"]
-        obtained = [d["subject"] for d in ArticleAndSubArticles(xmltree).data]
-
-        self.assertListEqual(expected, obtained)
+def xmltree(xml=XML):
+    return etree.fromstring(xml.strip()).getroottree()
 
 
-class TestFulltext(TestCase):
+class ArticleAndSubArticlesTest(TestCase):
+    """Membros usados por core, scms-upload e pelos formatos."""
+
     def setUp(self):
-        """
-        Configura o XML básico para os testes
-        """
-        self.xml = """
-        <article xmlns:xlink="http://www.w3.org/1999/xlink"
-                xmlns:xml="http://www.w3.org/XML/1998/namespace"
-                article-type="research-article"
-                xml:lang="en"
-                id="123">
-            <front>
-                <article-meta/>
-            </front>
-            <body>
-                <sec/>
-            </body>
-            <back>
-                <ref-list/>
-            </back>
-        </article>"""
-        self.node = etree.fromstring(self.xml)
-        self.fulltext = Fulltext(self.node)
+        self.model = ArticleAndSubArticles(xmltree())
 
-    def test_init(self):
-        """Testa inicialização básica"""
-        self.assertEqual(self.fulltext.tag, "article")
-        self.assertEqual(self.fulltext.article_type, "research-article")
-        self.assertEqual(self.fulltext.lang, "en")
-        self.assertEqual(self.fulltext.id, "123")
+    def test_constructor_accepts_keyword(self):
+        self.assertEqual("pt", ArticleAndSubArticles(xmltree=xmltree()).main_lang)
 
-    def test_front_article(self):
-        """Testa propriedade front para article"""
-        self.assertIsNotNone(self.fulltext.front)
-        self.assertEqual(self.fulltext.front.tag, "front")
+    def test_main_attributes(self):
+        self.assertEqual("pt", self.model.main_lang)
+        self.assertEqual("research-article", self.model.main_article_type)
+        self.assertEqual("sps-1.9", self.model.specific_use)
+        self.assertEqual("1.1", self.model.dtd_version)
 
-    def test_front_sub_article(self):
-        """Testa propriedade front para sub-article"""
-        xml_sub = """
-        <sub-article article-type="translation" xml:lang="pt" id="s1">
-            <front-stub>
-                <article-meta/>
-            </front-stub>
-        </sub-article>"""
-        node_sub = etree.fromstring(xml_sub)
-        fulltext_sub = Fulltext(node_sub)
+    def test_data(self):
+        self.assertEqual(
+            [
+                {
+                    "parent_name": "article",
+                    "article_id": None,
+                    "article_type": "research-article",
+                    "lang": "pt",
+                    "doi": "10.1/main",
+                },
+                {
+                    "parent_name": "sub-article",
+                    "article_id": "s1",
+                    "article_type": "translation",
+                    "lang": "en",
+                    "doi": "10.1/en",
+                },
+                {
+                    "parent_name": "sub-article",
+                    "article_id": "s1-1",
+                    "article_type": "reviewer-report",
+                    "lang": "en",
+                    "doi": None,
+                },
+                {
+                    "parent_name": "sub-article",
+                    "article_id": "s2",
+                    "article_type": "reviewer-report",
+                    "lang": "pt",
+                    "doi": None,
+                },
+            ],
+            self.model.data,
+        )
 
-        self.assertIsNotNone(fulltext_sub.front)
-        self.assertEqual(fulltext_sub.front.tag, "front-stub")
+    def test_data_without_main_article_type(self):
+        model = ArticleAndSubArticles(xmltree('<article xml:lang="pt"/>'))
+        self.assertEqual([], model.data)
+        self.assertIsNone(model.main_article_type)
 
-    def test_body(self):
-        """Testa propriedade body"""
-        self.assertIsNotNone(self.fulltext.body)
-        self.assertEqual(self.fulltext.body.tag, "body")
 
-    def test_back(self):
-        """Testa propriedade back"""
-        self.assertIsNotNone(self.fulltext.back)
-        self.assertEqual(self.fulltext.back.tag, "back")
+class FulltextTest(TestCase):
+    def setUp(self):
+        self.root = xmltree().getroot()
+        self.article = Fulltext(self.root)
+        self.translation = Fulltext(self.root.find("sub-article"))
+
+    def test_attributes(self):
+        self.assertEqual("article", self.article.tag)
+        self.assertIsNone(self.article.id)
+        self.assertEqual("pt", self.article.lang)
+        self.assertEqual("research-article", self.article.article_type)
+        self.assertEqual("research-article", self.article.original_article_type)
+
+    def test_original_article_type_of_translation(self):
+        self.assertEqual("translation", self.translation.article_type)
+        self.assertEqual("research-article", self.translation.original_article_type)
+        given = Fulltext(self.root.find("sub-article"), original_article_type="x")
+        self.assertEqual("x", given.original_article_type)
+
+    def test_parts(self):
+        self.assertEqual("front", self.article.front.tag)
+        self.assertEqual("front-stub", self.translation.front.tag)
+        self.assertEqual("body", self.article.body.tag)
+        self.assertEqual("back", self.article.back.tag)
+        self.assertIsNone(self.translation.back)
 
     def test_sub_articles(self):
-        """Testa propriedade sub_articles"""
-        xml = """
-        <article>
-            <front/>
-            <sub-article article-type="translation" xml:lang="es" id="s1">
-                <front-stub/>
-            </sub-article>
-            <sub-article article-type="other" xml:lang="fr" id="s2">
-                <front-stub/>
-            </sub-article>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
+        self.assertEqual(["s1", "s2"], [n.get("id") for n in self.article.sub_articles])
+        self.assertEqual(["s1"], [n.get("id") for n in self.article.translations])
+        self.assertEqual(["s2"], [n.get("id") for n in self.article.not_translations])
+        self.assertEqual([], self.article.responses)
 
-        self.assertEqual(len(fulltext.sub_articles), 2)
-        self.assertEqual(fulltext.sub_articles[0].tag, "sub-article")
-        self.assertEqual(fulltext.sub_articles[1].tag, "sub-article")
-
-    def test_translations(self):
-        """Testa propriedade translations"""
-        xml = """
-        <article>
-            <front/>
-            <sub-article article-type="translation" xml:lang="es" id="s1">
-                <front-stub/>
-            </sub-article>
-            <sub-article article-type="other" xml:lang="fr" id="s2">
-                <front-stub/>
-            </sub-article>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
-
-        self.assertEqual(len(fulltext.translations), 1)
-        self.assertEqual(fulltext.translations[0].get("article-type"), "translation")
-        self.assertEqual(
-            fulltext.translations[0].get("{http://www.w3.org/XML/1998/namespace}lang"),
-            "es",
-        )
-
-    def test_not_translations(self):
-        """Testa propriedade not_translations"""
-        xml = """
-        <article>
-            <front/>
-            <sub-article article-type="translation" xml:lang="es" id="s1">
-                <front-stub/>
-            </sub-article>
-            <sub-article article-type="other" xml:lang="fr" id="s2">
-                <front-stub/>
-            </sub-article>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
-
-        self.assertEqual(len(fulltext.not_translations), 1)
-        self.assertEqual(fulltext.not_translations[0].get("article-type"), "other")
-        self.assertEqual(
-            fulltext.not_translations[0].get(
-                "{http://www.w3.org/XML/1998/namespace}lang"
-            ),
-            "fr",
-        )
+    def test_content_nodes_exclude_sub_articles(self):
+        ids = [n.get("id") for n in self.article.content_nodes("graphic")]
+        self.assertEqual(["g1", "g2"], ids)
+        ids = [n.get("id") for n in self.translation.content_nodes("graphic")]
+        self.assertEqual(["g3"], ids)
 
     def test_attribs(self):
-        """Testa propriedade attribs"""
-        expected = {
-            "tag": "article",
-            "id": "123",
-            "lang": "en",
-            "article_type": "research-article",
-        }
-        self.assertEqual(self.fulltext.attribs, expected)
+        self.assertEqual(
+            {"tag": "sub-article", "id": "s1", "lang": "en", "article_type": "translation"},
+            self.translation.attribs,
+        )
 
     def test_attribs_parent_prefixed(self):
-        """Testa propriedade attribs_parent_prefixed"""
-        expected = {
-            "parent": "article",
-            "parent_id": "123",
-            "parent_lang": "en",
-            "parent_article_type": "research-article",
-            "original_article_type": "research-article",
-        }
-        self.assertEqual(self.fulltext.attribs_parent_prefixed, expected)
+        self.assertEqual(
+            {
+                "parent": "sub-article",
+                "parent_id": "s1",
+                "parent_lang": "en",
+                "parent_article_type": "translation",
+                "original_article_type": "research-article",
+            },
+            self.translation.attribs_parent_prefixed,
+        )
 
-    def test_fulltexts(self):
-        """Testa propriedade fulltexts"""
-        xml = """
-        <article article-type="research-article" xml:lang="en" id="123">
-            <front/>
-            <sub-article article-type="translation" xml:lang="es" id="s1">
-                <front-stub/>
-            </sub-article>
-            <sub-article article-type="other" xml:lang="fr" id="s2">
-                <front-stub/>
-            </sub-article>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
-        data = fulltext.fulltexts
 
-        # Verifica estrutura básica
-        self.assertIn("attribs", data)
-        self.assertIn("attribs_parent_prefixed", data)
-        self.assertIn("translations", data)
-        self.assertIn("not_translations", data)
-        self.assertIn("sub_articles", data)
+class IterFulltextsTest(TestCase):
+    def test_all(self):
+        ids = [f.id or f.tag for f in iter_fulltexts(xmltree())]
+        self.assertEqual(["article", "s1", "s1-1", "s2"], ids)
 
-        # Verifica conteúdo
-        self.assertEqual(len(data["translations"]), 1)
-        self.assertEqual(len(data["not_translations"]), 1)
-        self.assertEqual(len(data["sub_articles"]), 2)
-
-        # Verifica se as traduções são instâncias de Fulltext
-        self.assertIsInstance(data["translations"][0], Fulltext)
-        self.assertIsInstance(data["not_translations"][0], Fulltext)
-        self.assertIsInstance(data["sub_articles"][0], Fulltext)
-
-    def test_missing_optional_attributes(self):
-        """Testa inicialização com atributos opcionais ausentes"""
-        xml = """
-        <article>
-            <front/>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
-
-        self.assertIsNone(fulltext.lang)
-        self.assertIsNone(fulltext.article_type)
-        self.assertIsNone(fulltext.id)
-
-    def test_empty_sections(self):
-        """Testa artigo sem seções body e back"""
-        xml = """
-        <article>
-            <front/>
-        </article>"""
-        node = etree.fromstring(xml)
-        fulltext = Fulltext(node)
-
-        self.assertIsNotNone(fulltext.front)
-        self.assertIsNone(fulltext.body)
-        self.assertIsNone(fulltext.back)
+    def test_translations_only(self):
+        ids = [f.id or f.tag for f in iter_fulltexts(xmltree(), translations_only=True)]
+        self.assertEqual(["article", "s1"], ids)

@@ -1,20 +1,22 @@
 class LabelAndCaption:
+    """label, caption (texto) e attrib de um elemento (fig, media, app...)."""
+
     def __init__(self, node):
         self.node = node
-        self.label = self.node.findtext("label")
-        self.attrib = node.findtext("attrib")
+
+    @property
+    def label(self):
+        return self.node.findtext("label")
 
     @property
     def caption(self):
-        caption_element = self.node.find("caption")
-        if caption_element is not None:
-            return "".join(caption_element.itertext()).strip()
-        return None
+        caption = self.node.find("caption")
+        return "".join(caption.itertext()).strip() if caption is not None else None
+
+    @property
+    def attrib(self):
+        return self.node.findtext("attrib")
 
     @property
     def data(self):
-        return {
-            "label": self.label,
-            "caption": self.caption,
-            "attrib": self.attrib,
-        }
+        return {"label": self.label, "caption": self.caption, "attrib": self.attrib}

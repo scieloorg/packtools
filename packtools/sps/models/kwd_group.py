@@ -254,15 +254,7 @@ class KwdGroupTextNode(BaseTextNode):
     @property
     def items(self):
         for node_kwd in self._node.xpath("kwd"):
-            kn = KwdTextNode(
-                node_kwd,
-                self.language,
-                self.tags_to_keep,
-                self.tags_to_keep_with_content,
-                self.tags_to_remove_with_content,
-                self.tags_to_convert_to_html,
-            )
-            yield kn.item
+            yield KwdTextNode(node_kwd, self.language, **self.html_params).item
 
     @property
     def items_by_lang(self):

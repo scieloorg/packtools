@@ -150,3 +150,52 @@ class TestVisualResourceBase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestXmlVisualResource(unittest.TestCase):
+    """Uso do core: subclasses de Graphic/XmlGraphic que acrescentam `node`."""
+
+    XML = (
+        '<article xmlns:xlink="http://www.w3.org/1999/xlink" xml:lang="pt" article-type="research-article">'
+        '<body><p><graphic id="g1" xlink:href="a.jpg"/><inline-graphic xlink:href="b.gif"/></p></body>'
+        '<sub-article article-type="translation" id="s1" xml:lang="en">'
+        '<body><graphic id="g2" xlink:href="c.jpg"/></body></sub-article>'
+        "</article>"
+    )
+
+    def test_core_subclasses(self):
+        from lxml import etree
+        from packtools.sps.models.graphic import Graphic, InlineGraphic, XmlGraphic
+        from packtools.sps.models.visual_resource_base import XmlVisualResource
+
+        class GraphicWithNode(Graphic):
+            @property
+            def data(self):
+                data = super().data
+                data["node"] = self.node
+                return data
+
+        class InlineGraphicWithNode(InlineGraphic):
+            @property
+            def data(self):
+                data = super().data
+                data["node"] = self.node
+                return data
+
+        class XmlGraphicWithNode(XmlGraphic):
+            def __init__(self, xmltree):
+                resource_types = [
+                    ("graphic", GraphicWithNode),
+                    ("inline-graphic", InlineGraphicWithNode),
+                ]
+                XmlVisualResource.__init__(self, xmltree, resource_types=resource_types)
+
+        xmltree = etree.fromstring(self.XML).getroottree()
+        items = list(XmlGraphicWithNode(xmltree).data)
+        self.assertEqual(
+            [("graphic", "pt", "a.jpg"), ("inline-graphic", "pt", "b.gif"), ("graphic", "en", "c.jpg")],
+            [(i.get("tag"), i.get("parent_lang"), i.get("xlink_href")) for i in items],
+        )
+        self.assertEqual(["g1", None, "g2"], [i["node"].get("id") for i in items])
+        self.assertEqual("s1", items[2]["parent_id"])
+        self.assertEqual("research-article", items[2]["original_article_type"])
