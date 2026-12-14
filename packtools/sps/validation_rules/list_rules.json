@@ -5,7 +5,6 @@
         "min_list_items_error_level": "ERROR",
         "label_in_list_item_error_level": "ERROR",
         "empty_list_item_error_level": "ERROR",
-        "missing_title_error_level": "IGNORED",
         "allowed_list_types": [
             "order",
             "bullet",

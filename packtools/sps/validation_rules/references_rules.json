@@ -18,7 +18,6 @@
         "mixed_citation_error_level": "ERROR",
         "mixed_citation_sub_tags_error_level": "ERROR",
         "title_tag_by_dtd_version_error_level": "ERROR",
-        "unmatched_data_error_level": "ERROR",
         "not_marked_data_error_level": "ERROR",
         "ref_list_presence_error_level": "CRITICAL",
         "ref_presence_error_level": "CRITICAL",

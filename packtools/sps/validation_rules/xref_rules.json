@@ -17,7 +17,6 @@
         ],
         "rid_id_correspondence_error_level": "ERROR",
         "transcript_xref_error_level": "WARNING",
-        "aff_self_closing_error_level": "CRITICAL",
         "elements_requires_xref_rid": [
             "fig",
             "disp-formula",

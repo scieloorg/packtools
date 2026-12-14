@@ -7,6 +7,9 @@
         "id_uniqueness_error_level": "ERROR",
         "front_stub_presence_error_level": "ERROR",
         "body_presence_error_level": "ERROR",
-        "allowed_response_types": ["reply"]
+        "article_type_error_level": "ERROR",
+        "response_count_error_level": "ERROR",
+        "allowed_response_types": ["reply"],
+        "allowed_article_types": ["letter", "article-commentary"]
     }
 }

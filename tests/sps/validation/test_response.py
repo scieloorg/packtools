@@ -16,15 +16,28 @@ VALID = (
 )
 
 
-def validate(responses, sub_articles="", rules=None):
+# validações do conjunto de <response> do documento (#1662), testadas em
+# ResponseSetTest; os demais testes olham cada <response>
+SET_TITLES = ("response article type", "response count")
+
+
+def validate_all(responses, sub_articles="", rules=None, article_type="letter"):
     xml = (
-        '<article article-type="letter" xml:lang="en">\n'
+        f'<article article-type="{article_type}" xml:lang="en">\n'
         "<body><p>Letter.</p></body>\n"
         f"{responses}\n"
         f"{sub_articles}"
         "</article>"
     )
     return list(ResponseValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
+
+
+def validate(responses, sub_articles="", rules=None):
+    return [r for r in validate_all(responses, sub_articles, rules) if r["title"] not in SET_TITLES]
+
+
+def response(index, lang="en"):
+    return VALID.replace('id="r1"', f'id="r{index}"').replace('xml:lang="en"', f'xml:lang="{lang}"')
 
 
 def problems(results):
@@ -257,6 +270,94 @@ class ResponseSubArticleTest(unittest.TestCase):
         self.assertEqual(
             "/article/sub-article/sub-article/response", results[0]["xpath"]
         )
+
+
+class ResponseSetTest(unittest.TestCase):
+    """#1662: <response> só em carta ou comentário, e só com mais de uma resposta."""
+
+    def set_results(self, *args, **kwargs):
+        return {r["title"]: r for r in validate_all(*args, **kwargs) if r["title"] in SET_TITLES}
+
+    def test_letter_with_two_responses(self):
+        results = self.set_results(response(1) + response(2))
+        self.assertEqual(["OK", "OK"], [r["response"] for r in results.values()])
+
+    def test_commentary_with_two_responses(self):
+        results = self.set_results(response(1) + response(2), article_type="article-commentary")
+        self.assertEqual(["OK", "OK"], [r["response"] for r in results.values()])
+
+    def test_research_article_with_two_responses(self):
+        result = self.set_results(response(1) + response(2), article_type="research-article")["response article type"]
+        self.assertEqual(RULES["article_type_error_level"], result["response"])
+        self.assertEqual("/article/response[1]", result["xpath"])
+        self.assertEqual("article", result["parent"])
+        self.assertEqual(
+            'Line 3: <response response-type="reply" xml:lang="en" id="r1"> is in a document with '
+            '@article-type="research-article", but <response> is only used in "letter", "article-commentary"',
+            result["message"],
+        )
+        self.assertEqual(
+            "Check @article-type of <article>. <response> groups the replies to a letter or commentary",
+            result["advice"],
+        )
+
+    def test_letter_with_one_response(self):
+        results = self.set_results(response(1))
+        self.assertEqual("OK", results["response article type"]["response"])
+        result = results["response count"]
+        self.assertEqual(RULES["response_count_error_level"], result["response"])
+        self.assertEqual(
+            'Line 3: <response response-type="reply" xml:lang="en" id="r1"> is the only response of the '
+            "document, but <response> is only used for two or more responses",
+            result["message"],
+        )
+        self.assertEqual(
+            'Replace <response response-type="reply" xml:lang="en" id="r1"> with <sub-article '
+            'article-type="reply">. Example: <sub-article article-type="reply" xml:lang="pt" id="S1">',
+            result["advice"],
+        )
+
+    def test_commentary_with_one_response(self):
+        result = self.set_results(response(1), article_type="article-commentary")["response count"]
+        self.assertEqual(RULES["response_count_error_level"], result["response"])
+
+    def test_without_response_there_is_no_result(self):
+        self.assertEqual({}, self.set_results("", article_type="research-article"))
+
+    def test_sub_article_uses_the_article_type_of_article(self):
+        sub_article = (
+            '<sub-article article-type="translation" xml:lang="pt" id="s1">'
+            "<front-stub/>" + response(3, "pt") + response(4, "pt") + "</sub-article>"
+        )
+        results = [
+            r for r in validate_all(response(1) + response(2), sub_article, article_type="research-article")
+            if r["title"] == "response article type"
+        ]
+        self.assertEqual(["article", "sub-article"], [r["parent"] for r in results])
+        self.assertEqual([RULES["article_type_error_level"]] * 2, [r["response"] for r in results])
+
+    def test_responses_are_counted_per_document(self):
+        sub_article = (
+            '<sub-article article-type="translation" xml:lang="pt" id="s1">'
+            "<front-stub/>" + response(3, "pt") + "</sub-article>"
+        )
+        results = [
+            (r["parent"], r["response"])
+            for r in validate_all(response(1) + response(2), sub_article)
+            if r["title"] == "response count"
+        ]
+        self.assertEqual([("article", "OK"), ("sub-article", RULES["response_count_error_level"])], results)
+
+    def test_allowed_article_types_are_configurable(self):
+        rules = {"allowed_article_types": ["research-article"]}
+        result = self.set_results(response(1) + response(2), rules=rules, article_type="research-article")
+        self.assertEqual("OK", result["response article type"]["response"])
+
+    def test_levels_are_configurable(self):
+        rules = {"article_type_error_level": "WARNING", "response_count_error_level": "INFO"}
+        results = self.set_results(response(1), rules=rules, article_type="research-article")
+        self.assertEqual("WARNING", results["response article type"]["response"])
+        self.assertEqual("INFO", results["response count"]["response"])
 
 
 class ValidateResponseFunctionTest(unittest.TestCase):
