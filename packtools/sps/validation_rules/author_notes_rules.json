@@ -2,7 +2,7 @@
 	"author_notes_rules": {
 		"corresp_bold_error_level": "ERROR",
 		"corresp_title_error_level": "ERROR",
-		"corresp_label_error_level": "WARNING",
+		"corresp_label_error_level": "ERROR",
 		"fn_bold_error_level": "ERROR",
 		"fn_title_error_level": "ERROR",
 		"fn_label_error_level": "INFO",
