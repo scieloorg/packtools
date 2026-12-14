@@ -3,7 +3,7 @@ import os
 import re
 from distutils import util
 
-from flask import Markup
+from markupsafe import Markup
 
 
 dict_status = {"ok": "success"}
