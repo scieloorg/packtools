@@ -87,6 +87,23 @@ def dtd_version(node):
 # ---------------------------------------------------------------------------
 
 
+def _opening_bold(note):
+    """
+    O ``<bold>`` que abre a nota (primeiro item, sem texto antes), que faz o
+    papel de rótulo; ``None`` se a nota não começa com ``<bold>``. Um
+    ``<label/>`` vazio antes dele não conta.
+    """
+    if (note.text or "").strip():
+        return None
+    for child in note:
+        if child.tag == "label" and not (node_text(child) or len(child) or child.attrib):
+            if (child.tail or "").strip():
+                return None
+            continue
+        return child if child.tag == "bold" else None
+    return None
+
+
 def validate_note_has_label(note, rules, label_required=True):
     """
     O rótulo da nota (``<fn>`` ou ``<corresp>``) deve ser marcado com
@@ -97,17 +114,18 @@ def validate_note_has_label(note, rules, label_required=True):
     Em ``<corresp>`` (``label_required=False``), ``<label>`` é opcional e
     ``<bold>`` ao lado de ``<label>`` é só destaque (por exemplo, do nome).
 
-    ``<label/>`` vazio não conta como rótulo: em ``<fn>`` gera o aviso de
-    rótulo vazio e, em ``<corresp>``, o ``<bold>`` continua apontado. Só o
-    primeiro ``<bold>`` pode ser o rótulo da nota; os seguintes (por exemplo,
-    "E-mail:") são destaque de outras partes.
+    ``<bold>`` só é apontado quando abre a nota (primeiro item, sem texto
+    antes), porque aí faz o papel de rótulo; no meio do texto é destaque e
+    continua ``<bold>``. ``<label/>`` vazio não conta como rótulo: em ``<fn>``
+    gera o aviso de rótulo vazio e, em ``<corresp>``, o ``<bold>`` que abre a
+    nota continua apontado.
     """
     name = note.tag
     has_label = any(
         node_text(label) or len(label) or label.attrib
         for label in note.findall("label")
     )
-    bold = note.find("bold")
+    bold = _opening_bold(note)
     wrong = [
         node
         for node in note.xpath("title | bold")

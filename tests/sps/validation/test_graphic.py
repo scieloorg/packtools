@@ -3,12 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.graphic import XMLGraphicValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
 
-RULES = {
-    "xlink_href_error_level": "ERROR",
-    "svg_error_level": "ERROR",
-    "valid_extension": ["jpg", "jpeg", "png", "tif", "tiff", "svg"],
-}
+RULES = rules_for("graphic")
 
 
 def validate(body, sub_articles="", rules=None):
@@ -17,7 +14,7 @@ def validate(body, sub_articles="", rules=None):
         'article-type="research-article" xml:lang="en">\n'
         f"<body>\n{body}</body>\n{sub_articles}</article>"
     )
-    return list(XMLGraphicValidation(etree.fromstring(xml), rules or RULES).validate())
+    return list(XMLGraphicValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -40,14 +37,14 @@ class GraphicTest(unittest.TestCase):
         for tag in ("graphic", "inline-graphic"):
             with self.subTest(tag=tag):
                 result = validate(f"<p><{tag}/></p>\n")[0]
-                self.assertEqual("ERROR", result["response"])
+                self.assertEqual(RULES["xlink_href_error_level"], result["response"])
                 self.assertEqual(f"Line 3: <{tag}> does not have the attribute @xlink:href", result["message"])
                 self.assertIn(f'<{tag} xlink:href="image.jpg"/>', result["advice"])
 
     def test_extensions(self):
         for href, expected in (
             ("a.jpg", "OK"), ("a.JPEG", "OK"), ("a.png", "OK"), ("a.tif", "OK"),
-            ("a.tiff", "OK"), ("a.gif", "ERROR"), ("a", "ERROR"),
+            ("a.tiff", "OK"), ("a.gif", RULES["xlink_href_error_level"]), ("a", RULES["xlink_href_error_level"]),
         ):
             with self.subTest(href=href):
                 result = validate(f'<graphic xlink:href="{href}"/>')[0]
@@ -71,7 +68,7 @@ class SvgTest(unittest.TestCase):
     def test_svg_outside_alternatives(self):
         results = validate('<fig id="f1">\n<graphic xlink:href="a.SVG"/></fig>')
         result = [r for r in results if r["title"] == "SVG in alternatives"][0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["svg_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual([3], [r["line"] for r in result["related"]])
         self.assertEqual(

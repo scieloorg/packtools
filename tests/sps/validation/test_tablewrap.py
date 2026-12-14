@@ -2,7 +2,10 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.tablewrap import DEFAULT_RULES, ArticleTableWrapValidation
+from packtools.sps.validation.tablewrap import ArticleTableWrapValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("tablewrap", "table_wrap_rules")
 
 TABLE = (
     "<table><thead><tr><th>A</th></tr></thead>"
@@ -17,9 +20,8 @@ def validate(body, article_type="research-article", rules=None, sub_articles="")
         f'article-type="{article_type}" xml:lang="en">\n'
         f"<body>\n{body}</body>\n{sub_articles}</article>"
     )
-    return list(
-        ArticleTableWrapValidation(etree.fromstring(xml), rules or DEFAULT_RULES).validate()
-    )
+    rules = {**RULES, **(rules or {})}
+    return list(ArticleTableWrapValidation(etree.fromstring(xml), rules).validate())
 
 
 def problems(results):
@@ -31,13 +33,12 @@ def titles(results):
 
 
 class PresenceTest(unittest.TestCase):
-    def test_absent_is_not_reported_by_default(self):
-        self.assertEqual([], validate("<p>Text</p>"))
+    def test_absent_is_not_reported_when_not_required(self):
+        self.assertEqual([], validate("<p>Text</p>", rules={"article_types_requires": []}))
 
     def test_absent_when_required(self):
-        rules = {**DEFAULT_RULES, "article_types_requires": ["research-article"]}
-        result = validate("<p>Text</p>", rules=rules)[0]
-        self.assertEqual("WARNING", result["response"])
+        result = validate("<p>Text</p>", rules={"article_types_requires": ["research-article"]})[0]
+        self.assertEqual(RULES["absent_error_level"], result["response"])
         self.assertEqual("table-wrap presence", result["title"])
         self.assertIn("documents of type research-article usually have tables", result["message"])
 
@@ -64,9 +65,9 @@ class TableWrapTest(unittest.TestCase):
             ("<label>Table 1</label>", "OK"),
             ("<caption><title>Title</title></caption>", "OK"),
             ("<caption><title/></caption>", "OK"),
-            ("<label> </label>", "CRITICAL"),
-            ("<caption><p>No title</p></caption>", "CRITICAL"),
-            ("", "CRITICAL"),
+            ("<label> </label>", RULES["label_or_caption_error_level"]),
+            ("<caption><p>No title</p></caption>", RULES["label_or_caption_error_level"]),
+            ("", RULES["label_or_caption_error_level"]),
         ):
             with self.subTest(content=content):
                 results = validate(f'<table-wrap id="t1">{content}{TABLE}</table-wrap>')
@@ -139,7 +140,7 @@ class TableStructureTest(unittest.TestCase):
         )
         self.assertEqual("Line 4: <th> is outside <thead>", th["message"])
         self.assertEqual("Line 5: <td> is outside <tbody>", td["message"])
-        self.assertEqual("WARNING", tbody["response"])
+        self.assertEqual(RULES["tbody_error_level"], tbody["response"])
 
     def test_th_in_tbody(self):
         results = problems(

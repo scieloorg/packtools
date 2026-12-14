@@ -1,7 +1,7 @@
 {
     "alternatives_rules": {
         "children_error_level": "CRITICAL",
-        "single_child_error_level": "ERROR",
+        "single_child_error_level": "CRITICAL",
         "both_versions_error_level": "ERROR",
         "svg_error_level": "CRITICAL",
         "graphic_accessibility_error_level": "CRITICAL",

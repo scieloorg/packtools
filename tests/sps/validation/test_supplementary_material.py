@@ -2,10 +2,10 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.supplementary_material import (
-    DEFAULT_RULES,
-    XmlSupplementaryMaterialValidation,
-)
+from packtools.sps.validation.supplementary_material import XmlSupplementaryMaterialValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("supplementary_material", "supplementary_materials_rules")
 
 SUPP = (
     '<supplementary-material id="s1"><label>Material 1</label>'
@@ -20,9 +20,7 @@ def validate(body, back="", sub_articles=""):
         'article-type="research-article" xml:lang="en">\n'
         f"<body>\n{body}</body>\n<back>{back}</back>\n{sub_articles}</article>"
     )
-    return list(
-        XmlSupplementaryMaterialValidation(etree.fromstring(xml), DEFAULT_RULES).validate()
-    )
+    return list(XmlSupplementaryMaterialValidation(etree.fromstring(xml), RULES).validate())
 
 
 def problems(results):
@@ -69,7 +67,7 @@ class SupplementaryMaterialTest(unittest.TestCase):
             )
         )
         self.assertEqual(["<label>"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["label_error_level"], results[0]["response"])
         self.assertEqual(4, results[0]["line"])
         self.assertEqual("Line 4: <label> is empty", results[0]["message"])
         self.assertEqual(

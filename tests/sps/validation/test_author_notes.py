@@ -3,10 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.author_notes import XMLAuthorNotesValidation
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import rules as rules_for
 
-
-RULES = get_default_rules()["author_notes_rules"]
+RULES = rules_for("author_notes")
 
 
 def validate(author_notes, sub_articles="", rules=None, dtd="1.3"):
@@ -18,7 +17,7 @@ def validate(author_notes, sub_articles="", rules=None, dtd="1.3"):
         f"{sub_articles}"
         "</article>"
     )
-    return list(XMLAuthorNotesValidation(etree.fromstring(xml), rules or RULES).validate())
+    return list(XMLAuthorNotesValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -41,7 +40,7 @@ class AuthorNotesFnTest(unittest.TestCase):
             validate("<author-notes><fn><label>*</label><p>Note.</p></fn></author-notes>")
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["fn_type_presence_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta/author-notes/fn", results[0]["xpath"])
         self.assertEqual(
             "Line 3: <fn> is inside <author-notes> and does not have the attribute @fn-type, "
@@ -71,7 +70,7 @@ class AuthorNotesFnTest(unittest.TestCase):
     def test_allowed_values_come_from_rules(self):
         results = validate(
             '<author-notes><fn fn-type="supported-by"><label>*</label><p>N</p></fn></author-notes>',
-            rules={**RULES, "fn_type_expected_values": ["supported-by"]},
+            rules={"fn_type_expected_values": ["supported-by"]},
         )
         self.assertEqual([], problems(results))
 
@@ -83,7 +82,7 @@ class AuthorNotesFnTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("unexpected corresp", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["corresp_fn_type_error_level"], result["response"])
         self.assertEqual(
             'Line 3: <fn fn-type="corresp"> identifies the corresponding author with a note, '
             "but this information is identified with <corresp>",
@@ -101,12 +100,11 @@ class AuthorNotesFnTest(unittest.TestCase):
                 results = problems(
                     validate(
                         f'<author-notes><fn fn-type="{fn_type}"><label>*</label><p>N</p></fn></author-notes>',
-                        rules={**RULES, level_key: "ERROR"},
                     )
                 )
                 self.assertEqual(1, len(results))
                 self.assertEqual(f"unexpected {fn_type}", results[0]["title"])
-                self.assertEqual("ERROR", results[0]["response"])
+                self.assertEqual(RULES[level_key], results[0]["response"])
                 self.assertEqual(
                     f'Line 3: <fn fn-type="{fn_type}"> uses fn-type="{fn_type}", which is no longer used',
                     results[0]["message"],
@@ -148,7 +146,7 @@ class CorrespTest(unittest.TestCase):
         result = results[0]
         self.assertEqual("unexpected bold element", result["title"])
         self.assertEqual("corresp", result["item"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["corresp_bold_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual("/article/front/article-meta/author-notes/corresp[2]/bold", result["xpath"])
         self.assertEqual(
@@ -184,7 +182,7 @@ class CorrespTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("unexpected bold element", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["corresp_bold_error_level"], result["response"])
         self.assertEqual(6, result["line"])
         self.assertEqual("/article/front/article-meta/author-notes/corresp/bold", result["xpath"])
         self.assertEqual(
@@ -211,7 +209,7 @@ class CorrespTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["corresp_bold_error_level"], result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual(
             "/article/front/article-meta/author-notes/corresp/bold[1]", result["xpath"]
@@ -221,6 +219,19 @@ class CorrespTest(unittest.TestCase):
             "are identified with <label>",
             result["message"],
         )
+
+    def test_bold_in_the_middle_of_the_text_is_kept(self):
+        # planilha nº 311: só o <bold> que abre a nota faz o papel de rótulo
+        results = validate(
+            '<author-notes><corresp id="c1">Correspondence: <bold>Ana Silva</bold> a@b.org</corresp></author-notes>'
+        )
+        self.assertEqual([], problems(results))
+
+    def test_bold_after_another_element_is_kept(self):
+        results = validate(
+            '<author-notes><corresp id="c1"><email>a@b.org</email> <bold>Ana Silva</bold></corresp></author-notes>'
+        )
+        self.assertEqual([], problems(results))
 
     def test_second_bold_is_not_reported_after_label(self):
         results = validate(
@@ -252,7 +263,7 @@ class AuthorNotesOccurrenceTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         self.assertEqual("author-notes uniqueness", results[0]["title"])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["author_notes_occurrence_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta/author-notes[2]", results[0]["xpath"])
         self.assertEqual(4, results[0]["line"])
         self.assertEqual(

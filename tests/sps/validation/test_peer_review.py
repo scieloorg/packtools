@@ -7,7 +7,10 @@ from packtools.sps.validation.peer_review import (
     PeerReviewValidation,
     XMLPeerReviewValidation,
 )
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from packtools.sps.validation.xml_validator_rules import group_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("peer_review")
 
 
 def custom_meta(name="peer-review-recommendation", value="accept"):
@@ -35,7 +38,7 @@ def article_with_reports(sub_articles):
 
 
 def validate(xmltree, params=None):
-    return list(XMLPeerReviewValidation(xmltree, params).validate())
+    return list(XMLPeerReviewValidation(xmltree, {**RULES, **(params or {})}).validate())
 
 
 def problems(results):
@@ -59,7 +62,7 @@ class CustomMetaTest(unittest.TestCase):
         results = problems(validate(reviewer_report_article(custom_meta(name=None))))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["meta_name_error_level"], result["response"])
         self.assertEqual(
             "/article/front/article-meta/custom-meta-group/custom-meta", result["xpath"]
         )
@@ -82,7 +85,7 @@ class CustomMetaTest(unittest.TestCase):
         results = problems(validate(reviewer_report_article(custom_meta(value="ok"))))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["meta_value_list_error_level"], result["response"])
         self.assertEqual(
             "/article/front/article-meta/custom-meta-group/custom-meta/meta-value",
             result["xpath"],
@@ -90,9 +93,9 @@ class CustomMetaTest(unittest.TestCase):
         self.assertEqual('Line 5: The content "ok" of <meta-value> is not allowed', result["message"])
 
     def test_rules(self):
-        params = {"meta_value_list_error_level": "ERROR", "meta_value_list": ["ok"]}
+        params = {"meta_value_list_error_level": "INFO", "meta_value_list": ["ok"]}
         results = validate(reviewer_report_article(custom_meta(value="accept")), params)
-        self.assertEqual(["ERROR"], [r["response"] for r in problems(results)])
+        self.assertEqual(["INFO"], [r["response"] for r in problems(results)])
 
 
 class DocumentsTest(unittest.TestCase):
@@ -151,7 +154,7 @@ class DocumentsTest(unittest.TestCase):
         result = problems(results)[0]
         self.assertEqual(1, len(problems(results)))
         self.assertEqual("s4", result["parent_id"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["meta_value_list_error_level"], result["response"])
         self.assertEqual(
             "/article/sub-article[3]/sub-article[1]/front-stub/custom-meta-group/custom-meta/meta-value",
             result["xpath"],
@@ -171,7 +174,8 @@ class DocumentsTest(unittest.TestCase):
         # antes: PeerReviewValidation(node) sem params gerava KeyError
         node = reviewer_report_article(custom_meta(value="x"))
         results = list(PeerReviewValidation(node).validate())
-        self.assertEqual(["WARNING"], [r["response"] for r in problems(results)])
+        level = group_rules("peer_review")["meta_value_list_error_level"]
+        self.assertTrue(all(r["response"] == level for r in problems(results)))
 
     def test_does_not_repeat_other_modules(self):
         # contribuidores, datas e related-article são validados em outros módulos
@@ -192,7 +196,7 @@ class DocumentsTest(unittest.TestCase):
 
 class XMLValidationsTest(unittest.TestCase):
     def test_validate_peer_reviews_with_default_rules(self):
-        params = get_default_rules()
+        params = all_rules()
         before = dict(params["peer_review_rules"])
         results = list(
             xml_validations.validate_peer_reviews(

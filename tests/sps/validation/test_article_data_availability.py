@@ -7,6 +7,9 @@ from packtools.sps import i18n
 from packtools.sps.validation.article_data_availability import (
     DataAvailabilityValidation,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("data_availability")
 
 SEC = (
     '<sec sec-type="data-availability" specific-use="data-available">'
@@ -38,7 +41,9 @@ def translation(back="", lang="pt", id="s1"):
 
 def validate(xml, params=None):
     return list(
-        DataAvailabilityValidation(etree.fromstring(xml), params).validate_data_availability()
+        DataAvailabilityValidation(
+            etree.fromstring(xml), {**RULES, **(params or {})}
+        ).validate_data_availability()
     )
 
 
@@ -70,7 +75,7 @@ class PresenceTest(unittest.TestCase):
         results = validate(article())
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["error_level"], result["response"])
         self.assertEqual("article", result["item"])
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(1, result["line"])
@@ -212,7 +217,7 @@ class OutsideArticleAndTranslationTest(unittest.TestCase):
         results = validate(article(SEC, sub_articles=sub))
         self.assertEqual(
             [("data availability statement", "OK"), ("data availability mode", "OK"),
-             ("data availability statement", "CRITICAL")],
+             ("data availability statement", RULES["error_level"])],
             [(r["title"], r["response"]) for r in results],
         )
         result = results[-1]
@@ -256,8 +261,8 @@ class OutsideArticleAndTranslationTest(unittest.TestCase):
 
     def test_error_level_from_params(self):
         sub = REVIEWER_REPORT.format(id="r1", lang="en", back=SEC)
-        results = problems(validate(article(SEC, sub_articles=sub), {"error_level": "ERROR"}))
-        self.assertEqual(["ERROR"], [r["response"] for r in results])
+        results = problems(validate(article(SEC, sub_articles=sub), {"error_level": "WARNING"}))
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
 
     def test_statement_in_article_translation_and_in_reviewer_report_translation(self):
         # tradução do parecer dentro da tradução do artigo (com correspondente
@@ -277,7 +282,7 @@ class OutsideArticleAndTranslationTest(unittest.TestCase):
                 ("data availability statement", "s3", "OK"),
                 ("data availability mode", None, "OK"),
                 ("data availability mode", "s3", "OK"),
-                ("data availability statement", "s4", "CRITICAL"),
+                ("data availability statement", "s4", RULES["error_level"]),
             ],
             [(r["title"], r["parent_id"], r["response"]) for r in results],
         )

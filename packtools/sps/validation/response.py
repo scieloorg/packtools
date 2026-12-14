@@ -5,11 +5,20 @@ Validação de ``<response>`` (SPS 1.10).
 com ele, como filho de ``<article>`` ou de ``<sub-article>``. Cada
 ``<response>`` deve ter ``@response-type="reply"``, ``@xml:lang`` e ``@id``
 (único entre os ``<response>``), além de ``<front-stub>`` e ``<body>``.
+
+``<response>`` só aparece em carta ou comentário (``allowed_article_types``;
+num ``<sub-article>``, vale o ``@article-type`` do ``<article>``) e só quando
+há mais de uma resposta: uma resposta só é ``<sub-article
+article-type="reply">`` (#1662).
 """
 
 from packtools.sps.validation import checks
-from packtools.sps.validation.result import N_
+from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.xml_node import context, documents, own
+
+# usados quando as regras não os trazem (response_rules.json os traz)
+ALLOWED_ARTICLE_TYPES = ["letter", "article-commentary"]
+REPLY_EXAMPLE = '<sub-article article-type="reply" xml:lang="pt" id="S1">'
 
 DEFAULT_RULES = {
     "response_type_presence_error_level": "CRITICAL",
@@ -137,6 +146,75 @@ def validate_response_id_is_unique(responses, rules):
         yield from _in_parent_context([item], by_xpath[item["xpath"]])
 
 
+def _article_type_error_level(rules):
+    return rules.get("article_type_error_level") or rules["response_type_value_error_level"]
+
+
+def _count_error_level(rules):
+    return rules.get("response_count_error_level") or rules["response_type_value_error_level"]
+
+
+def validate_response_article_type(responses, rules):
+    """
+    ``<response>`` só em carta ou comentário: ``@article-type`` do
+    ``<article>`` em ``allowed_article_types``. Um resultado por documento
+    que tem ``<response>``.
+    """
+    allowed = rules.get("allowed_article_types") or ALLOWED_ARTICLE_TYPES
+    for response in responses:
+        article_type = response.getroottree().getroot().get("article-type")
+        yield from _in_parent_context(
+            [
+                result(
+                    response,
+                    title="response article type",
+                    item="response",
+                    sub_item="@article-type",
+                    validation_type="value in list",
+                    is_valid=article_type in allowed,
+                    error_level=_article_type_error_level(rules),
+                    problem=N_('{element} is in a document with @article-type="{article_type}", but <response> is only used in {allowed}'),
+                    advice=N_("Check @article-type of <article>. <response> groups the replies to a letter or commentary"),
+                    params={"article_type": article_type, "allowed": ", ".join(f'"{item}"' for item in allowed)},
+                    expected=allowed,
+                    obtained=article_type,
+                )
+            ],
+            response,
+        )
+        # um resultado por documento: o primeiro <response> representa os demais
+        break
+
+
+def validate_response_has_more_than_one(responses, rules):
+    """
+    ``<response>`` é um conjunto de respostas: só se usa quando o documento
+    tem mais de uma. Com uma só, use ``<sub-article article-type="reply">``.
+    """
+    if not responses:
+        return
+    response = responses[0]
+    yield from _in_parent_context(
+        [
+            result(
+                response,
+                title="response count",
+                item="response",
+                sub_item="count",
+                validation_type="exist",
+                is_valid=len(responses) > 1,
+                error_level=_count_error_level(rules),
+                problem=N_("{element} is the only response of the document, but <response> is only used for two or more responses"),
+                advice=N_("Replace {element} with <sub-article article-type=\"reply\">. Example: {example}"),
+                params={"example": REPLY_EXAMPLE},
+                expected="2 or more <response>",
+                obtained=f"{len(responses)} <response>",
+            )
+        ],
+        response,
+    )
+
+
 class ResponseValidation:
     """Valida os ``<response>`` do artigo e dos ``<sub-article>``."""
 
@@ -153,8 +231,19 @@ class ResponseValidation:
             for node in own(doc, "response")
         ]
 
+    def responses_by_document(self):
+        """``<response>`` agrupados pelo ``<article>``/``<sub-article>`` que os contém."""
+        groups = {}
+        for response in self.responses():
+            parent = response.getparent()
+            groups.setdefault(parent.getroottree().getpath(parent), []).append(response)
+        return list(groups.values())
+
     def validate(self):
         responses = self.responses()
         for response in responses:
             yield from validate_response(response, self.params)
         yield from validate_response_id_is_unique(responses, self.params)
+        for group in self.responses_by_document():
+            yield from validate_response_article_type(group, self.params)
+            yield from validate_response_has_more_than_one(group, self.params)

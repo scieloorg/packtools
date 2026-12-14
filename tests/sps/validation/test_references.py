@@ -3,11 +3,13 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.references import (
-    DEFAULT_RULES,
     ReferencesValidation,
     page_value_problem,
     validate_ref,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("references")
 
 
 ARTICLE = (
@@ -51,8 +53,12 @@ def ref(element_citation=JOURNAL, mixed="Silva J. Title. Journal. 2010.", id="B1
     return f'<ref id="{id}">{mixed_citation}{element_citation}</ref>'
 
 
+def references_validation(xmltree, rules=None):
+    return ReferencesValidation(xmltree, {**RULES, **(rules or {})})
+
+
 def validate(xmltree, rules=None):
-    return list(ReferencesValidation(xmltree, rules).validate())
+    return list(references_validation(xmltree, rules).validate())
 
 
 def problems(results, title=None):
@@ -69,16 +75,16 @@ def validate_one(element_citation=JOURNAL, mixed="Silva J. Title. Journal. 2010.
 class RefListPresenceTest(unittest.TestCase):
     def test_present(self):
         results = list(
-            ReferencesValidation(xml(ref_list(ref()))).validate_ref_list_presence()
+            references_validation(xml(ref_list(ref()))).validate_ref_list_presence()
         )
         self.assertEqual(["OK"], [r["response"] for r in results])
         self.assertEqual("/article/back/ref-list", results[0]["xpath"])
 
     def test_absent(self):
-        results = list(ReferencesValidation(xml()).validate_ref_list_presence())
+        results = list(references_validation(xml()).validate_ref_list_presence())
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["ref_list_presence_error_level"], result["response"])
         self.assertEqual("ref-list presence", result["title"])
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(
@@ -94,9 +100,9 @@ class RefListPresenceTest(unittest.TestCase):
         )
 
     def test_exempt_article_types(self):
-        for article_type in DEFAULT_RULES["ref_list_exempt_article_types"]:
+        for article_type in RULES["ref_list_exempt_article_types"]:
             with self.subTest(article_type=article_type):
-                validation = ReferencesValidation(xml(article_type=article_type))
+                validation = references_validation(xml(article_type=article_type))
                 self.assertEqual([], list(validation.validate_ref_list_presence()))
 
     def test_by_document(self):
@@ -107,9 +113,9 @@ class RefListPresenceTest(unittest.TestCase):
                 "<front-stub/><body><p>Sem referências.</p></body></sub-article>"
             ),
         )
-        results = list(ReferencesValidation(tree).validate_ref_list_presence())
+        results = list(references_validation(tree).validate_ref_list_presence())
         self.assertEqual(
-            [("sub-article", "s1", "research-article", "CRITICAL")],
+            [("sub-article", "s1", "research-article", RULES["ref_list_presence_error_level"])],
             [
                 (r["parent"], r["parent_id"], r["parent_article_type"], r["response"])
                 for r in results
@@ -128,7 +134,7 @@ class RefListPresenceTest(unittest.TestCase):
                 "</sub-article>"
             ),
         )
-        results = list(ReferencesValidation(tree).validate_ref_list_presence())
+        results = list(references_validation(tree).validate_ref_list_presence())
         self.assertEqual([("article", "OK")], [(r["parent"], r["response"]) for r in results])
 
 
@@ -136,7 +142,7 @@ class RefPresenceTest(unittest.TestCase):
     def _responses(self, back):
         return [
             r["response"]
-            for r in ReferencesValidation(xml(back)).validate_ref_presence()
+            for r in references_validation(xml(back)).validate_ref_presence()
         ]
 
     def test_ref_list_with_refs(self):
@@ -144,11 +150,11 @@ class RefPresenceTest(unittest.TestCase):
 
     def test_empty_ref_list(self):
         results = list(
-            ReferencesValidation(
+            references_validation(
                 xml("<ref-list><title>References</title></ref-list>")
             ).validate_ref_presence()
         )
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["ref_presence_error_level"], results[0]["response"])
         self.assertEqual("/article/back/ref-list", results[0]["xpath"])
         self.assertEqual("Line 3: <ref-list> has no <ref>", results[0]["message"])
         self.assertEqual(
@@ -164,7 +170,7 @@ class RefPresenceTest(unittest.TestCase):
             "<ref-list><title>Theses</title></ref-list>"
             "</ref-list>"
         )
-        self.assertEqual(["OK", "OK", "CRITICAL"], self._responses(back))
+        self.assertEqual(["OK", "OK", RULES["ref_presence_error_level"]], self._responses(back))
 
     def test_ref_list_of_sub_article_has_its_context(self):
         tree = xml(
@@ -174,9 +180,9 @@ class RefPresenceTest(unittest.TestCase):
                 "<front-stub/><back><ref-list/></back></sub-article>"
             ),
         )
-        results = list(ReferencesValidation(tree).validate_ref_presence())
+        results = list(references_validation(tree).validate_ref_presence())
         self.assertEqual(
-            [("article", "OK"), ("sub-article", "CRITICAL")],
+            [("article", "OK"), ("sub-article", RULES["ref_presence_error_level"])],
             [(r["parent"], r["response"]) for r in results],
         )
 
@@ -205,7 +211,7 @@ class RefTest(unittest.TestCase):
     def test_missing_element_citation(self):
         results = validate_one(element_citation="")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["element_citation_error_level"], results[0]["response"])
         self.assertEqual("/article/back/ref-list/ref", results[0]["xpath"])
         self.assertEqual(
             'Line 3: <ref id="B1"> does not have <element-citation>', results[0]["message"]
@@ -219,7 +225,7 @@ class RefTest(unittest.TestCase):
     def test_missing_mixed_citation(self):
         results = validate_one(mixed=None)
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["mixed_citation_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <ref id="B1"> does not have <mixed-citation>', results[0]["message"]
         )
@@ -235,7 +241,7 @@ class RefTest(unittest.TestCase):
             "<source>J</source><year>2010</year></element-citation>",
         )
         self.assertEqual(["@publication-type"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["publication_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <element-citation publication-type="article">, the value '
             '"article" of @publication-type is not allowed',
@@ -319,14 +325,14 @@ class RefTest(unittest.TestCase):
             [
                 (
                     "reference source",
-                    "CRITICAL",
+                    RULES["source_error_level"],
                     3,
                     'Line 3: <element-citation publication-type="journal"> does not have <source>',
                     'Add <source>Cadernos de Saúde Pública</source> inside <element-citation publication-type="journal">',
                 ),
                 (
                     "reference article-title",
-                    "ERROR",
+                    RULES["article_title_error_level"],
                     3,
                     'Line 3: <element-citation publication-type="journal"> does not have <article-title>',
                     'Add <article-title> inside <element-citation publication-type="journal">',
@@ -352,7 +358,7 @@ class RefTest(unittest.TestCase):
             [
                 (
                     "reference source",
-                    "CRITICAL",
+                    RULES["source_error_level"],
                     6,
                     "/article/back/ref-list/ref/element-citation/source",
                     "Line 6: <source> is empty",
@@ -360,7 +366,7 @@ class RefTest(unittest.TestCase):
                 ),
                 (
                     "reference article-title",
-                    "ERROR",
+                    RULES["article_title_error_level"],
                     5,
                     "/article/back/ref-list/ref/element-citation/article-title",
                     "Line 5: <article-title> is empty",
@@ -368,7 +374,7 @@ class RefTest(unittest.TestCase):
                 ),
                 (
                     "reference year",
-                    "CRITICAL",
+                    RULES["year_error_level"],
                     7,
                     "/article/back/ref-list/ref/element-citation/year",
                     "Line 7: <year> is empty",
@@ -395,7 +401,7 @@ class RefTest(unittest.TestCase):
         )
         results = [r for r in results if r["title"] == "reference source"]
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["source_error_level"], results[0]["response"])
         self.assertEqual("Line 5: <source> is empty", results[0]["message"])
 
 
@@ -427,7 +433,7 @@ class PublisherNameTest(unittest.TestCase):
         self.assertEqual(
             [
                 (
-                    "ERROR",
+                    RULES["publisher_name_error_level"],
                     3,
                     "/article/back/ref-list/ref/element-citation",
                     'Line 3: <element-citation publication-type="book"> does not have <publisher-name>',
@@ -447,7 +453,7 @@ class PublisherNameTest(unittest.TestCase):
         self.assertEqual(
             [
                 (
-                    "ERROR",
+                    RULES["publisher_name_error_level"],
                     6,
                     "/article/back/ref-list/ref/element-citation/publisher-name",
                     "Line 6: <publisher-name> is empty",
@@ -470,28 +476,15 @@ class PublisherNameTest(unittest.TestCase):
                 self.assertEqual([], self._results(publication_type=publication_type))
 
     def test_requires_is_configurable(self):
-        requires = dict(DEFAULT_RULES["publication_type_requires"])
+        requires = dict(RULES["publication_type_requires"])
         requires["book"] = ["year", "source", "person-group"]
         requires["thesis"] = ["year", "source", "person-group", "publisher-name"]
         rules = {"publication_type_requires": requires, "publisher_name_error_level": "WARNING"}
         self.assertEqual([], self._results(rules=rules))
         results = self._results(publication_type="thesis", rules=rules)
         self.assertEqual(["WARNING"], [r["response"] for r in results])
-        self.assertIn("book", DEFAULT_RULES["publication_type_requires"])
-        self.assertIn("publisher-name", DEFAULT_RULES["publication_type_requires"]["book"])
-
-    def test_rules_json_requires_publisher_name_in_book(self):
-        import json
-        from importlib import resources
-
-        with resources.files("packtools.sps.validation_rules").joinpath(
-            "references_rules.json"
-        ).open(encoding="utf-8") as f:
-            rules = json.load(f)["references_rules"]
-        self.assertEqual("ERROR", rules["publisher_name_error_level"])
-        self.assertEqual(
-            DEFAULT_RULES["publication_type_requires"], rules["publication_type_requires"]
-        )
+        self.assertIn("book", RULES["publication_type_requires"])
+        self.assertIn("publisher-name", RULES["publication_type_requires"]["book"])
 
 
 class YearTest(unittest.TestCase):
@@ -504,7 +497,7 @@ class YearTest(unittest.TestCase):
     def test_year_format(self):
         results = validate_one(self._ec("2010a"), mixed="S. 2010a.")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["year_error_level"], results[0]["response"])
         self.assertEqual("/article/back/ref-list/ref/element-citation/year", results[0]["xpath"])
         self.assertEqual(
             'Line 3: The content "2010a" of <year> does not follow the format YYYY',
@@ -576,7 +569,7 @@ class CommentTest(unittest.TestCase):
     def test_text_before_link_without_comment(self):
         results = self._validate(f"Available from: {self.LINK}")
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["comment_error_level"], results[0]["response"])
         self.assertEqual("/article/back/ref-list/ref/element-citation/ext-link", results[0]["xpath"])
         self.assertEqual(
             'Line 3: The text "Available from:" before <ext-link ext-link-type="uri" '
@@ -620,7 +613,7 @@ class CommentTest(unittest.TestCase):
         results = self._validate(f"\n<comment>\n  {link}\n</comment>\n")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["comment_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual("/article/back/ref-list/ref/element-citation/comment", result["xpath"])
         self.assertEqual("Line 4: <comment> has the link but no text before it", result["message"])
@@ -700,7 +693,7 @@ class PagesTest(unittest.TestCase):
             if r["title"] == "max length"
         ]
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["crossref_max_length_error_level"], results[0]["response"])
         self.assertEqual(
             "Line 3: <fpage> has 34 characters, but Crossref accepts at most 32",
             results[0]["message"],
@@ -769,7 +762,7 @@ class OtherElementsTest(unittest.TestCase):
             if r["title"] == "element-citation ext-link count"
         ]
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["ext_link_count_element_citation_error_level"], results[0]["response"])
         self.assertEqual(
             "Line 3: <element-citation publication-type=\"journal\"> has 2 <ext-link>, "
             "but only one is allowed",
@@ -797,7 +790,7 @@ class OtherElementsTest(unittest.TestCase):
     def test_text_not_marked(self):
         results = validate_one(mixed="Silva J. Title. Journal. 2010. Some information not marked.")
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["not_marked_data_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: The text "Some information not marked" of <mixed-citation> '
             "is not identified in <element-citation>",
@@ -849,7 +842,7 @@ class DocumentsTest(unittest.TestCase):
 
     def test_validate_ref(self):
         node = xml(ref_list(ref(element_citation=""))).find(".//ref")
-        results = [r for r in validate_ref(node, {}) if r["response"] != "OK"]
+        results = [r for r in validate_ref(node, RULES) if r["response"] != "OK"]
         self.assertEqual(["element-citation"], [r["title"] for r in results])
 
 

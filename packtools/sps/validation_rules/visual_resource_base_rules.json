@@ -1,6 +1,6 @@
 {
     "visual_resource_base_rules": {
-        "media_attributes_error_level": "CRITICAL",
+        "media_attributes_error_level": "IGNORED",
         "xlink_href_error_level": "CRITICAL",
         "valid_extension": [
             "mp3", "mp4", "zip", "pdf", "xlsx", "docx", "pptx",
@@ -23,14 +23,12 @@
             {"mimetype": "application", "mime-subtype": "rtf"}
         ],
         "mime_type_error_level": "CRITICAL",
-        "alt_text_exist_error_level": "WARNING",
-        "alt_text_content_error_level": "CRITICAL",
-        "long_desc_exist_error_level": "WARNING",
-        "long_desc_content_error_level": "CRITICAL",
-        "transcript_error_level": "WARNING",
-        "content_type_error_level": "CRITICAL",
-        "speaker_speech_error_level": "WARNING",
-        "structure_error_level": "CRITICAL",
+        "alt_text_exist_error_level": "IGNORED",
+        "alt_text_content_error_level": "IGNORED",
+        "transcript_error_level": "IGNORED",
+        "content_type_error_level": "IGNORED",
+        "speaker_speech_error_level": "ERROR",
+        "structure_error_level": "IGNORED",
         "content_types": [
             "machine-generated"
         ]

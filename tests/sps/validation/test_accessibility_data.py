@@ -3,6 +3,9 @@ import unittest
 from lxml import etree
 
 from packtools.sps.validation.accessibility_data import XMLAccessibilityDataValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("accessibility_data")
 
 
 def validate(body, sub_articles="", rules=None):
@@ -13,6 +16,7 @@ def validate(body, sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
+    rules = {**RULES, **(rules or {})}
     return list(XMLAccessibilityDataValidation(etree.fromstring(xml), rules).validate())
 
 
@@ -37,7 +41,7 @@ class AltTextPresenceTest(unittest.TestCase):
         results = problems(validate('<fig id="f1"><graphic xlink:href="a.jpg"/></fig>'))
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["alt_text_exist_error_level"], result["response"])
         self.assertEqual("/article/body/fig/graphic", result["xpath"])
         self.assertEqual(2, result["line"])
         self.assertEqual(
@@ -111,7 +115,7 @@ class CodedAlternativesTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("<alt-text>", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["alt_text_exist_error_level"], result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual("/article/body/table-wrap/alternatives/graphic", result["xpath"])
         self.assertEqual(
@@ -144,7 +148,7 @@ class CodedAlternativesTest(unittest.TestCase):
             '<inline-formula><alternatives><mml:math/><graphic xlink:href="e1.svg"/>'
             "</alternatives></inline-formula></p></body></article>"
         )
-        results = list(XMLAccessibilityDataValidation(etree.fromstring(xml)).validate())
+        results = list(XMLAccessibilityDataValidation(etree.fromstring(xml), RULES).validate())
         self.assertEqual([], results)
 
     def test_graphic_of_table_wrap_without_alternatives(self):
@@ -157,7 +161,7 @@ class AltTextLengthTest(unittest.TestCase):
         text = "x" * 121
         results = problems(validate(f'<graphic xlink:href="a.jpg"><alt-text>{text}</alt-text></graphic>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["alt_text_content_error_level"], results[0]["response"])
         self.assertEqual("/article/body/graphic/alt-text", results[0]["xpath"])
         self.assertEqual(
             "Line 2: <alt-text> has 121 characters, more than the 120 allowed",
@@ -203,7 +207,7 @@ class LongDescTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["long_desc_minimum_length_error_level"], results[0]["response"])
         self.assertEqual("/article/body/graphic/long-desc", results[0]["xpath"])
         self.assertEqual(
             "Line 2: <long-desc> has only 5 characters, but <long-desc> is for "
@@ -243,7 +247,7 @@ class LongDescTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["long_desc_null_incompatibility_error_level"], results[0]["response"])
         self.assertEqual("/article/body/graphic/alt-text", results[0]["xpath"])
         self.assertEqual("/article/body/graphic/long-desc", results[0]["related"][0]["xpath"])
         self.assertEqual(
@@ -268,7 +272,7 @@ class ContentTypeTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["content_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: In <long-desc content-type="ai">, the value "ai" of @content-type is not allowed',
             results[0]["message"],
@@ -287,7 +291,7 @@ class DuplicationTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["alt_text_duplication_error_level"], results[0]["response"])
         self.assertEqual("/article/body/fig/label", results[0]["related"][0]["xpath"])
         self.assertEqual(
             "Line 4: The text of <alt-text> is the same as <label> (line 3)",
@@ -337,7 +341,7 @@ class MediaRestrictionTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["alt_text_media_restriction_error_level"], results[0]["response"])
         self.assertEqual("/article/body/media/alt-text", results[0]["xpath"])
         self.assertEqual("/article/body/media", results[0]["related"][0]["xpath"])
         self.assertEqual(
@@ -384,7 +388,7 @@ class LocationTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("<alt-text> location", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["structure_error_level"], result["response"])
         self.assertEqual("/article/body/fig/alt-text", result["xpath"])
         self.assertEqual("/article/body/fig", result["related"][0]["xpath"])
         self.assertEqual(
@@ -411,7 +415,7 @@ class TranscriptTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("Transcript validation", result["title"])
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(RULES["transcript_error_level"], result["response"])
         self.assertEqual("/article/body/media", result["xpath"])
         self.assertEqual(
             'Line 2: <media id="m1" mimetype="video" mime-subtype="mp4" xlink:href="a.mp4"> '
@@ -523,3 +527,4 @@ class ContextTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

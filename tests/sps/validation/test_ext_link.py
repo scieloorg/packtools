@@ -4,7 +4,9 @@ from lxml import etree
 
 from packtools.sps.validation.ext_link import ExtLinkValidation, is_generic
 from packtools.sps.validation.xml_validations import validate_ext_links
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("ext_link")
 
 
 def validate(body, sub_articles="", rules=None):
@@ -15,7 +17,7 @@ def validate(body, sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(ExtLinkValidation(etree.fromstring(xml), rules).validate())
+    return list(ExtLinkValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -39,16 +41,16 @@ class ValidExtLinkTest(unittest.TestCase):
             self.assertEqual("research-article", r["parent_article_type"])
 
     def test_rules_are_not_changed(self):
-        rules = {"xlink_href_error_level": "ERROR"}
+        rules = {"xlink_href_error_level": "WARNING"}
         validate('<ext-link ext-link-type="uri" xlink:href="https://a.org">A</ext-link>', rules=rules)
-        self.assertEqual({"xlink_href_error_level": "ERROR"}, rules)
+        self.assertEqual({"xlink_href_error_level": "WARNING"}, rules)
 
 
 class ExtLinkTypeTest(unittest.TestCase):
     def test_missing(self):
         results = problems(validate('<ext-link xlink:href="https://a.org">A org</ext-link>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["ext_link_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: <ext-link xlink:href="https://a.org"> does not have the attribute @ext-link-type',
             results[0]["message"],
@@ -64,7 +66,7 @@ class ExtLinkTypeTest(unittest.TestCase):
             validate('<ext-link ext-link-type="url" xlink:href="https://a.org">A org</ext-link>')
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["ext_link_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Replace "url" with one of the allowed values: uri, doi, pmid, pmcid, clinical-trial',
             results[0]["advice"],
@@ -83,7 +85,7 @@ class XlinkHrefTest(unittest.TestCase):
     def test_missing(self):
         results = problems(validate('<ext-link ext-link-type="uri">A org</ext-link>'))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["xlink_href_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: <ext-link ext-link-type="uri"> does not have the attribute @xlink:href',
             results[0]["message"],
@@ -94,7 +96,7 @@ class XlinkHrefTest(unittest.TestCase):
             validate('<ext-link ext-link-type="uri" xlink:href="www.scielo.br">SciELO</ext-link>')
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["xlink_href_format_error_level"], results[0]["response"])
         self.assertEqual("format", results[0]["validation_type"])
         self.assertEqual(
             'Line 2: In <ext-link ext-link-type="uri" xlink:href="www.scielo.br">, the URL '
@@ -115,11 +117,13 @@ class XlinkHrefTest(unittest.TestCase):
 class LinkTextTest(unittest.TestCase):
     def test_generic_text_without_title(self):
         results = problems(
-            validate('<ext-link ext-link-type="uri" xlink:href="https://a.org">Clique aqui.</ext-link>')
+            validate(
+                '<ext-link ext-link-type="uri" xlink:href="https://a.org">Clique aqui.</ext-link>'
+            )
         )
         self.assertEqual(1, len(results))
         self.assertEqual("descriptive link text", results[0]["title"])
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["descriptive_text_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 2: The text "Clique aqui." of <ext-link ext-link-type="uri" '
             'xlink:href="https://a.org"> is generic and does not say where the link leads',
@@ -180,7 +184,7 @@ class LinkTextTest(unittest.TestCase):
         self.assertEqual([3, 3], [r["line"] for r in results])
 
     def test_xlink_title_rule_is_gone(self):
-        self.assertNotIn("xlink_title_error_level", get_default_rules()["ext_link_rules"])
+        self.assertNotIn("xlink_title_error_level", rules_for("ext_link"))
 
 
 class SubArticleTest(unittest.TestCase):
@@ -212,7 +216,7 @@ class XMLValidationsTest(unittest.TestCase):
             '<ext-link ext-link-type="uri" xlink:href="ftp://a.org">Leia mais</ext-link>'
             "</p></body></article>"
         )
-        params = get_default_rules()
+        params = all_rules()
         before = dict(params["ext_link_rules"])
         results = problems(validate_ext_links(etree.fromstring(xml), params))
         self.assertEqual(

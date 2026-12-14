@@ -11,10 +11,11 @@ from lxml import etree
 
 from packtools.sps import i18n
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
-from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal, DEFAULT_RULES as PERMISSIONS_RULES
+from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal
 from packtools.sps.validation.funding_group import FundingGroupValidation
 from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.utils import build_response, format_response
+from tests.sps.validation.rules_for_tests import permissions_rules, rules as rules_for
 
 
 class PrefixTranslations(gettext.NullTranslations):
@@ -602,7 +603,7 @@ class I18nTest(unittest.TestCase):
 
                 def validate():
                     i18n.set_locale(locale)
-                    return next(validate_license_code_is_checked_against_journal(xmltree, PERMISSIONS_RULES))
+                    return next(validate_license_code_is_checked_against_journal(xmltree, permissions_rules()))
 
                 result = Context().run(validate)
                 params = {"line": result["line"], "element": result["xml"], "code": "by"}
@@ -722,9 +723,13 @@ class I18nTest(unittest.TestCase):
             '<element-citation publication-type="journal"><year>2010</year>'
             "</element-citation></ref></ref-list></back></article>"
         )
-        params = {"publication_type_requires": {"journal": ["source", "article-title"]}}
+        rules = rules_for("references")
+        params = {**rules, "publication_type_requires": {"journal": ["source", "article-title"]}}
         ec = '<element-citation publication-type="journal">'
-        levels = {"reference source": "CRITICAL", "reference article-title": "ERROR"}
+        levels = {
+            "reference source": rules["source_error_level"],
+            "reference article-title": rules["article_title_error_level"],
+        }
         expected = {
             ("pt_BR", "reference source"): (
                 f"Linha 3: {ec} não tem <source>",
@@ -772,6 +777,7 @@ class I18nTest(unittest.TestCase):
             "<collab>OMS</collab></person-group><source>Saúde</source>"
             "<year>2010</year></element-citation></ref></ref-list></back></article>"
         )
+        rules = rules_for("references")
         ec = '<element-citation publication-type="book">'
         example = "<publisher-name>Editora Fiocruz</publisher-name>"
         expected = {
@@ -791,13 +797,13 @@ class I18nTest(unittest.TestCase):
                     i18n.set_locale(locale)
                     return [
                         item
-                        for item in ReferencesValidation(xmltree).validate()
+                        for item in ReferencesValidation(xmltree, rules).validate()
                         if item["title"] == "reference publisher-name"
                     ]
 
                 results = Context().run(validate)
                 self.assertEqual(1, len(results))
-                self.assertEqual("ERROR", results[0]["response"])
+                self.assertEqual(rules["publisher_name_error_level"], results[0]["response"])
                 self.assertEqual(message, results[0]["message"])
                 self.assertEqual(advice, results[0]["advice"])
 
@@ -1027,10 +1033,9 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(msgstr, translation.gettext(msgid))
 
     def test_catalogs_translate_date_part_format(self):
-        from packtools.sps.validation.dates import (
-            DEFAULT_RULES,
-            validate_date_parts_format_and_value,
-        )
+        from packtools.sps.validation.dates import validate_date_parts_format_and_value
+
+        rules = rules_for("article_dates")
 
         xmltree = etree.fromstring(
             '<article>\n<pub-date date-type="pub">'
@@ -1053,7 +1058,7 @@ class I18nTest(unittest.TestCase):
                     i18n.set_locale(locale)
                     return list(
                         validate_date_parts_format_and_value(
-                            xmltree.find("pub-date"), DEFAULT_RULES
+                            xmltree.find("pub-date"), rules
                         )
                     )
 
@@ -1063,7 +1068,7 @@ class I18nTest(unittest.TestCase):
                     [item["title"] for item in results],
                 )
                 day = results[2]
-                self.assertEqual("CRITICAL", day["response"])
+                self.assertEqual(rules["day_format_error_level"], day["response"])
                 self.assertEqual(message, day["message"])
                 self.assertEqual(advice, day["advice"])
                 self.assertEqual(2, day["line"])
@@ -1141,7 +1146,7 @@ class I18nTest(unittest.TestCase):
                     product = next(
                         ArticleProductValidation(
                             product_xml,
-                            {"product_type_presence_error_level": "CRITICAL"},
+                            rules_for("product"),
                         ).validate()
                     )
                     issn = [

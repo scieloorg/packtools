@@ -2,15 +2,14 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.fn import XMLFnGroupValidation, dtd_version
+from packtools.sps.validation.fn import DEFAULT_RULES, XMLFnGroupValidation, dtd_version
 from packtools.sps.validation.xml_validations import (
     validate_fns,
     validate_open_science_actions,
 )
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
 
-
-RULES = get_default_rules()["fn_rules"]
+RULES = rules_for("fn")
 
 
 def article(back="", front="", sub_articles="", dtd="1.3", article_type="research-article"):
@@ -24,7 +23,7 @@ def article(back="", front="", sub_articles="", dtd="1.3", article_type="researc
 
 
 def validate(back="", rules=None, **kwargs):
-    return list(XMLFnGroupValidation(article(back, **kwargs), rules or RULES).validate())
+    return list(XMLFnGroupValidation(article(back, **kwargs), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -48,7 +47,7 @@ class FnTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["fn_type_error_level"], result["response"])
         self.assertEqual("/article/back/fn-group/fn", result["xpath"])
         self.assertEqual(3, result["line"])
         self.assertEqual(
@@ -65,12 +64,12 @@ class FnTest(unittest.TestCase):
         results = problems(
             validate(
                 '<fn-group><fn fn-type="data availability"><label>1</label><p>N</p></fn></fn-group>',
-                rules={**RULES, "fn_type_expected_values": ["other", "data-availability"]},
+                rules={"fn_type_expected_values": ["other", "data-availability"]},
             )
         )
         self.assertEqual(1, len(results))
         self.assertEqual("fn-type value", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["fn_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <fn fn-type="data availability">, the value "data availability" '
             "of @fn-type is not allowed",
@@ -92,7 +91,7 @@ class FnTest(unittest.TestCase):
         results = problems(validate('<fn-group><fn fn-type="other"><p>Note.</p></fn></fn-group>'))
         self.assertEqual(1, len(results))
         self.assertEqual("label", results[0]["title"])
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["fn_label_error_level"], results[0]["response"])
         self.assertEqual('Line 3: <fn fn-type="other"> does not have <label>', results[0]["message"])
         self.assertEqual(
             'Add <label>1</label> inside <fn fn-type="other">', results[0]["advice"]
@@ -108,7 +107,7 @@ class FnTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         self.assertEqual("label", results[0]["title"])
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["fn_label_error_level"], results[0]["response"])
         self.assertEqual(5, results[0]["line"])
         self.assertEqual("/article/back/fn-group/fn/label", results[0]["xpath"])
         self.assertEqual("Line 5: <label> is empty", results[0]["message"])
@@ -124,7 +123,7 @@ class FnTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("unexpected title element", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["fn_title_error_level"], result["response"])
         self.assertEqual("/article/back/fn-group/fn/title", result["xpath"])
         self.assertEqual("/article/back/fn-group/fn", result["related"][0]["xpath"])
         self.assertEqual(
@@ -141,12 +140,31 @@ class FnTest(unittest.TestCase):
         results = problems(
             validate(
                 '<fn-group><fn fn-type="other"><bold>*</bold><p>Text.</p></fn></fn-group>',
-                rules={**RULES, "fn_bold_error_level": "ERROR"},
             )
         )
         self.assertEqual(1, len(results))
         self.assertEqual("unexpected bold element", results[0]["title"])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["fn_bold_error_level"], results[0]["response"])
+
+    def test_bold_in_the_middle_of_the_text_is_kept(self):
+        # só o <bold> que abre a nota faz o papel de rótulo
+        results = problems(
+            validate('<fn-group><fn fn-type="other"><label>1</label>See <bold>Note</bold>.</fn></fn-group>')
+        )
+        self.assertEqual([], results)
+
+    def test_bold_after_label_is_kept(self):
+        results = problems(
+            validate('<fn-group><fn fn-type="other"><label>1</label><bold>Note</bold> text.</fn></fn-group>')
+        )
+        self.assertEqual([], results)
+
+    def test_bold_after_text_without_label(self):
+        # o <bold> no meio do texto não é rótulo: falta o <label>
+        results = problems(
+            validate('<fn-group><fn fn-type="other">See <bold>Note</bold>.</fn></fn-group>')
+        )
+        self.assertEqual(["label"], [r["title"] for r in results])
 
     def test_bold_inside_p_is_not_a_label(self):
         results = validate(
@@ -184,7 +202,7 @@ class ConflictTest(unittest.TestCase):
 
     def test_conflict_from_1_3(self):
         results = self.conflict(self.fn("conflict", "1.3"))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["conflict_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <fn fn-type="conflict"> uses fn-type="conflict", but in documents with '
             'dtd-version="1.3" the conflict of interest statement is identified with '
@@ -199,7 +217,7 @@ class ConflictTest(unittest.TestCase):
 
     def test_coi_statement_before_1_3_with_draft_version(self):
         results = self.conflict(self.fn("coi-statement", "1.1d3"))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["conflict_error_level"], results[0]["response"])
         self.assertIn('fn-type="conflict"', results[0]["message"])
 
     def test_without_dtd_version(self):
@@ -227,7 +245,7 @@ class FnGroupOccurrenceTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("fn-group uniqueness", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["fn_group_occurrence_error_level"], result["response"])
         self.assertEqual("/article/back/fn-group[2]", result["xpath"])
         self.assertEqual(4, result["line"])
         self.assertEqual("/article/back/fn-group[1]", result["related"][0]["xpath"])
@@ -266,7 +284,7 @@ class FnGroupOccurrenceTest(unittest.TestCase):
 
 class EditedByTest(unittest.TestCase):
     def _validate(self, xml, rules=None):
-        validator = XMLFnGroupValidation(etree.fromstring(xml), rules or RULES)
+        validator = XMLFnGroupValidation(etree.fromstring(xml), {**RULES, **(rules or {})})
         return list(validator.validate_edited_by())
 
     def test_required_article_types_without_edited_by(self):
@@ -279,7 +297,7 @@ class EditedByTest(unittest.TestCase):
                 )
                 self.assertEqual(1, len(results))
                 result = results[0]
-                self.assertEqual("CRITICAL", result["response"])
+                self.assertEqual(RULES["edited_by_error_level"], result["response"])
                 self.assertIsNone(result["got_value"])
                 self.assertEqual("/article/front/article-meta/author-notes", result["xpath"])
                 self.assertEqual(
@@ -315,7 +333,7 @@ class EditedByTest(unittest.TestCase):
             '<article article-type="research-article"><back><fn-group>'
             '<fn fn-type="edited-by"><p>Ana Silva</p></fn></fn-group></back></article>'
         )
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["edited_by_error_level"], results[0]["response"])
         self.assertEqual("/article", results[0]["xpath"])
 
     def test_edited_by_only_in_sub_article_is_not_accepted(self):
@@ -325,11 +343,11 @@ class EditedByTest(unittest.TestCase):
             '<author-notes><fn fn-type="edited-by"><p>Ana Silva</p></fn></author-notes>'
             "</front-stub></sub-article></article>"
         )
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["edited_by_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta", results[0]["xpath"])
 
     def test_default_rules_report_edited_by_once_in_open_science(self):
-        params = get_default_rules()
+        params = all_rules()
         xml_tree = etree.fromstring('<article article-type="case-report"/>')
         open_science = [
             item for item in validate_open_science_actions(xml_tree, params)
@@ -337,7 +355,7 @@ class EditedByTest(unittest.TestCase):
         ]
         fns = [item for item in validate_fns(xml_tree, params) if item["title"] == "edited-by"]
         self.assertEqual(1, len(open_science))
-        self.assertEqual("CRITICAL", open_science[0]["response"])
+        self.assertEqual(params["fn_rules"]["edited_by_error_level"], open_science[0]["response"])
         self.assertEqual([], fns)
 
 
@@ -347,7 +365,8 @@ class RulesTest(unittest.TestCase):
         validator = XMLFnGroupValidation(article(), rules)
         self.assertEqual({"fn_type_error_level": "ERROR"}, rules)
         self.assertEqual("ERROR", validator.rules["fn_type_error_level"])
-        self.assertEqual("WARNING", validator.rules["fn_label_error_level"])
+        # o que não foi informado vem de DEFAULT_RULES
+        self.assertEqual(DEFAULT_RULES["fn_label_error_level"], validator.rules["fn_label_error_level"])
 
 
 if __name__ == "__main__":

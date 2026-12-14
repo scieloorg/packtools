@@ -3987,3 +3987,23 @@ msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, númer
 #, python-brace-format
 msgid "Rename \"{file_name}\" using only letters without accents, numbers and hyphens. Not allowed: {characters}"
 msgstr "Cambie el nombre de \"{file_name}\" usando solo letras sin tilde, números y guion. No permitidos: {characters}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "{element} is in a document with @article-type=\"{article_type}\", but <response> is only used in {allowed}"
+msgstr "{element} está en un documento con @article-type=\"{article_type}\", pero <response> solo se usa en {allowed}"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Check @article-type of <article>. <response> groups the replies to a letter or commentary"
+msgstr "Verifique el @article-type de <article>. <response> agrupa las respuestas a una carta o comentario"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "{element} is the only response of the document, but <response> is only used for two or more responses"
+msgstr "{element} es la única respuesta del documento, pero <response> solo se usa para dos o más respuestas"
+
+#: packtools/sps/validation/response.py
+#, python-brace-format
+msgid "Replace {element} with <sub-article article-type=\"reply\">. Example: {example}"
+msgstr "Sustituya {element} por <sub-article article-type=\"reply\">. Ejemplo: {example}"

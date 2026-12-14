@@ -4,7 +4,7 @@ from lxml import etree
 
 from packtools.sps.validation import xml_validations
 from packtools.sps.validation.article_abstract import XMLAbstractsValidation
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
 
 
 def xml(meta, article_type="research-article", sub_articles=""):
@@ -19,8 +19,25 @@ def xml(meta, article_type="research-article", sub_articles=""):
     )
 
 
+# regras de cada tipo de resumo, como em XMLAbstractsValidation
+PARAMS = {
+    "abstract_rules": rules_for("abstract"),
+    "highlight_rules": rules_for("highlight"),
+    "graphical_abstract_rules": rules_for("graphical_abstract"),
+    "summary_rules": rules_for("summary"),
+}
+RULES = PARAMS["abstract_rules"]
+
+
+def level(group, name):
+    """Nível esperado de ``name`` para o tipo de resumo ``group``."""
+    rules = {**RULES, **PARAMS[f"{group}_rules"]}
+    return rules.get(name) or rules["default_error_level"]
+
+
 def validate(meta, article_type="research-article", sub_articles="", params=None):
     tree = xml(meta, article_type, sub_articles)
+    params = {key: {**value, **((params or {}).get(key) or {})} for key, value in PARAMS.items()}
     return list(XMLAbstractsValidation(tree, params).validate())
 
 
@@ -49,7 +66,7 @@ class StandardAbstractTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("kwd", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(level("abstract", "kwd_error_level"), result["response"])
         self.assertEqual("/article/front/article-meta/abstract", result["xpath"])
         self.assertEqual(4, result["line"])
         self.assertEqual(
@@ -102,7 +119,7 @@ class StandardAbstractTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("title", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(level("abstract", "title_error_level"), result["response"])
         self.assertEqual(5, result["line"])
         self.assertEqual("/article/front/article-meta/abstract/title", result["xpath"])
         self.assertEqual("Line 5: <title> is empty", result["message"])
@@ -135,7 +152,7 @@ class StandardAbstractTest(unittest.TestCase):
                 self.assertEqual(1, len(results))
                 result = results[0]
                 self.assertEqual("kwd", result["title"])
-                self.assertEqual("ERROR", result["response"])
+                self.assertEqual(level("abstract", "kwd_error_level"), result["response"])
                 self.assertEqual(5, result["line"])
                 self.assertEqual("/article/front/article-meta/kwd-group", result["xpath"])
                 self.assertEqual(
@@ -166,7 +183,7 @@ class AbstractTypeTest(unittest.TestCase):
             "@abstract-type",
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["abstract_type_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 4: In <abstract abstract-type="highlights">, the value "highlights" of '
             "@abstract-type is not allowed",
@@ -185,7 +202,7 @@ class AbstractTypeTest(unittest.TestCase):
         )
         self.assertEqual([], by_title(results, "unexpected kwd"))
         result = by_title(results, "@abstract-type")[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["abstract_type_error_level"], result["response"])
         self.assertEqual(4, result["line"])
         self.assertEqual("/article/front/article-meta/abstract", result["xpath"])
         self.assertEqual(
@@ -230,12 +247,11 @@ class KeyPointsTest(unittest.TestCase):
         results = problems(
             validate(
                 ABSTRACT
-                + '\n<abstract abstract-type="key-points"><title>Highlights</title><p>One</p></abstract>',
-                params={"highlight_rules": {"p_error_level": "CRITICAL"}},
+                + '\n<abstract abstract-type="key-points"><title>Highlights</title><p>One</p></abstract>'
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(level("highlight", "p_error_level"), results[0]["response"])
         self.assertEqual(
             'Line 6: <abstract abstract-type="key-points"> has 1 <p>, but highlights must '
             "have more than one, one for each highlight",
@@ -252,6 +268,7 @@ class KeyPointsTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         self.assertEqual("list", results[0]["title"])
+        self.assertEqual(level("highlight", "list_error_level"), results[0]["response"])
         self.assertEqual("/article/front/article-meta/abstract[2]/list", results[0]["xpath"])
         self.assertEqual(
             'Replace <list> with one <p> for each highlight in <abstract abstract-type="key-points">',
@@ -277,7 +294,7 @@ class KeyPointsTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(level("summary", "kwd_error_level"), result["response"])
         self.assertEqual("/article/front/article-meta/kwd-group", result["xpath"])
         self.assertEqual(
             "/article/front/article-meta/abstract", result["related"][0]["xpath"]
@@ -302,13 +319,12 @@ class GraphicalTest(unittest.TestCase):
         results = problems(
             validate(
                 ABSTRACT
-                + '\n<abstract abstract-type="graphical"><title>Visual</title><p>x</p></abstract>',
-                params={"graphical_abstract_rules": {"graphic_error_level": "CRITICAL"}},
+                + '\n<abstract abstract-type="graphical"><title>Visual</title><p>x</p></abstract>'
             )
         )
         self.assertEqual(1, len(results))
         self.assertEqual("graphic", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(level("graphical_abstract", "graphic_error_level"), results[0]["response"])
         self.assertEqual(
             'Line 6: <abstract abstract-type="graphical"> does not have <graphic>',
             results[0]["message"],
@@ -320,7 +336,7 @@ class PresenceTest(unittest.TestCase):
         results = by_title(validate("<title-group/>"), "abstract")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["article_type_requires_abstract_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(
             'Line 3: <article-meta> has no <abstract>, which is required for '
@@ -335,12 +351,14 @@ class PresenceTest(unittest.TestCase):
             '<kwd-group xml:lang="pt"><kwd>p</kwd></kwd-group></front-stub></sub-article>'
         )
         results = by_title(validate("", sub_articles=sub), "abstract")
-        self.assertEqual(["CRITICAL"], [r["response"] for r in results])
+        self.assertEqual(
+            [RULES["article_type_requires_abstract_error_level"]], [r["response"] for r in results]
+        )
 
     def test_unexpected(self):
         results = by_title(validate(ABSTRACT, article_type="editorial"), "abstract")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["article_type_unexpects_abstract_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 4: <abstract> is not expected in documents with article-type="editorial"',
             results[0]["message"],
@@ -357,9 +375,9 @@ class PresenceTest(unittest.TestCase):
         self.assertEqual([], by_title(validate("", article_type="xyz"), "abstract"))
 
     def test_rules(self):
-        params = {"abstract_rules": {"article_type_requires_abstract_error_level": "ERROR"}}
+        params = {"abstract_rules": {"article_type_requires_abstract_error_level": "WARNING"}}
         results = by_title(validate("", params=params), "abstract")
-        self.assertEqual(["ERROR"], [r["response"] for r in results])
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
 
 
 class SubArticleTest(unittest.TestCase):
@@ -396,7 +414,7 @@ class SubArticleTest(unittest.TestCase):
 
 class XMLValidationsTest(unittest.TestCase):
     def test_validate_abstracts_with_default_rules(self):
-        params = get_default_rules()
+        params = all_rules()
         results = list(xml_validations.validate_abstracts(xml(ABSTRACT), params))
         self.assertEqual([], problems(results))
 

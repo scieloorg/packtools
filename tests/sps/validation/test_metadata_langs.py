@@ -6,6 +6,9 @@ from packtools.sps.validation.metadata_langs import (
     MetadataLanguagesValidation,
     metadata_by_lang,
 )
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("article_languages", "metadata_languages_rules")
 
 TITLE = "<title-group><article-title>Título</article-title></title-group>"
 ABSTRACT = "<abstract><p>Resumo</p></abstract>"
@@ -23,8 +26,12 @@ def article(meta, sub_articles="", lang="pt"):
     )
 
 
-def validate(xml, error_level="ERROR"):
-    return list(MetadataLanguagesValidation(etree.fromstring(xml)).validate(error_level))
+def validate(xml, error_level=None):
+    return list(
+        MetadataLanguagesValidation(etree.fromstring(xml)).validate(
+            error_level or RULES["error_level"]
+        )
+    )
 
 
 class MetadataLanguagesTest(unittest.TestCase):
@@ -39,7 +46,7 @@ class MetadataLanguagesTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("title in the language of the metadata", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["error_level"], result["response"])
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(1, result["line"])
         self.assertEqual("article", result["parent"])
@@ -64,9 +71,9 @@ class MetadataLanguagesTest(unittest.TestCase):
         )
 
     def test_abstract_without_keywords(self):
-        results = validate(article(TITLE + ABSTRACT), error_level="CRITICAL")
+        results = validate(article(TITLE + ABSTRACT), error_level="WARNING")
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual("WARNING", results[0]["response"])
         self.assertEqual("/article/front/article-meta/abstract", results[0]["xpath"])
         self.assertEqual(
             'Line 3: <abstract> is the abstract in "pt", but there are no keywords in "pt"',
@@ -119,7 +126,7 @@ class MetadataLanguagesTest(unittest.TestCase):
                 self.assertEqual(1, len(results))
                 result = results[0]
                 self.assertEqual("keywords in the language of the abstract", result["title"])
-                self.assertEqual("ERROR", result["response"])
+                self.assertEqual(RULES["error_level"], result["response"])
                 self.assertEqual(5, result["line"])
                 self.assertEqual(
                     "/article/front/article-meta/trans-abstract", result["xpath"]

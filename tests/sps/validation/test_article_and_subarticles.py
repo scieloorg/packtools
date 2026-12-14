@@ -13,7 +13,12 @@ from packtools.sps.validation.article_and_subarticles import (
     JATSAndDTDVersionValidation,
     sps_version_number,
 )
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+LANG_RULES = rules_for("article_languages")
+TYPE_RULES = rules_for("article_type")
+ID_RULES = rules_for("article_ids")
+VERSION_RULES = rules_for("article")
 
 
 def tree(attribs='article-type="research-article" xml:lang="en"', meta="", sub_articles=""):
@@ -34,7 +39,9 @@ SUB_PT = '<sub-article article-type="translation" id="s1" xml:lang="pt"><front-s
 
 class ArticleLangValidationTest(unittest.TestCase):
     def validate(self, xmltree, params=None):
-        return list(ArticleLangValidation(xmltree, params).validate_language())
+        return list(
+            ArticleLangValidation(xmltree, {**LANG_RULES, **(params or {})}).validate_language()
+        )
 
     def test_valid(self):
         results = self.validate(tree(sub_articles=SUB_PT))
@@ -46,7 +53,7 @@ class ArticleLangValidationTest(unittest.TestCase):
     def test_invalid_language(self):
         results = problems(self.validate(tree('article-type="research-article" xml:lang="xx"')))
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(LANG_RULES["language_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 1: In <article article-type="research-article" xml:lang="xx">, '
             'the value "xx" of @xml:lang is not allowed',
@@ -92,7 +99,9 @@ class ArticleLangValidationTest(unittest.TestCase):
 
 class ArticleTypeValidationTest(unittest.TestCase):
     def validate(self, xmltree, params=None):
-        return list(ArticleTypeValidation(xmltree, params).validate_article_type())
+        return list(
+            ArticleTypeValidation(xmltree, {**TYPE_RULES, **(params or {})}).validate_article_type()
+        )
 
     def test_valid(self):
         results = self.validate(tree(sub_articles=SUB_PT))
@@ -107,7 +116,11 @@ class ArticleTypeValidationTest(unittest.TestCase):
             'the value "paper" of @article-type is not allowed',
             results[0]["message"],
         )
-        self.assertIn('Replace "paper" with one of the allowed values: research-article', results[0]["advice"])
+        self.assertEqual(
+            'Replace "paper" with one of the allowed values: '
+            + ", ".join(TYPE_RULES["article_type_list"]),
+            results[0]["advice"],
+        )
 
     def test_invalid_sub_article_type(self):
         results = problems(
@@ -129,7 +142,7 @@ class ArticleTypeValidationTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         self.assertEqual(
             'Add the attribute @article-type to <article xml:lang="en">. '
-            'Example: <article article-type="research-article">',
+            f'Example: <article article-type="{TYPE_RULES["article_type_list"][0]}">',
             results[0]["advice"],
         )
 
@@ -148,7 +161,7 @@ class ArticleTypeVsSubjectTest(unittest.TestCase):
         )
         return list(
             ArticleTypeValidation(
-                tree(attribs, meta, sub_articles), None
+                tree(attribs, meta, sub_articles), TYPE_RULES
             ).validate_article_type_vs_subject_similarity()
         )
 
@@ -160,7 +173,9 @@ class ArticleTypeVsSubjectTest(unittest.TestCase):
         results = self.validate('article-type="research-article" xml:lang="en"', "Editorial")
         self.assertEqual(1, len(results))
         result = results[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(
+            TYPE_RULES["article_type_and_subject_expected_similarity_error_level"], result["response"]
+        )
         self.assertEqual("/article", result["xpath"])
         self.assertEqual(
             "/article/front/article-meta/article-categories/subj-group/subject",
@@ -193,7 +208,10 @@ class ArticleTypeVsSubjectTest(unittest.TestCase):
                 "</front-stub></sub-article>"
             ),
         )
-        self.assertEqual(["ERROR"], [r["response"] for r in results])
+        self.assertEqual(
+            [TYPE_RULES["article_type_and_subject_expected_similarity_error_level"]],
+            [r["response"] for r in results],
+        )
         self.assertEqual(
             "/article/sub-article/front-stub/article-categories/subj-group/subject",
             results[0]["related"][0]["xpath"],
@@ -203,7 +221,11 @@ class ArticleTypeVsSubjectTest(unittest.TestCase):
 class ArticleIdValidationTest(unittest.TestCase):
     def validate(self, value, params=None):
         meta = f'<article-id pub-id-type="other">{value}</article-id>'
-        return list(ArticleIdValidation(tree(meta=meta), params).validate_article_id_other())
+        return list(
+            ArticleIdValidation(
+                tree(meta=meta), {**ID_RULES, **(params or {})}
+            ).validate_article_id_other()
+        )
 
     def test_valid(self):
         for value in ("1", "00012", "99999"):
@@ -214,7 +236,7 @@ class ArticleIdValidationTest(unittest.TestCase):
         for value in ("0", "-1", "100000", "abc", "000001", "1²", "١٢"):
             with self.subTest(value=value):
                 results = self.validate(value)
-                self.assertEqual(["ERROR"], [r["response"] for r in results])
+                self.assertEqual([ID_RULES["id_other_error_level"]], [r["response"] for r in results])
 
     def test_message(self):
         result = self.validate("abc")[0]
@@ -270,10 +292,10 @@ class ArticleIdValidationTest(unittest.TestCase):
             "  </front>\n"
             "</article>"
         )
-        results = list(xml_validations.validate_article_ids(xmltree, get_default_rules()))
+        results = list(xml_validations.validate_article_ids(xmltree, all_rules()))
         order = results[0]
         self.assertEqual("table of contents article order", order["title"])
-        self.assertEqual("CRITICAL", order["response"])
+        self.assertEqual(ID_RULES["id_other_error_level"], order["response"])
         self.assertEqual(4, order["line"])
         self.assertEqual(
             'Line 4: The content "1²" of <article-id pub-id-type="other"> is not a number '
@@ -289,16 +311,18 @@ class ArticleIdValidationTest(unittest.TestCase):
         self.assertIn("DOI", [r["title"] for r in results[1:]])
 
     def test_absent(self):
-        self.assertEqual([], list(ArticleIdValidation(tree(), None).validate_article_id_other()))
+        self.assertEqual([], list(ArticleIdValidation(tree(), ID_RULES).validate_article_id_other()))
 
     def test_custom_error_level(self):
-        results = self.validate("abc", {"id_other_error_level": "CRITICAL"})
-        self.assertEqual(["CRITICAL"], [r["response"] for r in results])
+        results = self.validate("abc", {"id_other_error_level": "WARNING"})
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
 
 
 class JATSAndDTDVersionValidationTest(unittest.TestCase):
     def validate(self, attribs, params=None):
-        return list(JATSAndDTDVersionValidation(tree(attribs), params).validate())
+        return list(
+            JATSAndDTDVersionValidation(tree(attribs), {**VERSION_RULES, **(params or {})}).validate()
+        )
 
     def test_valid(self):
         results = self.validate('specific-use="sps-1.10" dtd-version="1.3"')
@@ -307,7 +331,7 @@ class JATSAndDTDVersionValidationTest(unittest.TestCase):
 
     def test_incompatible(self):
         result = self.validate('specific-use="sps-1.9" dtd-version="1.3"')[0]
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(VERSION_RULES["jats_and_dtd_version_error_level"], result["response"])
         self.assertEqual(
             'Line 1: In <article specific-use="sps-1.9" dtd-version="1.3">, the JATS version '
             'dtd-version="1.3" is not compatible with the SPS version specific-use="sps-1.9"',
@@ -341,16 +365,17 @@ class JATSAndDTDVersionValidationTest(unittest.TestCase):
 
     def test_custom_error_level(self):
         results = self.validate(
-            'specific-use="sps-1.9" dtd-version="1.3"', {"jats_and_dtd_version_error_level": "ERROR"}
+            'specific-use="sps-1.9" dtd-version="1.3"', {"jats_and_dtd_version_error_level": "WARNING"}
         )
-        self.assertEqual(["ERROR"], [r["response"] for r in results])
+        self.assertEqual(["WARNING"], [r["response"] for r in results])
 
 
 class SPSVersionIsCurrentTest(unittest.TestCase):
     def validate(self, specific_use, params=None):
         return list(
             JATSAndDTDVersionValidation(
-                tree(f'specific-use="{specific_use}" dtd-version="1.1"'), params
+                tree(f'specific-use="{specific_use}" dtd-version="1.1"'),
+                {**VERSION_RULES, **(params or {})},
             ).validate_sps_version_is_current()
         )
 
@@ -360,14 +385,17 @@ class SPSVersionIsCurrentTest(unittest.TestCase):
 
     def test_previous(self):
         result = self.validate("sps-1.9")[0]
-        self.assertEqual("WARNING", result["response"])
+        self.assertEqual(VERSION_RULES["previous_sps_version_error_level"], result["response"])
         self.assertEqual(
             'Line 1: <article specific-use="sps-1.9" dtd-version="1.1"> uses sps-1.9, an earlier SPS version',
             result["message"],
         )
 
     def test_outdated(self):
-        self.assertEqual(["ERROR"], [r["response"] for r in self.validate("sps-1.8")])
+        self.assertEqual(
+            [VERSION_RULES["outdated_sps_version_error_level"]],
+            [r["response"] for r in self.validate("sps-1.8")],
+        )
 
     def test_no_result_for_invalid_or_later(self):
         self.assertEqual([], self.validate("xxx"))

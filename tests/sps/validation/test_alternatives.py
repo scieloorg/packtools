@@ -2,7 +2,10 @@ import unittest
 
 from lxml import etree
 
-from packtools.sps.validation.alternatives import DEFAULT_RULES, XMLAlternativesValidation
+from packtools.sps.validation.alternatives import XMLAlternativesValidation
+from tests.sps.validation.rules_for_tests import rules as rules_for
+
+RULES = rules_for("alternatives")
 
 TABLE_ALT = '<alternatives><graphic xlink:href="t.svg"/><table/></alternatives>'
 FORMULA_ALT = (
@@ -17,7 +20,7 @@ def validate(body, rules=None):
         'article-type="research-article" xml:lang="en">\n'
         f"<body>\n{body}</body></article>"
     )
-    return list(XMLAlternativesValidation(etree.fromstring(xml), rules or DEFAULT_RULES).validate())
+    return list(XMLAlternativesValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -170,7 +173,7 @@ class CodedAndImageTest(unittest.TestCase):
             )
         )
         self.assertEqual(["Both versions in alternatives"], titles(results))
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["both_versions_error_level"], results[0]["response"])
         self.assertEqual(3, results[0]["line"])
         self.assertEqual(
             "Line 3: <alternatives> of <table-wrap> does not have <table>", results[0]["message"]
@@ -198,7 +201,7 @@ class CodedAndImageTest(unittest.TestCase):
             )
         )
         self.assertEqual(["No alt-text in alternatives"], titles(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["graphic_accessibility_error_level"], results[0]["response"])
         self.assertEqual(4, results[0]["line"])
         self.assertEqual(
             "Line 4: <alt-text> is not needed in the image of <alternatives>, "

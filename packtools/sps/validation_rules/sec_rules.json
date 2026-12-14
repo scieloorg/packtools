@@ -1,11 +1,10 @@
 {
     "sec_rules": {
-        "title_error_level": "CRITICAL",
+        "title_error_level": "ERROR",
         "sec_type_value_error_level": "ERROR",
         "transcript_id_error_level": "ERROR",
-        "data_availability_error_level": "ERROR",
-        "combined_format_error_level": "WARNING",
-        "non_combinable_error_level": "WARNING",
+        "combined_format_error_level": "ERROR",
+        "non_combinable_error_level": "ERROR",
         "content_error_level": "WARNING",
         "valid_sec_types": [
             "cases",

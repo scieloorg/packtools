@@ -73,7 +73,8 @@ def validate_author_notes_fn_has_fn_type(fn, rules):
     return checks.required_attribute(
         fn,
         "fn-type",
-        rules["fn_type_error_level"],
+        # @fn-type ausente pode ter nível próprio (fn_type_presence_error_level)
+        rules.get("fn_type_presence_error_level") or rules["fn_type_error_level"],
         example='<fn fn-type="other">',
         title="@fn-type attribute presence",
         problem=N_("{element} is inside <author-notes> and does not have the attribute {attribute}, which identifies the type of the note"),

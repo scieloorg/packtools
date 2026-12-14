@@ -2,11 +2,11 @@
     "xref_rules": {
         "xref_rid_error_level": "ERROR",
         "element_id_error_level": "ERROR",
-        "attrib_name_and_value_requires_xref_error_level": "CRITICAL",
+        "attrib_name_and_value_requires_xref_error_level": "ERROR",
         "rid_presence_error_level": "CRITICAL",
         "ref_type_presence_error_level": "CRITICAL",
-        "ref_type_value_error_level": "ERROR",
-        "bibr_presence_error_level": "ERROR",
+        "ref_type_value_error_level": "CRITICAL",
+        "bibr_presence_error_level": "CRITICAL",
         "bibr_presence_exempt_article_types": [
             "addendum",
             "correction",
@@ -17,7 +17,6 @@
         ],
         "rid_id_correspondence_error_level": "ERROR",
         "transcript_xref_error_level": "WARNING",
-        "aff_self_closing_error_level": "INFO",
         "elements_requires_xref_rid": [
             "fig",
             "disp-formula",

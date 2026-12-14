@@ -4,9 +4,9 @@ from lxml import etree
 
 from packtools.sps.validation.related_articles import XMLRelatedArticlesValidation
 from packtools.sps.validation.xml_validations import validate_related_articles
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
 
-RULES = {
+TYPE_RULES = {
     "article-types-and-related-article-types": {
         "correction": {
             "required_related_article_types": ["corrected-article"],
@@ -28,6 +28,8 @@ RULES = {
     },
 }
 
+RULES = rules_for("related_article", **TYPE_RULES)
+
 VALID = (
     '<related-article related-article-type="corrected-article" id="ra1" '
     'xlink:href="10.1590/abc.123" ext-link-type="doi"/>'
@@ -43,7 +45,7 @@ def validate(meta, article_type="correction", sub_articles="", rules=None):
         "</article>"
     )
     return list(
-        XMLRelatedArticlesValidation(etree.fromstring(xml), rules or RULES).validate()
+        XMLRelatedArticlesValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate()
     )
 
 
@@ -64,6 +66,7 @@ class ValidRelatedArticleTest(unittest.TestCase):
                 "@ext-link-type",
                 "Related article doi preference",
                 "@xlink:href",
+                "Related article attribute order",
             ],
             [r["title"] for r in results],
         )
@@ -92,7 +95,7 @@ class AttributesTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["related_article_type_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <related-article id="ra1" xlink:href="10.1590/abc" ext-link-type="doi"> '
             "does not have the attribute @related-article-type",
@@ -111,7 +114,7 @@ class AttributesTest(unittest.TestCase):
         self.assertEqual(
             ["@related-article-type", "@xlink:href"], [r["title"] for r in results]
         )
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["related_article_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <related-article related-article-type="errata" id="ra1" '
             'xlink:href="10.1590/abc" ext-link-type="uri">, the value "errata" of '
@@ -128,7 +131,7 @@ class AttributesTest(unittest.TestCase):
             )
         )
         self.assertEqual(["@id"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["id_error_level"], results[0]["response"])
         self.assertTrue(results[0]["advice"].endswith('Example: <related-article id="ra1">'))
 
     def test_missing_ext_link_type_reported_once(self):
@@ -139,7 +142,7 @@ class AttributesTest(unittest.TestCase):
             )
         )
         self.assertEqual(["@ext-link-type"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["ext_link_type_presence_error_level"], results[0]["response"])
 
     def test_invalid_ext_link_type_reported_once(self):
         results = problems(
@@ -149,7 +152,7 @@ class AttributesTest(unittest.TestCase):
             )
         )
         self.assertEqual(["@ext-link-type"], [r["title"] for r in results])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["ext_link_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Replace "DOI" with one of the allowed values: doi, uri', results[0]["advice"]
         )
@@ -162,7 +165,7 @@ class AttributesTest(unittest.TestCase):
             )
         )
         self.assertEqual(["@xlink:href"], [r["title"] for r in results])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["xlink_href_presence_error_level"], results[0]["response"])
         self.assertEqual(
             'Add the attribute @xlink:href to <related-article related-article-type="corrected-article" '
             'id="ra1" ext-link-type="doi">. Example: <related-article '
@@ -180,7 +183,7 @@ class LinkTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["doi_format_error_level"], results[0]["response"])
         self.assertEqual("format", results[0]["validation_type"])
         self.assertEqual(
             'Line 3: In <related-article related-article-type="corrected-article" id="ra1" '
@@ -217,7 +220,7 @@ class LinkTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("WARNING", results[0]["response"])
+        self.assertEqual(RULES["doi_preference_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: <related-article related-article-type="corrected-article" id="ra1" '
             'xlink:href="https://www.example.org/a" ext-link-type="uri"> has '
@@ -242,7 +245,7 @@ class TypeForArticleTypeTest(unittest.TestCase):
         )
         self.assertEqual(1, len(results))
         self.assertEqual("Related article type", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["type_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta/related-article[2]", results[0]["xpath"])
         self.assertEqual(
             'Check whether related-article-type="letter" is correct. In documents of type '
@@ -267,7 +270,7 @@ class RequiredTypesTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("Required related articles", result["title"])
-        self.assertEqual("CRITICAL", result["response"])
+        self.assertEqual(RULES["required_related_articles_error_level"], result["response"])
         self.assertEqual("/article/front/article-meta", result["xpath"])
         self.assertEqual(
             "Line 2: <article-meta> has no <related-article> with "
@@ -368,7 +371,6 @@ class SubArticleTest(unittest.TestCase):
 
 class AttribOrderTest(unittest.TestCase):
     RULES = {
-        **RULES,
         "attrib_order": [
             "related-article-type",
             "id",
@@ -391,7 +393,7 @@ class AttribOrderTest(unittest.TestCase):
             )
         )
         self.assertEqual(1, len(results))
-        self.assertEqual("INFO", results[0]["response"])
+        self.assertEqual(RULES["attrib_order_error_level"], results[0]["response"])
         self.assertEqual(
             "Write the attributes of <related-article ext-link-type=\"doi\" id=\"ra1\" "
             'related-article-type="corrected-article" xlink:href="10.1590/abc"> in this '
@@ -408,7 +410,7 @@ class XMLValidationsTest(unittest.TestCase):
             f"{VALID}"
             "</article-meta></front></article>"
         )
-        params = get_default_rules()
+        params = all_rules()
         before = dict(params["related_article_rules"])
         results = list(validate_related_articles(etree.fromstring(xml), params))
         self.assertEqual([], problems(results))

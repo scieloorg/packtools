@@ -1,8 +1,30 @@
 from packtools.sps.validation import xml_validations
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from packtools.sps.validation.xml_validator_rules import (
+    get_default_rules,
+    unreported_error_levels,
+)
+
+
+def is_reported(item, unreported):
+    """
+    ``False`` para o resultado de uma validação cujo nível está em
+    ``unreported`` (inclusive quando ``response`` é ``OK``).
+    """
+    return item.get("error_level", item.get("response")) not in unreported
+
+
+def reported(items, unreported):
+    """Os itens de ``items`` cujo nível não está em ``unreported``."""
+    for item in items:
+        if item and is_reported(item, unreported):
+            yield item
 
 
 def get_validation_results(xmltree, params):
+    """
+    Resultados das validações de ``xmltree`` (``validate_xml_content``), um a
+    um, com o grupo.
+    """
     for result in validate_xml_content(xmltree, params):
         try:
             group = None
@@ -34,8 +56,21 @@ def get_validation_results(xmltree, params):
 
 
 def validate_xml_content(xmltree, rules):
+    """
+    Validações de ``xmltree`` por grupo (``{"group": ..., "items": ...}``),
+    sem os resultados de nível não reportado, inclusive ``OK``:
+    ``error_level_rules.unreported_error_levels`` de ``rules`` ou, se ausente,
+    de ``error_level_rules.json`` (hoje ``["IGNORED"]``). O packtools não
+    devolve esses níveis.
+    """
     params = get_default_rules()
     params.update(rules or {})
+    unreported = unreported_error_levels(params)
+    for result in _validate_xml_content(xmltree, params):
+        yield {**result, "items": reported(result["items"], unreported)}
+
+
+def _validate_xml_content(xmltree, params):
     yield {
         "group": "journal-meta",
         "items": xml_validations.validate_journal_meta(xmltree, params),

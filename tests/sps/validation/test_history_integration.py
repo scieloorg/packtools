@@ -9,7 +9,8 @@ from unittest import TestCase
 from lxml import etree
 
 from packtools.sps.validation.xml_validator import validate_xml_content
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from packtools.sps.validation.history import get_rules
+from tests.sps.validation.rules_for_tests import all_rules
 
 
 class TestHistoryIntegration(TestCase):
@@ -38,7 +39,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
         
         # Check that history group exists
         groups = []
@@ -84,7 +85,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
         
         # Get history validation results
         for group_result in validate_xml_content(tree, rules):
@@ -124,7 +125,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
 
         for group_result in validate_xml_content(tree, rules):
             if group_result['group'] == 'history':
@@ -151,7 +152,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
         
         # Get history validation results
         for group_result in validate_xml_content(tree, rules):
@@ -196,7 +197,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
         
         # Get history validation results
         for group_result in validate_xml_content(tree, rules):
@@ -229,7 +230,7 @@ class TestHistoryIntegration(TestCase):
         </article>
         """
         tree = etree.fromstring(xml)
-        rules = get_default_rules()
+        rules = all_rules()
         
         # Get history validation results
         for group_result in validate_xml_content(tree, rules):
@@ -246,10 +247,16 @@ class TestHistoryIntegration(TestCase):
 
 
 class TestReceivedAcceptedReportedOnce(TestCase):
+    def required_date_level(self):
+        # como em xml_validations.validate_history
+        rules = all_rules()
+        params = {**rules["article_dates_rules"], **rules["history_dates_rules"]}
+        return get_rules(params)["required_date_error_level"]
+
     def _non_ok(self, xml):
         tree = etree.fromstring(xml)
         results = {}
-        for group_result in validate_xml_content(tree, get_default_rules()):
+        for group_result in validate_xml_content(tree, all_rules()):
             if group_result['group'] in ('history', 'article dates'):
                 results[group_result['group']] = [
                     (item['title'], item['response'])
@@ -280,7 +287,7 @@ class TestReceivedAcceptedReportedOnce(TestCase):
             results,
             {
                 'article dates': [],
-                'history': [('required date: received', 'CRITICAL')],
+                'history': [('required date: received', self.required_date_level())],
             },
         )
 
@@ -305,7 +312,7 @@ class TestArticleDatesKnownDateTypes(TestCase):
 
     def _history_events(self, xml):
         tree = etree.fromstring(xml)
-        for group_result in validate_xml_content(tree, get_default_rules()):
+        for group_result in validate_xml_content(tree, all_rules()):
             if group_result['group'] == 'history':
                 return [
                     (item['title'], item['response'])
@@ -383,7 +390,7 @@ class TestConditionalHistoryDates(TestCase):
         tree = etree.fromstring(
             self.XML.format(article_type=article_type, related_type=related_type)
         )
-        for group_result in validate_xml_content(tree, get_default_rules()):
+        for group_result in validate_xml_content(tree, all_rules()):
             if group_result['group'] == 'history':
                 return [
                     # título: "required date: <date-type>"

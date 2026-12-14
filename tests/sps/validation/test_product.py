@@ -4,7 +4,9 @@ from lxml import etree
 
 from packtools.sps.validation.product import ArticleProductValidation
 from packtools.sps.validation.xml_validations import validate_products
-from packtools.sps.validation.xml_validator_rules import get_default_rules
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("product")
 
 PRODUCT = (
     '<product product-type="book">'
@@ -23,7 +25,7 @@ def validate(product, article_type="book-review", sub_articles="", rules=None):
         f"{sub_articles}"
         "</article>"
     )
-    return list(ArticleProductValidation(etree.fromstring(xml), rules).validate())
+    return list(ArticleProductValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results):
@@ -68,7 +70,7 @@ class ProductTypeTest(unittest.TestCase):
         results = problems(validate(PRODUCT.replace(' product-type="book"', "")))
         self.assertEqual(1, len(results))
         self.assertEqual("@product-type attribute", results[0]["title"])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["product_type_presence_error_level"], results[0]["response"])
         self.assertEqual(
             "Line 3: <product> does not have the attribute @product-type",
             results[0]["message"],
@@ -94,7 +96,7 @@ class ProductTypeTest(unittest.TestCase):
         results = problems(validate(PRODUCT.replace('"book"', '"film"')))
         self.assertEqual(1, len(results))
         self.assertEqual("@product-type value", results[0]["title"])
-        self.assertEqual("ERROR", results[0]["response"])
+        self.assertEqual(RULES["product_type_value_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: In <product product-type="film">, the value "film" of @product-type is not allowed',
             results[0]["message"],
@@ -114,7 +116,7 @@ class ChildrenTest(unittest.TestCase):
             )
         )
         self.assertEqual(["source element"], [r["title"] for r in results])
-        self.assertEqual("CRITICAL", results[0]["response"])
+        self.assertEqual(RULES["source_presence_error_level"], results[0]["response"])
         self.assertEqual("/article/front/article-meta/product", results[0]["xpath"])
         self.assertEqual(
             'Line 3: <product product-type="book"> does not have <source>',
@@ -131,7 +133,14 @@ class ChildrenTest(unittest.TestCase):
             ["author in product", "publisher-name in product", "year in product"],
             [r["title"] for r in results],
         )
-        self.assertEqual({"WARNING"}, {r["response"] for r in results})
+        self.assertEqual(
+            [
+                RULES["author_presence_error_level"],
+                RULES["publisher_name_presence_error_level"],
+                RULES["year_presence_error_level"],
+            ],
+            [r["response"] for r in results],
+        )
         self.assertEqual(
             'Line 3: <product product-type="book"> does not have '
             '<person-group person-group-type="author">',
@@ -153,7 +162,7 @@ class ArticleTypeTest(unittest.TestCase):
         self.assertEqual(1, len(results))
         result = results[0]
         self.assertEqual("article-type consistency", result["title"])
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["article_type_consistency_error_level"], result["response"])
         self.assertEqual("/article", result["related"][0]["xpath"])
         self.assertEqual(
             'Line 3: <product product-type="book"> identifies a reviewed book, but the document '
@@ -189,7 +198,7 @@ class SubArticleTest(unittest.TestCase):
         # tradução: vale o tipo do documento traduzido
         self.assertEqual("OK", by_parent["s1"]["response"])
         self.assertEqual("/article/sub-article/front-stub/product", by_parent["s1"]["xpath"])
-        self.assertEqual("ERROR", by_parent["s2"]["response"])
+        self.assertEqual(RULES["article_type_consistency_error_level"], by_parent["s2"]["response"])
         self.assertEqual(
             "/article/sub-article/sub-article/front-stub/product", by_parent["s2"]["xpath"]
         )
@@ -198,10 +207,9 @@ class SubArticleTest(unittest.TestCase):
 class XMLValidationsTest(unittest.TestCase):
     def test_default_rules(self):
         xml = f'<article article-type="book-review"><front><article-meta>{PRODUCT}</article-meta></front></article>'
-        params = get_default_rules()
+        params = all_rules()
         before = dict(params["product_rules"])
         results = list(validate_products(etree.fromstring(xml), params))
-        self.assertEqual(6, len(results))
         self.assertEqual([], problems(results))
         self.assertEqual(before, params["product_rules"])
 

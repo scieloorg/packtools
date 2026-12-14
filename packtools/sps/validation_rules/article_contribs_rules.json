@@ -9,7 +9,7 @@
             "partial-retraction",
             "retraction"
         ],
-        "orcid_is_registered_error_level": "ERROR",
+        "orcid_is_registered_error_level": "IGNORED",
         "orcid_is_unique_error_level": "CRITICAL",
         "collab_list_error_level": "CRITICAL",
         "name_error_level": "CRITICAL",
@@ -18,13 +18,13 @@
         "contrib_type_error_level": "CRITICAL",
         "author_error_level": "CRITICAL",
         "affiliations_error_level": "CRITICAL",
-        "contrib_role_error_level": "CRITICAL",
+        "contrib_role_error_level": "INFO",
         "contrib_role_specific_use_error_level": "CRITICAL",
         "collab_member_name_error_level": "CRITICAL",
         "collab_member_aff_error_level": "CRITICAL",
         "collab_member_orcid_error_level": "CRITICAL",
-        "credit_consistency_error_level": "ERROR",
-        "subarticle_collab_id_error_level": "ERROR",
+        "credit_consistency_error_level": "CRITICAL",
+        "subarticle_collab_id_error_level": "CRITICAL",
         "contrib_type_list": [
             "author",
             "compiler"

@@ -8,6 +8,9 @@ from packtools.sps.validation.article_contribs import (
     orcid_format_problem,
     validate_contrib,
 )
+from tests.sps.validation.rules_for_tests import all_rules, rules as rules_for
+
+RULES = rules_for("article_contribs")
 
 CREDIT = "https://credit.niso.org/contributor-roles/conceptualization/"
 ORCID = "0000-0002-1825-0097"
@@ -49,7 +52,7 @@ def article(
 
 
 def validate(xml, rules=None):
-    return list(XMLContribsValidation(etree.fromstring(xml), rules).validate())
+    return list(XMLContribsValidation(etree.fromstring(xml), {**RULES, **(rules or {})}).validate())
 
 
 def problems(results, title=None):
@@ -291,10 +294,15 @@ class OrcidTest(unittest.TestCase):
             return {"status": "not registered"}
 
         result = problems(
-            validate(article(), {"is_orcid_registered": is_registered}), "Registered ORCID"
+            validate(
+                article(),
+                {"is_orcid_registered": is_registered},
+            ),
+            "Registered ORCID",
         )
         self.assertEqual([(ORCID, "John Smith")], calls)
         self.assertEqual(1, len(result))
+        self.assertEqual(RULES["orcid_is_registered_error_level"], result[0]["response"])
         self.assertEqual("not registered", result[0]["got_value"])
 
     def test_unique_orcid_for_different_people(self):
@@ -451,9 +459,9 @@ class CollabListTest(unittest.TestCase):
             f"<contrib-group>{self.COLLAB}</contrib-group>"
             f'<contrib-group content-type="collab-list">{member}</contrib-group>'
         )
-        result = problems(validate(article(groups=groups), {"collab_member_orcid_error_level": "CRITICAL"}))
+        result = problems(validate(article(groups=groups), {"collab_member_orcid_error_level": "WARNING"}))
         self.assertEqual(["ORCID format"], [r["title"] for r in result])
-        self.assertEqual("CRITICAL", result[0]["response"])
+        self.assertEqual("WARNING", result[0]["response"])
         self.assertIn("is a member of the group", result[0]["message"])
 
 
@@ -546,7 +554,7 @@ class TranslationCreditConsistencyTest(unittest.TestCase):
         result = problems(results, self.TITLE)
         self.assertEqual(1, len(result))
         result = result[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["credit_consistency_error_level"], result["response"])
         self.assertEqual(7, result["line"])
         self.assertEqual("/article/front/article-meta/contrib-group/contrib/role", result["xpath"])
         self.assertEqual("article", result["parent"])
@@ -651,7 +659,7 @@ class TranslationCreditRolesTest(unittest.TestCase):
         )
         self.assertEqual(1, len(result))
         result = result[0]
-        self.assertEqual("ERROR", result["response"])
+        self.assertEqual(RULES["credit_consistency_error_level"], result["response"])
         self.assertEqual("s1", result["parent_id"])
         self.assertEqual("/article/sub-article/front-stub/contrib-group/contrib", result["xpath"])
         self.assertEqual(7, result["line"])
@@ -687,7 +695,7 @@ class TranslationCreditRolesTest(unittest.TestCase):
         result = problems(
             validate(article([original], sub_articles=translation([translated]))), self.TITLE
         )
-        self.assertEqual(["ERROR"], [r["response"] for r in result])
+        self.assertEqual([RULES["credit_consistency_error_level"]], [r["response"] for r in result])
 
 class SubArticleIdTest(unittest.TestCase):
     def test_repeated_id(self):
@@ -731,7 +739,7 @@ class SubArticleIdTest(unittest.TestCase):
         )
         result = problems(validate(xml), "contrib @rid uniqueness in sub-article")
         self.assertEqual(1, len(result))
-        self.assertEqual("ERROR", result[0]["response"])
+        self.assertEqual(RULES["subarticle_collab_id_error_level"], result[0]["response"])
         self.assertEqual(6, result[0]["line"])
         self.assertEqual(
             'Line 6: The @rid of <contrib contrib-type="author" rid="collab"> in '
@@ -805,9 +813,8 @@ class ValidateContribTest(unittest.TestCase):
 class XMLValidationsTest(unittest.TestCase):
     def test_validate_article_contribs_with_default_rules(self):
         from packtools.sps.validation.xml_validations import validate_article_contribs
-        from packtools.sps.validation.xml_validator_rules import get_default_rules
 
-        params = get_default_rules()
+        params = all_rules()
         before = dict(params["article_contribs_rules"])
         results = list(validate_article_contribs(etree.fromstring(article()), params))
         self.assertEqual([], problems(results))
