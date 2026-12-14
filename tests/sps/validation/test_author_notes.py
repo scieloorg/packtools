@@ -220,6 +220,19 @@ class CorrespTest(unittest.TestCase):
             result["message"],
         )
 
+    def test_bold_in_the_middle_of_the_text_is_kept(self):
+        # planilha nº 311: só o <bold> que abre a nota faz o papel de rótulo
+        results = validate(
+            '<author-notes><corresp id="c1">Correspondence: <bold>Ana Silva</bold> a@b.org</corresp></author-notes>'
+        )
+        self.assertEqual([], problems(results))
+
+    def test_bold_after_another_element_is_kept(self):
+        results = validate(
+            '<author-notes><corresp id="c1"><email>a@b.org</email> <bold>Ana Silva</bold></corresp></author-notes>'
+        )
+        self.assertEqual([], problems(results))
+
     def test_second_bold_is_not_reported_after_label(self):
         results = validate(
             '<author-notes><corresp id="c1"><label>Corresponding author:</label> Nome '

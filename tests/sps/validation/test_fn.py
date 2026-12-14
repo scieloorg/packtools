@@ -146,6 +146,26 @@ class FnTest(unittest.TestCase):
         self.assertEqual("unexpected bold element", results[0]["title"])
         self.assertEqual(RULES["fn_bold_error_level"], results[0]["response"])
 
+    def test_bold_in_the_middle_of_the_text_is_kept(self):
+        # só o <bold> que abre a nota faz o papel de rótulo
+        results = problems(
+            validate('<fn-group><fn fn-type="other"><label>1</label>See <bold>Note</bold>.</fn></fn-group>')
+        )
+        self.assertEqual([], results)
+
+    def test_bold_after_label_is_kept(self):
+        results = problems(
+            validate('<fn-group><fn fn-type="other"><label>1</label><bold>Note</bold> text.</fn></fn-group>')
+        )
+        self.assertEqual([], results)
+
+    def test_bold_after_text_without_label(self):
+        # o <bold> no meio do texto não é rótulo: falta o <label>
+        results = problems(
+            validate('<fn-group><fn fn-type="other">See <bold>Note</bold>.</fn></fn-group>')
+        )
+        self.assertEqual(["label"], [r["title"] for r in results])
+
     def test_bold_inside_p_is_not_a_label(self):
         results = validate(
             '<fn-group><fn fn-type="other"><label>1</label><p><bold>Note</bold></p></fn></fn-group>'
