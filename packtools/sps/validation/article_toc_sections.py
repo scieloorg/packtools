@@ -6,9 +6,7 @@ Cada documento (``<article>`` e cada ``<sub-article article-type="translation">`
 deve ter um só ``<subj-group subj-group-type="heading">`` com a seção do
 sumário em ``<subject>``. Desde a SPS 1.10, a subseção vai no mesmo
 ``<subject>`` da seção ("Seção: Subseção"), e não em ``<subj-group>``
-aninhado. A seção deve estar entre as seções do periódico, quando informadas
-(``toc_sections`` ou ``journal_data["toc_sections"]``, por idioma), e o título
-do documento não deve ser parecido com o nome da seção.
+aninhado. O título do documento não deve ser parecido com o nome da seção.
 """
 
 from copy import deepcopy
@@ -17,7 +15,6 @@ from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.similarity_utils import how_similar
 from packtools.sps.validation.xml_node import (
-    XML_LANG,
     metadata,
     node_text,
     root_of,
@@ -29,11 +26,8 @@ DEFAULT_RULES = {
     "unexpected_subj_group_error_level": "CRITICAL",
     "subsection_error_level": "CRITICAL",
     "value_error_level": "CRITICAL",
-    "registered_section_error_level": "CRITICAL",
     "article_title_and_toc_section_are_similar_error_level": "ERROR",
     "article_title_and_toc_section_max_similarity": 0.7,
-    "toc_sections": None,
-    "journal_data": None,
 }
 
 HEADING_EXAMPLE = (
@@ -57,15 +51,6 @@ def _text(node):
                 parent.text = (parent.text or "") + item.tail
         parent.remove(item)
     return node_text(node)
-
-
-def toc_sections_of(rules):
-    """Seções do sumário do periódico, por idioma."""
-    return (
-        rules.get("toc_sections")
-        or (rules.get("journal_data") or {}).get("toc_sections")
-        or {}
-    )
 
 
 def validate_subj_group_type_is_allowed(subj_group, rules):
@@ -113,37 +98,6 @@ def validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules):
             params={"subject": subject, "subsection": subsection},
             related=[subj_group],
         )
-
-
-def validate_subject_is_registered(subject_node, section, lang, rules):
-    """
-    A seção deve estar entre as seções do periódico no idioma do documento.
-    Título e nível próprios (``registered_section_error_level``): só a equipe
-    SciELO resolve (cadastrando a seção), ao contrário dos problemas do XML.
-    """
-    toc_sections = toc_sections_of(rules)
-    if not toc_sections:
-        # sem as seções do periódico, não há como verificar
-        return None
-    registered = toc_sections.get(lang) or []
-    if registered:
-        advice = N_('Replace "{section}" with one of the table of contents sections of the journal: {allowed}. If "{section}" is correct, ask for it to be added to the sections of the journal')
-    else:
-        advice = N_('The journal has no table of contents section in the language "{lang}". Check the attribute xml:lang of the document or ask for the sections in this language to be added to the journal')
-    return result(
-        subject_node,
-        title="registered table of contents section",
-        item="subj-group",
-        sub_item="subject",
-        validation_type="value in list",
-        is_valid=section in registered,
-        error_level=rules["registered_section_error_level"],
-        expected=registered,
-        obtained=section,
-        problem=N_('"{section}" is not a table of contents section of the journal in the language "{lang}"'),
-        advice=advice,
-        params={"section": section, "lang": lang, "allowed": "; ".join(registered)},
-    )
 
 
 def validate_article_title_differs_from_subject(doc, subject_node, subject, rules):
@@ -222,7 +176,7 @@ def validate_document_toc_section(doc, rules):
     Valida a seção do sumário de ``<article>`` ou de uma tradução:
     presença de ``<subj-group>``, um só ``<subj-group>``, ``@subj-group-type``,
     presença de ``<subject>``, ausência de subseção em ``<subj-group>``
-    aninhado, seção registrada no periódico e título diferente da seção.
+    aninhado e título diferente da seção.
     """
     _, categories, subj_groups = _subj_groups(doc)
     if not subj_groups:
@@ -242,17 +196,9 @@ def validate_document_toc_section(doc, rules):
 
     yield from validate_subj_group_has_no_nested_subj_group(subj_group, subject, rules)
 
-    subsection = " ".join(
-        filter(None, (_text(node) for node in subj_group.xpath("subj-group//subject")))
-    )
-    section = f"{subject}: {subsection}" if subsection else subject
-    lang = doc.get(XML_LANG)
-    for item in (
-        validate_subject_is_registered(subject_node, section, lang, rules),
-        validate_article_title_differs_from_subject(doc, subject_node, subject, rules),
-    ):
-        if item:
-            yield item
+    similarity = validate_article_title_differs_from_subject(doc, subject_node, subject, rules)
+    if similarity:
+        yield similarity
 
 
 class XMLTocSectionsValidation:
