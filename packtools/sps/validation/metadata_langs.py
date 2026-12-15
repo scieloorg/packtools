@@ -9,7 +9,10 @@ Os idiomas considerados são os dos metadados do artigo e das traduções
 
 Para cada idioma:
 
-- deve haver título;
+- o idioma de ``<article>`` e de cada tradução deve ter título
+  (``<article-title>``). Não há correlação entre os idiomas dos títulos e
+  os dos resumos: título em um idioma com resumos em outros, ou títulos em
+  vários idiomas com resumo em um só, são válidos (#1670);
 - resumo e palavras-chave andam juntos: resumo sem ``<kwd-group>`` ou
   ``<kwd-group>`` sem resumo no mesmo idioma é erro.
   ``<kwd-group>`` sem ``<kwd>`` (vazio ou só com ``<title>``) não conta como
@@ -76,14 +79,17 @@ def metadata_by_lang(xmltree):
 
 
 def validate_metadata_lang_has_title(lang, nodes, error_level="ERROR"):
-    """Cada idioma dos metadados tem título (``<article-title>`` ou ``<trans-title-group>``)."""
-    abstracts = nodes["abstract"]
-    kwd_groups = nodes["kwd-group"]
-    others = abstracts + kwd_groups
-    if nodes["title"]:
+    """
+    O idioma de ``<article>``/``<sub-article>`` tem título.
+
+    Idiomas que só aparecem em resumos ou palavras-chave não exigem título:
+    não há correlação entre os idiomas dos títulos e os dos resumos.
+    """
+    if not nodes["document"] or nodes["title"]:
         return None
+    others = nodes["abstract"] + nodes["kwd-group"]
     return result(
-        (nodes["document"] or others)[0],
+        nodes["document"][0],
         title="title in the language of the metadata",
         item="article-title",
         sub_item=lang,
@@ -95,7 +101,7 @@ def validate_metadata_lang_has_title(lang, nodes, error_level="ERROR"):
         params={"lang": lang},
         expected=f"title in {lang}",
         obtained=None,
-        related=others[1:] if not nodes["document"] else others,
+        related=others,
     )
 
 
@@ -146,7 +152,7 @@ def validate_kwd_group_has_abstract_in_same_lang(lang, nodes, error_level="ERROR
 
 
 class MetadataLanguagesValidation:
-    """Valida a correspondência de idiomas entre título, resumo e palavras-chave."""
+    """Valida o título do idioma do documento e a correspondência de idiomas entre resumo e palavras-chave."""
 
     def __init__(self, xml_tree):
         self.xml_tree = xml_tree
