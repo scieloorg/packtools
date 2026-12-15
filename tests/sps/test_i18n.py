@@ -732,19 +732,19 @@ class I18nTest(unittest.TestCase):
         }
         expected = {
             ("pt_BR", "reference source"): (
-                f"Linha 3: {ec} não tem <source>",
+                f"Linha 3: Referência B12: {ec} não tem <source>",
                 f"Acrescente <source>Cadernos de Saúde Pública</source> dentro de {ec}",
             ),
             ("pt_BR", "reference article-title"): (
-                f"Linha 3: {ec} não tem <article-title>",
+                f"Linha 3: Referência B12: {ec} não tem <article-title>",
                 f"Acrescente <article-title> dentro de {ec}",
             ),
             ("es", "reference source"): (
-                f"Línea 3: {ec} no tiene <source>",
+                f"Línea 3: Referencia B12: {ec} no tiene <source>",
                 f"Agregue <source>Cadernos de Saúde Pública</source> dentro de {ec}",
             ),
             ("es", "reference article-title"): (
-                f"Línea 3: {ec} no tiene <article-title>",
+                f"Línea 3: Referencia B12: {ec} no tiene <article-title>",
                 f"Agregue <article-title> dentro de {ec}",
             ),
         }
@@ -782,11 +782,11 @@ class I18nTest(unittest.TestCase):
         example = "<publisher-name>Editora Fiocruz</publisher-name>"
         expected = {
             "pt_BR": (
-                f"Linha 3: {ec} não tem <publisher-name>",
+                f"Linha 3: Referência B1: {ec} não tem <publisher-name>",
                 f"Acrescente {example} dentro de {ec}",
             ),
             "es": (
-                f"Línea 3: {ec} no tiene <publisher-name>",
+                f"Línea 3: Referencia B1: {ec} no tiene <publisher-name>",
                 f"Agregue {example} dentro de {ec}",
             ),
         }
