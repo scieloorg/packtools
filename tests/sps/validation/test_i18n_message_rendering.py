@@ -131,6 +131,32 @@ class I18nMessageRenderingTest(unittest.TestCase):
 
                     self.assertEqual(expected, Context().run(translate))
 
+    def test_reference_is_identified_in_message(self):
+        xmltree = etree.fromstring(
+            '<article article-type="research-article"><back><ref-list>'
+            '<ref id="B2"><label>2</label><mixed-citation>2. Title.</mixed-citation>'
+            '<element-citation publication-type="other"><year>2020</year>'
+            "</element-citation></ref></ref-list></back></article>"
+        )
+        expected = {
+            "en": 'Line 1: Reference B2 (2): <element-citation publication-type="other"> does not have <source>',
+            "pt_BR": 'Linha 1: Referência B2 (2): <element-citation publication-type="other"> não tem <source>',
+            "es": 'Línea 1: Referencia B2 (2): <element-citation publication-type="other"> no tiene <source>',
+        }
+        params = {"publication_type_requires": {"other": ["source"]}}
+
+        for locale, message in expected.items():
+            with self.subTest(locale=locale):
+                def validate():
+                    i18n.set_locale(locale)
+                    return [
+                        item
+                        for item in ReferencesValidation(xmltree, params).validate()
+                        if item["title"] == "reference source"
+                    ][0]
+
+                self.assertEqual(message, Context().run(validate)["message"])
+
     def test_default_reference_advice_is_localized(self):
         xmltree = etree.fromstring(
             '<article article-type="research-article"><back><ref-list>'
@@ -140,11 +166,11 @@ class I18nMessageRenderingTest(unittest.TestCase):
         )
         expected = {
             "pt_BR": (
-                'Linha 1: <element-citation publication-type="other"> não tem <source>',
+                'Linha 1: Referência B1: <element-citation publication-type="other"> não tem <source>',
                 'Acrescente <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
             "es": (
-                'Línea 1: <element-citation publication-type="other"> no tiene <source>',
+                'Línea 1: Referencia B1: <element-citation publication-type="other"> no tiene <source>',
                 'Agregue <source>Cadernos de Saúde Pública</source> dentro de <element-citation publication-type="other">',
             ),
         }

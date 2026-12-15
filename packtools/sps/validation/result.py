@@ -59,6 +59,25 @@ def _text(template, params, prefix=None):
     return _format(text, params)
 
 
+def add_subject(response, subject, params):
+    """
+    Acrescenta a ``response["message"]``, logo depois de ``Line {line}:``, o
+    modelo ``subject`` (marcado com ``N_``) formatado com ``params`` no
+    idioma ativo. Identifica, por exemplo, a referência a que pertence o nó
+    com problema. Retorna ``response``.
+    """
+    message = response.get("message")
+    if not message:
+        return response
+    line = _text(LINE, {"line": response.get("line")})
+    subject = _text(subject, _normalize_message_value(params))
+    if message.startswith(line):
+        response["message"] = f"{line} {subject}{message[len(line):]}"
+    else:
+        response["message"] = f"{subject} {message}"
+    return response
+
+
 def result(
     node,
     *,

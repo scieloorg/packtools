@@ -21,7 +21,7 @@ validadas uma vez cada, com o contexto do documento a que pertencem.
 import re
 
 from packtools.sps.validation import checks
-from packtools.sps.validation.result import N_, result
+from packtools.sps.validation.result import N_, add_subject, result
 from packtools.sps.validation.utils import CROSSREF_MAX_LENGTH
 from packtools.sps.validation.xml_node import (
     documents,
@@ -650,7 +650,38 @@ def validate_ref_has_mixed_citation(ref, rules):
     )
 
 
+# identificação da referência no início das mensagens de validate_ref
+REF_SUBJECT = {
+    (True, True): N_("Reference {ref_id} ({label}):"),
+    (True, False): N_("Reference {ref_id}:"),
+    (False, True): N_("Reference {label}:"),
+}
+
+
+def ref_subject(ref):
+    """
+    Modelo e parâmetros que identificam ``ref`` pelo ``@id`` e pelo
+    ``<label>``; ``(None, None)`` se ``ref`` não tem nenhum dos dois.
+    """
+    params = {"ref_id": ref.get("id"), "label": node_text(ref.find("label"))}
+    template = REF_SUBJECT.get((bool(params["ref_id"]), bool(params["label"])))
+    return template, params
+
+
 def validate_ref(ref, rules, year_limit_base=None, version=None):
+    """
+    Valida um ``<ref>`` (ver ``_validate_ref``). Cada mensagem identifica a
+    referência pelo ``@id`` e pelo ``<label>``, por exemplo
+    ``Line 11: Reference B2 (2): <element-citation ...> does not have <year>``.
+    """
+    template, params = ref_subject(ref)
+    for response in _validate_ref(ref, rules, year_limit_base, version):
+        if response and template:
+            add_subject(response, template, params)
+        yield response
+
+
+def _validate_ref(ref, rules, year_limit_base=None, version=None):
     """
     Valida um ``<ref>``: presença de ``<element-citation>`` e
     ``<mixed-citation>``; em ``<element-citation>``, tipo de publicação,

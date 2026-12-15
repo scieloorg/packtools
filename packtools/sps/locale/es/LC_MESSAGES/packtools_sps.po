@@ -4007,3 +4007,18 @@ msgstr "{element} es la única respuesta del documento, pero <response> solo se 
 #, python-brace-format
 msgid "Replace {element} with <sub-article article-type=\"reply\">. Example: {example}"
 msgstr "Sustituya {element} por <sub-article article-type=\"reply\">. Ejemplo: {example}"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Reference {ref_id} ({label}):"
+msgstr "Referencia {ref_id} ({label}):"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Reference {ref_id}:"
+msgstr "Referencia {ref_id}:"
+
+#: packtools/sps/validation/references.py
+#, python-brace-format
+msgid "Reference {label}:"
+msgstr "Referencia {label}:"
