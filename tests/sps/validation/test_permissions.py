@@ -137,6 +137,7 @@ class LicenseURLTest(unittest.TestCase):
     def test_not_creative_commons(self):
         results = problems(validate(self.license("http://example.org/license.pdf")))
         self.assertEqual(["license URL"], [r["title"] for r in results])
+        self.assertEqual("ERROR", results[0]["response"])
         self.assertEqual(
             'Line 3: The address "http://example.org/license.pdf" of <license license-type="open-access" '
             'xlink:href="http://example.org/license.pdf" xml:lang="en"> is not the address of an accepted '
@@ -152,6 +153,25 @@ class LicenseURLTest(unittest.TestCase):
     def test_old_version(self):
         results = problems(validate(self.license("https://creativecommons.org/licenses/by/3.0/")))
         self.assertEqual(["license URL"], [r["title"] for r in results])
+
+    def test_url_without_trailing_slash_is_valid(self):
+        for href in (
+            "https://creativecommons.org/licenses/by/4.0",
+            "http://creativecommons.org/licenses/by-nc/4.0",
+        ):
+            with self.subTest(href):
+                results = validate(self.license(href))
+                self.assertEqual("OK", by_title(results, "license URL")[0]["response"])
+
+    def test_url_with_other_text_after_version_is_invalid(self):
+        for href in (
+            "https://creativecommons.org/licenses/by/4.0,/",
+            "https://creativecommons.org/licenses/by/4.0.",
+            "https://creativecommons.org/licenses/by/3.0",
+        ):
+            with self.subTest(href):
+                results = problems(validate(self.license(href)))
+                self.assertEqual(["license URL"], [r["title"] for r in results])
 
     def test_other_creative_commons_license_is_valid_url(self):
         results = validate(self.license("https://creativecommons.org/licenses/by-nc/4.0/"))

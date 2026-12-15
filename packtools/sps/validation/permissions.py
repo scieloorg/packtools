@@ -86,7 +86,9 @@ def validate_license_url_is_allowed(license, rules):
         return None
     code = license_code(href)
     patterns = [p.format(code=code or "by") for p in rules["valid_license_url_patterns"]]
-    is_valid = bool(code) and any(href.startswith(p) for p in patterns)
+    is_valid = bool(code) and any(
+        href.startswith(pattern) or href == pattern.rstrip("/") for pattern in patterns
+    )
     return result(
         license,
         title="license URL",
