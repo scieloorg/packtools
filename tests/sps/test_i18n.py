@@ -658,6 +658,51 @@ class I18nTest(unittest.TestCase):
 
                 self.assertEqual(texts, Context().run(validate))
 
+    def test_catalogs_translate_crossref_messages_and_advice(self):
+        from packtools.sps.validation.crossref import XMLCrossrefValidation
+
+        xmltree = etree.fromstring(
+            '<article article-type="research-article" xml:lang="en">'
+            '<front><article-meta><contrib-group><contrib contrib-type="author">'
+            "<name><surname>?</surname></name></contrib></contrib-group>"
+            "</article-meta></front><back><ref-list><ref id=\"B1\">"
+            "<element-citation><edition>5. ed. rev. ampl</edition>"
+            "<issn>ISSN 0001-3765</issn></element-citation></ref></ref-list></back></article>"
+        )
+        expected = {
+            "pt_BR": (
+                'Linha 1: O nome "?" em <surname> não é aceito pelo Crossref em <surname>: tem pontos de interrogação ou números em uma posição que o formato não permite',
+                'Mantenha em <surname> somente o nome, sem pontos de interrogação, números, titulações ou notas. Obtido: "?"',
+                "Linha 1: O conteúdo de <edition> tem 16 caracteres, mais do que os 15 aceitos pelo Crossref em <edition_number>",
+                'Reduza "5. ed. rev. ampl" para no máximo 15 caracteres, mantendo em <edition> somente o dado que ele identifica. Exemplo: 2',
+                'Linha 1: O conteúdo "ISSN 0001-3765" de <issn> não segue o formato aceito pelo Crossref em <issn> (NNNN-NNNN, NNNN-NNNX)',
+                'Corrija "ISSN 0001-3765" seguindo o formato NNNN-NNNN, NNNN-NNNX. Exemplo: 0001-3765',
+            ),
+            "es": (
+                'Línea 1: El nombre "?" en <surname> no es aceptado por Crossref en <surname>: tiene signos de interrogación o números en una posición que el formato no permite',
+                'Mantenga en <surname> solo el nombre, sin signos de interrogación, números, títulos académicos ni notas. Obtenido: "?"',
+                "Línea 1: El contenido de <edition> tiene 16 caracteres, más que los 15 aceptados por Crossref en <edition_number>",
+                'Reduzca "5. ed. rev. ampl" a un máximo de 15 caracteres, manteniendo en <edition> solo el dato que identifica. Ejemplo: 2',
+                'Línea 1: El contenido "ISSN 0001-3765" de <issn> no sigue el formato aceptado por Crossref en <issn> (NNNN-NNNN, NNNN-NNNX)',
+                'Corrija "ISSN 0001-3765" siguiendo el formato NNNN-NNNN, NNNN-NNNX. Ejemplo: 0001-3765',
+            ),
+        }
+        for locale, texts in expected.items():
+            with self.subTest(locale=locale):
+
+                def validate():
+                    i18n.set_locale(locale)
+                    items = [
+                        item
+                        for item in XMLCrossrefValidation(xmltree).validate()
+                        if item["response"] != "OK"
+                    ]
+                    return tuple(
+                        text for item in items for text in (item["message"], item["advice"])
+                    )
+
+                self.assertEqual(texts, Context().run(validate))
+
     def test_catalogs_translate_repeated_contrib_id_in_sub_article(self):
         """#1515: @id/@rid de <contrib> do subartigo que repete o do artigo."""
         from packtools.sps.validation.article_contribs import (
