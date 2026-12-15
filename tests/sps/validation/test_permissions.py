@@ -137,6 +137,7 @@ class LicenseURLTest(unittest.TestCase):
     def test_not_creative_commons(self):
         results = problems(validate(self.license("http://example.org/license.pdf")))
         self.assertEqual(["license URL"], [r["title"] for r in results])
+        self.assertEqual("ERROR", results[0]["response"])
         self.assertEqual(
             'Line 3: The address "http://example.org/license.pdf" of <license license-type="open-access" '
             'xlink:href="http://example.org/license.pdf" xml:lang="en"> is not the address of an accepted '

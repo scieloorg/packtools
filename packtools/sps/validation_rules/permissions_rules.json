@@ -7,7 +7,7 @@
         "xlink_href_presence_error_level": "CRITICAL",
         "xml_lang_presence_error_level": "CRITICAL",
         "license_p_presence_error_level": "CRITICAL",
-        "license_url_error_level": "CRITICAL",
+        "license_url_error_level": "ERROR",
         "lang_link_consistency_error_level": "CRITICAL",
         "copyright_structure_error_level": "ERROR",
         "expected_license_type": "open-access",
