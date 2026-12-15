@@ -1,0 +1,7 @@
+{
+    "crossref_rules": {
+        "crossref_length_error_level": "CRITICAL",
+        "crossref_format_error_level": "CRITICAL",
+        "crossref_reference_error_level": "ERROR"
+    }
+}
