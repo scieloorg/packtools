@@ -119,7 +119,6 @@ class ArticleTitlesTest(TestCase):
         expected = [
             {
             "lang": "es",
-            "parent_name": "article",
             "text": (
                 "Inmunización de <bold>Flujos Financieros</bold> con Futuros "
                 "de Tasas de Interés: un Análisis de Duración y"
@@ -138,7 +137,6 @@ class ArticleTitlesTest(TestCase):
             },
             {
                 "lang": "en",
-                "parent_name": "article",
                 "text": (
                     ">HEDGING FUTURE CASH FLOWS WITH INTEREST-RATE "
                     "FUTURES CONTRACTS: A DURATION AND CONVEXITY ANALYSIS UNDER "
@@ -158,7 +156,7 @@ class ArticleTitlesTest(TestCase):
         ]
         for i, item in enumerate(expected):
             with self.subTest(i):
-                self.assertDictEqual(self.article_titles.data[i], item)
+                self.assertDictEqual(self.article_titles.article_title_list[i], item)
 
     def test_titles_with_xref(self):
         self.maxDiff = None
@@ -186,30 +184,27 @@ class ArticleTitlesTest(TestCase):
             {
                 "html_text": "De espaços abandonados, de Luísa Geisler (2018): o dialogismo e a narração multipessoal",
                 "lang": "es",
-                "parent_name": "article",
                 "plain_text": "De espaços abandonados, de Luísa Geisler (2018): o dialogismo e a narração multipessoal",
                 "text": 'De espaços abandonados, de <xref ref-type="bibr" rid="B8">Luísa Geisler (2018)</xref>: o dialogismo e a narração multipessoal',
             },
             {
                 "html_text": "De espaços abandonados, <i>by</i> <i>Luísa Geisler (2018)</i>: <i>dialogism and multiperson narration</i>",
                 "lang": "en",
-                "parent_name": "article",
                 "plain_text": "De espaços abandonados, by Luísa Geisler (2018): dialogism and multiperson narration",
                 "text": 'De espaços abandonados, <italic>by</italic> <xref ref-type="bibr" rid="B8"><italic>Luísa Geisler (2018)</italic></xref>: <italic>dialogism and multiperson narration</italic> ',
             },
             {
                 "html_text": "De espaços abandonados, <i>de</i> <i>Luísa Geisler (2018)</i>: <i>el dialogismo y la narración multipersonal</i>",
                 "lang": "es",
-                "parent_name": "article",
                 "plain_text": "De espaços abandonados, de Luísa Geisler (2018): el dialogismo y la narración multipersonal",
                 "text": 'De espaços abandonados, <italic>de</italic> <xref ref-type="bibr" rid="B8"><italic>Luísa Geisler (2018)</italic></xref>: <italic>el dialogismo y la narración multipersonal</italic> ',
             }
 
         ]
-        self.assertEqual(len(self.article_titles.data), len(expected))
+        self.assertEqual(len(self.article_titles.article_title_list), len(expected))
         for i, item in enumerate(expected):
             with self.subTest(i):
-                self.assertDictEqual(self.article_titles.data[i], item)
+                self.assertDictEqual(self.article_titles.article_title_list[i], item)
 
 
 class SubArticleTitlesTest(TestCase):
@@ -243,7 +238,6 @@ class SubArticleTitlesTest(TestCase):
         expected = [
             {
                 "lang": "es",
-                "parent_name": "article",
                 "text": (
                     "Inmunización de <bold>Flujos Financieros</bold> con Futuros "
                     "de Tasas de Interés: un Análisis de Duración y"
@@ -261,9 +255,7 @@ class SubArticleTitlesTest(TestCase):
                 ),
             },
             {
-                "id": "1",
                 "lang": "en",
-                "parent_name": "sub-article",
                 "text": (
                     ">HEDGING FUTURE CASH FLOWS WITH INTEREST-RATE "
                     "FUTURES CONTRACTS: A DURATION AND CONVEXITY ANALYSIS UNDER "
@@ -283,7 +275,7 @@ class SubArticleTitlesTest(TestCase):
         ]
         for i, item in enumerate(expected):
             with self.subTest(i):
-                self.assertDictEqual(self.article_titles.data[i], item)
+                self.assertDictEqual(self.article_titles.article_title_list[i], item)
 
 
 class ArticleTitlesWithStyleTest(TestCase):
@@ -309,7 +301,6 @@ class ArticleTitlesWithStyleTest(TestCase):
         self.maxDiff = None
         expected = [{
             "lang": "es",
-            "parent_name": "article",
             "text": '<bold>conteúdo de bold</bold> text text <bold>conteúdo de bold</bold> text text <bold>conteúdo de '
                     'bold</bold> text <bold>conteúdo <italic>de</italic> bold</bold>',
             "plain_text": 'conteúdo de bold text text conteúdo de bold text text conteúdo de bold text conteúdo de bold',
@@ -318,7 +309,6 @@ class ArticleTitlesWithStyleTest(TestCase):
         },
         {
             "lang": "en",
-            "parent_name": "article",
             "text": '<bold>conteúdo de bold</bold> text text <bold>conteúdo de bold</bold> text text <bold>conteúdo de '
                     'bold</bold> text <bold>conteúdo <italic>de</italic> bold</bold>',
             "plain_text": 'conteúdo de bold text text conteúdo de bold text text conteúdo de bold text conteúdo de bold',
@@ -328,7 +318,7 @@ class ArticleTitlesWithStyleTest(TestCase):
         ]
         for i, item in enumerate(expected):
             with self.subTest(i):
-                self.assertDictEqual(self.article_titles.data[i], item)
+                self.assertDictEqual(self.article_titles.article_title_list[i], item)
 
 
 class SubArticleTitlesWithStyleTest(TestCase):
@@ -361,7 +351,6 @@ class SubArticleTitlesWithStyleTest(TestCase):
         self.maxDiff = None
         expected = [{
             "lang": "es",
-            "parent_name": "article",
             "text": '<bold>conteúdo de bold</bold> text text <bold>conteúdo de bold</bold> text text <bold>conteúdo de '
                     'bold</bold> text <bold>conteúdo <italic>de</italic> bold</bold>',
             "plain_text": 'conteúdo de bold text text conteúdo de bold text text conteúdo de bold text conteúdo de bold',
@@ -369,9 +358,7 @@ class SubArticleTitlesWithStyleTest(TestCase):
                     'bold</b> text <b>conteúdo <i>de</i> bold</b>',
         },
         {
-            "id": "1",
             "lang": "en",
-            "parent_name": "sub-article",
             "text": '<bold>conteúdo de bold</bold> text text <bold>conteúdo de bold</bold> text text <bold>conteúdo de '
                     'bold</bold> text <bold>conteúdo <italic>de</italic> bold</bold>',
             "plain_text": 'conteúdo de bold text text conteúdo de bold text text conteúdo de bold text conteúdo de bold',
@@ -380,4 +367,40 @@ class SubArticleTitlesWithStyleTest(TestCase):
         ]
         for i, item in enumerate(expected):
             with self.subTest(i):
-                self.assertDictEqual(self.article_titles.data[i], item)
+                self.assertDictEqual(self.article_titles.article_title_list[i], item)
+
+
+class ArticleTitlesContractTest(TestCase):
+    """Usos do core e do scms-upload: article_title_list, article_title, article_title_dict."""
+
+    def setUp(self):
+        self.xmltree = etree.fromstring(
+            '<article xml:lang="en"><front><article-meta><title-group>'
+            "<article-title>Main <bold>title</bold><xref>1</xref></article-title>"
+            '<trans-title-group xml:lang="es"><trans-title>Título</trans-title></trans-title-group>'
+            "</title-group></article-meta></front>"
+            '<sub-article article-type="translation" id="s1" xml:lang="pt"><front-stub><title-group>'
+            "<article-title>Título pt</article-title></title-group></front-stub></sub-article>"
+            "</article>"
+        )
+
+    def test_article_title_list(self):
+        items = ArticleTitles(xmltree=self.xmltree, tags_to_convert_to_html={"bold": "b"}).article_title_list
+        self.assertEqual(["en", "es", "pt"], [i["lang"] for i in items])
+        self.assertEqual(
+            {"lang": "en", "text": "Main <bold>title</bold>", "plain_text": "Main title",
+             "html_text": "Main <b>title</b>"},
+            items[0],
+        )
+        self.assertEqual("Título pt", items[2]["text"])
+
+    def test_article_title_and_dict(self):
+        titles = ArticleTitles(self.xmltree)
+        self.assertEqual("Main <bold>title</bold>", titles.article_title["text"])
+        self.assertEqual(["en", "es", "pt"], list(titles.article_title_dict))
+
+    def test_without_article_title(self):
+        titles = ArticleTitles(etree.fromstring('<article xml:lang="en"><front><article-meta/></front></article>'))
+        self.assertIsNone(titles.article_title)
+        self.assertEqual([None], titles.article_title_list)
+        self.assertEqual({}, titles.article_title_dict)
