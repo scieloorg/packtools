@@ -64,7 +64,7 @@ def get_articlemeta_issue(xml_tree):
 
     # Obtenção dos valores do XML
     meta = front_articlemeta_issue.ArticleMetaIssue(xml_tree)
-    abstracts = article_abstract.Abstract(xml_tree).get_abstracts_by_lang(style="inline")
+    abstracts = article_abstract.get_abstracts_by_lang(xml_tree, style="inline")
     has_abstracts = bool(abstracts)
 
     fields = [
@@ -350,7 +350,7 @@ def get_article_abstract(xml_tree):
     """
     Extrai e estrutura os resumos do artigo no formato ArticleMeta.
     """
-    abstracts = article_abstract.Abstract(xml_tree).get_abstracts_by_lang(style="inline")
+    abstracts = article_abstract.get_abstracts_by_lang(xml_tree, style="inline")
 
     abstract_list = [
         {"a": abstract, "l": lang, "_": ""}
