@@ -143,15 +143,38 @@ class MetadataLanguagesTest(unittest.TestCase):
                 )
 
     def test_trans_abstract_without_trans_title(self):
+        # #1670: idioma do resumo não exige título no mesmo idioma
         meta = TITLE + '<trans-abstract xml:lang="en"><p>A</p></trans-abstract>'
         results = validate(article(meta))
         self.assertEqual(
-            ["title in the language of the metadata", "keywords in the language of the abstract"],
+            ["keywords in the language of the abstract"],
             [r["title"] for r in results],
         )
-        self.assertEqual(
-            "/article/front/article-meta/trans-abstract", results[0]["xpath"]
-        )
+
+    def test_title_and_abstract_langs_are_not_correlated(self):
+        # #1670: casos válidos sem correlação entre idiomas de título e resumo
+        cases = {
+            "título em 1 idioma, resumos em 2 ou mais": (
+                TITLE + ABSTRACT + KWD
+                + '<trans-abstract xml:lang="en"><p>A</p></trans-abstract>'
+                + '<kwd-group xml:lang="en"><kwd>K</kwd></kwd-group>'
+                + '<trans-abstract xml:lang="es"><p>R</p></trans-abstract>'
+                + '<kwd-group xml:lang="es"><kwd>P</kwd></kwd-group>'
+            ),
+            "títulos em 2 idiomas, resumo em 1": (
+                "<title-group><article-title>Título</article-title>"
+                '<trans-title-group xml:lang="en"><trans-title>Title</trans-title>'
+                "</trans-title-group></title-group>" + ABSTRACT + KWD
+            ),
+            "resumo em idioma diferente do título": (
+                TITLE
+                + '<abstract xml:lang="en"><p>A</p></abstract>'
+                + '<kwd-group xml:lang="en"><kwd>K</kwd></kwd-group>'
+            ),
+        }
+        for name, meta in cases.items():
+            with self.subTest(name):
+                self.assertEqual([], validate(article(meta)))
 
     def test_languages_of_other_elements_are_ignored(self):
         meta = (
