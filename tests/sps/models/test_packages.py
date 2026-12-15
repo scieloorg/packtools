@@ -1,4 +1,5 @@
 from unittest import TestCase
+import os
 
 from packtools.sps.models import packages
 
@@ -87,23 +88,23 @@ class Test_group_files_by_xml_filename(TestCase):
         pkg11 = packages.Package("source", "name")
 
         pkg11.xml = "a11.xml"
-        pkg11._assets = {
+        pkg11.assets = {
             "a11-gf01-es.tiff": "a11-gf01-es.tiff",
             "a11-gf02-es.tiff": "a11-gf02-es.tiff",
             "a11-suppl-es.pdf": "a11-suppl-es.pdf",
         }
-        pkg11._renditions = {
+        pkg11.renditions = {
             "es": "a11-es.pdf",
             "original": "a11.pdf",
         }
 
         pkg1.xml = "a1.xml"
-        pkg1._assets = {
+        pkg1.assets = {
             "a1-gf01.tiff": "a1-gf01.tiff",
             "a1-gf01.jpg": "a1-gf01.jpg",
             "a1-gf02.tiff": "a1-gf02.tiff",
         }
-        pkg1._renditions = {
+        pkg1.renditions = {
             "en": "a1-en.pdf",
             "original": "a1.pdf",
         }
@@ -126,11 +127,11 @@ class Test_group_files_by_xml_filename(TestCase):
         ]
         result = packages._group_files_by_xml_filename("source", xmls, files)
         self.assertEqual(pkg11.xml, result["a11"].xml)
-        self.assertEqual(pkg11._assets, result["a11"]._assets)
-        self.assertEqual(pkg11._renditions, result["a11"]._renditions)
+        self.assertEqual(pkg11.assets, result["a11"].assets)
+        self.assertEqual(pkg11.renditions, result["a11"].renditions)
         self.assertEqual(pkg1.xml, result["a1"].xml)
-        self.assertEqual(pkg1._assets, result["a1"]._assets)
-        self.assertEqual(pkg1._renditions, result["a1"]._renditions)
+        self.assertEqual(pkg1.assets, result["a1"].assets)
+        self.assertEqual(pkg1.renditions, result["a1"].renditions)
 
 
 class TestZipFile(TestCase):
@@ -147,10 +148,10 @@ class TestZipFile(TestCase):
         pkg = packages.Package(
             "./tests/sps/fixtures/package.zip", "package")
         pkg.xml = "2318-0889-tinf-33-e200071.xml"
-        pkg._renditions = {
+        pkg.renditions = {
             "original": "2318-0889-tinf-33-e200071.pdf"
         }
-        pkg._assets = {
+        pkg.assets = {
             "2318-0889-tinf-33-e200071-gf01.tif":
                 "2318-0889-tinf-33-e200071-gf01.tif",
             "2318-0889-tinf-33-e200071-gf02.tif":
@@ -160,17 +161,17 @@ class TestZipFile(TestCase):
             "2318-0889-tinf-33-e200071-gf04.tif":
                 "2318-0889-tinf-33-e200071-gf04.tif",
         }
-        result = packages._explore_zipfile(
+        result = packages.explore_source(
             "./tests/sps/fixtures/package.zip")
         self.assertEqual(
             pkg.xml,
             result["2318-0889-tinf-33-e200071"].xml)
         self.assertEqual(
-            pkg._assets,
-            result["2318-0889-tinf-33-e200071"]._assets)
+            pkg.assets,
+            result["2318-0889-tinf-33-e200071"].assets)
         self.assertEqual(
-            pkg._renditions,
-            result["2318-0889-tinf-33-e200071"]._renditions)
+            pkg.renditions,
+            result["2318-0889-tinf-33-e200071"].renditions)
 
     def test_explore_zipfile_with_subdir_returns_zip_data(self):
         """
@@ -187,22 +188,22 @@ class TestZipFile(TestCase):
         ├── 2318-0889-tinf-33-e200050.pdf
         └── 2318-0889-tinf-33-e200050.xml
         """
-        result = packages._explore_zipfile(
+        result = packages.explore_source(
             "./tests/sps/fixtures/package_with_subdir.zip")
         pkg_09 = packages.Package(
             "./tests/sps/fixtures/package_with_subdir.zip", "package")
         pkg_09.xml = "2318-0889-tinf-33-0121/0103-3786-tinf-33-e200009.xml"
-        pkg_09._renditions = {
+        pkg_09.renditions = {
             "original": "2318-0889-tinf-33-0121/0103-3786-tinf-33-e200009.pdf"
         }
 
         pkg_25 = packages.Package(
             "./tests/sps/fixtures/package_with_subdir.zip", "package")
         pkg_25.xml = "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200025.xml"
-        pkg_25._renditions = {
+        pkg_25.renditions = {
             "original": "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200025.pdf"
         }
-        pkg_25._assets = {
+        pkg_25.assets = {
             "2318-0889-tinf-33-e200025-gf01.tif":
                 "2318-0889-tinf-33-0121/"
                 "2318-0889-tinf-33-e200025-gf01.tif",
@@ -214,10 +215,10 @@ class TestZipFile(TestCase):
         pkg_39 = packages.Package(
             "./tests/sps/fixtures/package_with_subdir.zip", "package")
         pkg_39.xml = "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200039.xml"
-        pkg_39._renditions = {
+        pkg_39.renditions = {
             "original": "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200039.pdf"
         }
-        pkg_39._assets = {
+        pkg_39.assets = {
             "2318-0889-tinf-33-e200039-gf01.tif":
                 "2318-0889-tinf-33-0121/"
                 "2318-0889-tinf-33-e200039-gf01.tif"
@@ -226,7 +227,7 @@ class TestZipFile(TestCase):
         pkg_50 = packages.Package(
             "./tests/sps/fixtures/package_with_subdir.zip", "package")
         pkg_50.xml = "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200050.xml"
-        pkg_50._renditions = {
+        pkg_50.renditions = {
             "original": "2318-0889-tinf-33-0121/2318-0889-tinf-33-e200050.pdf"
         }
 
@@ -244,30 +245,30 @@ class TestZipFile(TestCase):
             result["2318-0889-tinf-33-e200025"].xml)
 
         self.assertEqual(
-            pkg_09._assets,
-            result["0103-3786-tinf-33-e200009"]._assets)
+            pkg_09.assets,
+            result["0103-3786-tinf-33-e200009"].assets)
         self.assertEqual(
-            pkg_50._assets,
-            result["2318-0889-tinf-33-e200050"]._assets)
+            pkg_50.assets,
+            result["2318-0889-tinf-33-e200050"].assets)
         self.assertEqual(
-            pkg_39._assets,
-            result["2318-0889-tinf-33-e200039"]._assets)
+            pkg_39.assets,
+            result["2318-0889-tinf-33-e200039"].assets)
         self.assertEqual(
-            pkg_25._assets,
-            result["2318-0889-tinf-33-e200025"]._assets)
+            pkg_25.assets,
+            result["2318-0889-tinf-33-e200025"].assets)
 
         self.assertEqual(
-            pkg_09._renditions,
-            result["0103-3786-tinf-33-e200009"]._renditions)
+            pkg_09.renditions,
+            result["0103-3786-tinf-33-e200009"].renditions)
         self.assertEqual(
-            pkg_50._renditions,
-            result["2318-0889-tinf-33-e200050"]._renditions)
+            pkg_50.renditions,
+            result["2318-0889-tinf-33-e200050"].renditions)
         self.assertEqual(
-            pkg_39._renditions,
-            result["2318-0889-tinf-33-e200039"]._renditions)
+            pkg_39.renditions,
+            result["2318-0889-tinf-33-e200039"].renditions)
         self.assertEqual(
-            pkg_25._renditions,
-            result["2318-0889-tinf-33-e200025"]._renditions)
+            pkg_25.renditions,
+            result["2318-0889-tinf-33-e200025"].renditions)
 
 
 class TestFolder(TestCase):
@@ -281,22 +282,22 @@ class TestFolder(TestCase):
         2318-0889-tinf-33-e200068-gf01.tif
         2318-0889-tinf-33-e200068-gf02.tif
         """
-        result = packages._explore_folder("./tests/sps/fixtures/package_folder")
+        result = packages.explore_source("./tests/sps/fixtures/package_folder")
         pkg1 = packages.Package("./tests/sps/fixtures/package_folder", "folder")
         pkg1.xml = "2318-0889-tinf-33-e200057.xml"
-        pkg1._renditions = {
+        pkg1.renditions = {
             "original":
             "./tests/sps/fixtures/package_folder/2318-0889-tinf-33-e200057.pdf"}
 
         pkg2 = packages.Package("./tests/sps/fixtures/package_folder", "folder")
         pkg2.xml = "2318-0889-tinf-33-e200068.xml"
-        pkg2._renditions = {
+        pkg2.renditions = {
             "original":
             "./tests/sps/fixtures/package_folder/2318-0889-tinf-33-e200068.pdf",
             "es":
             "./tests/sps/fixtures/package_folder/2318-0889-tinf-33-e200068-es.pdf",
         }
-        pkg2._assets = {
+        pkg2.assets = {
             "2318-0889-tinf-33-e200068-gf01.tif":
                 "./tests/sps/fixtures/package_folder/"
                 "2318-0889-tinf-33-e200068-gf01.tif",
@@ -310,12 +311,12 @@ class TestFolder(TestCase):
             result["2318-0889-tinf-33-e200057"].xml
         )
         self.assertEqual(
-            pkg1._assets,
-            result["2318-0889-tinf-33-e200057"]._assets
+            pkg1.assets,
+            result["2318-0889-tinf-33-e200057"].assets
         )
         self.assertEqual(
-            pkg1._renditions,
-            result["2318-0889-tinf-33-e200057"]._renditions
+            pkg1.renditions,
+            result["2318-0889-tinf-33-e200057"].renditions
         )
 
         self.assertEqual(
@@ -323,10 +324,67 @@ class TestFolder(TestCase):
             result["2318-0889-tinf-33-e200068"].xml
         )
         self.assertEqual(
-            pkg2._assets,
-            result["2318-0889-tinf-33-e200068"]._assets
+            pkg2.assets,
+            result["2318-0889-tinf-33-e200068"].assets
         )
         self.assertEqual(
-            pkg2._renditions,
-            result["2318-0889-tinf-33-e200068"]._renditions
+            pkg2.renditions,
+            result["2318-0889-tinf-33-e200068"].renditions
         )
+
+
+class TestExploreSourcePins(TestCase):
+    """Fixa explore_source, usado pelo sps_maker."""
+
+    FILES = ["a.xml", "a.pdf", "a-en.pdf", "a-gf01.jpg", "a-b.xml", "a-b-gf01.jpg",
+             "a-b.pdf", "other.jpg", "a-suppl.pdf", "b.xml"]
+
+    def test_zip(self):
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "p.zip")
+            with zipfile.ZipFile(z, "w") as zf:
+                for f in self.FILES:
+                    zf.writestr("sub/" + f, f"<x>{f}</x>")
+            result = packages.explore_source(z)
+            self.assertEqual(["a", "a-b", "b"], sorted(result))
+            pkg = result["a"]
+            self.assertEqual("a", pkg.name)
+            self.assertEqual("sub/a.xml", pkg.xml)
+            self.assertEqual(z, pkg.zip_file_path)
+            self.assertEqual(z, pkg.source)
+            self.assertEqual(
+                {"a-gf01.jpg": "sub/a-gf01.jpg", "a-b-gf01.jpg": "sub/a-b-gf01.jpg",
+                 "a-b.pdf": "sub/a-b.pdf", "a-suppl.pdf": "sub/a-suppl.pdf"},
+                pkg.assets,
+            )
+            self.assertEqual({"original": "sub/a.pdf", "en": "sub/a-en.pdf"}, pkg.renditions)
+            self.assertEqual(b"<x>a.xml</x>", pkg.xml_content)
+            self.assertEqual({}, result["a-b"].assets)
+            self.assertEqual({}, result["a-b"].renditions)
+            self.assertEqual("sub/a-en.pdf", pkg.get_rendition("en"))
+            self.assertIsNone(pkg.get_rendition("es"))
+            self.assertIsNone(pkg.get_asset("x.jpg"))
+
+    def test_folder(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for f in ["a.xml", "a.pdf", "a-en.pdf", "a-gf01.jpg", "other.jpg", "b.xml"]:
+                with open(os.path.join(d, f), "w") as fp:
+                    fp.write(f"<x>{f}</x>")
+            result = packages.explore_source(d)
+            self.assertEqual(["a", "b"], sorted(result))
+            pkg = result["a"]
+            self.assertEqual(os.path.join(d, "a.xml"), pkg.xml)
+            self.assertFalse(pkg.zip_file_path)
+            self.assertEqual({"a-gf01.jpg": os.path.join(d, "a-gf01.jpg")}, pkg.assets)
+            self.assertEqual(
+                {"original": os.path.join(d, "a.pdf"), "en": os.path.join(d, "a-en.pdf")},
+                pkg.renditions,
+            )
+            self.assertEqual(b"<x>a.xml</x>", pkg.xml_content)
+
+    def test_invalid_source(self):
+        with self.assertRaises(ValueError):
+            packages.explore_source("/inexistente/xyz")
