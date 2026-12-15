@@ -610,7 +610,14 @@ def validate_mixed_citation_matches_element_citation(ref, element_citation, mixe
     """
     Não há trechos de ``<mixed-citation>`` sem correspondência em
     ``<element-citation>``.
+
+    Só é feita quando falta (ausente ou vazio) ``<year>`` ou ``<source>`` em
+    ``<element-citation>``: nesse caso o trecho não marcado provavelmente
+    contém o ano ou a fonte. Com os dois presentes, o trecho costuma ser
+    pontuação, texto de ligação ou parte opcional e não é apontado.
     """
+    if node_text(element_citation.find("year")) and node_text(element_citation.find("source")):
+        return
     for text in _not_marked(ref, element_citation, mixed_citation):
         yield result(
             mixed_citation,

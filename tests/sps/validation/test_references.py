@@ -787,15 +787,46 @@ class OtherElementsTest(unittest.TestCase):
             results[0]["advice"],
         )
 
-    def test_text_not_marked(self):
+    def test_text_not_marked_is_not_reported_with_year_and_source(self):
         results = validate_one(mixed="Silva J. Title. Journal. 2010. Some information not marked.")
+        self.assertEqual([], problems(results, "element-citation versus mixed-citation"))
+
+    def _not_marked_without(self, element_citation):
+        results = validate_one(
+            element_citation=element_citation,
+            mixed="Silva J. Title. Journal. 2010. Some information not marked.",
+        )
+        return problems(results, "element-citation versus mixed-citation")
+
+    def test_text_not_marked_is_reported_without_year(self):
+        results = self._not_marked_without(JOURNAL.replace("<year>2010</year>", ""))
+        self.assertEqual(
+            ['Line 3: Reference B1: The text "2010. Some information not marked" of '
+             "<mixed-citation> is not identified in <element-citation>"],
+            [r["message"] for r in results],
+        )
+
+    def test_text_not_marked_is_reported_without_source(self):
+        results = self._not_marked_without(JOURNAL.replace("<source>Journal</source>", ""))
+        self.assertEqual(
+            ['Line 3: Reference B1: The text "Some information not marked" of '
+             "<mixed-citation> is not identified in <element-citation>"],
+            [r["message"] for r in results],
+        )
+
+    def test_text_not_marked_is_reported_with_empty_year(self):
+        results = self._not_marked_without(JOURNAL.replace("<year>2010</year>", "<year> </year>"))
+        self.assertEqual(1, len(results))
+
+    def test_text_not_marked_is_reported_with_empty_source(self):
+        results = self._not_marked_without(JOURNAL.replace("<source>Journal</source>", "<source/>"))
+        self.assertEqual(1, len(results))
+
+    def test_text_not_marked(self):
+        results = self._not_marked_without(JOURNAL.replace("<year>2010</year>", ""))
+        results = [r for r in results if "Some information" in r["got_value"]]
         self.assertEqual(1, len(results))
         self.assertEqual(RULES["not_marked_data_error_level"], results[0]["response"])
-        self.assertEqual(
-            'Line 3: Reference B1: The text "Some information not marked" of <mixed-citation> '
-            "is not identified in <element-citation>",
-            results[0]["message"],
-        )
         self.assertEqual(
             ["/article/back/ref-list/ref/element-citation"],
             [r["xpath"] for r in results[0]["related"]],
