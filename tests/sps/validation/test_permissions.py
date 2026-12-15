@@ -153,6 +153,25 @@ class LicenseURLTest(unittest.TestCase):
         results = problems(validate(self.license("https://creativecommons.org/licenses/by/3.0/")))
         self.assertEqual(["license URL"], [r["title"] for r in results])
 
+    def test_url_without_trailing_slash_is_valid(self):
+        for href in (
+            "https://creativecommons.org/licenses/by/4.0",
+            "http://creativecommons.org/licenses/by-nc/4.0",
+        ):
+            with self.subTest(href):
+                results = validate(self.license(href))
+                self.assertEqual("OK", by_title(results, "license URL")[0]["response"])
+
+    def test_url_with_other_text_after_version_is_invalid(self):
+        for href in (
+            "https://creativecommons.org/licenses/by/4.0,/",
+            "https://creativecommons.org/licenses/by/4.0.",
+            "https://creativecommons.org/licenses/by/3.0",
+        ):
+            with self.subTest(href):
+                results = problems(validate(self.license(href)))
+                self.assertEqual(["license URL"], [r["title"] for r in results])
+
     def test_other_creative_commons_license_is_valid_url(self):
         results = validate(self.license("https://creativecommons.org/licenses/by-nc/4.0/"))
         self.assertEqual("OK", by_title(results, "license URL")[0]["response"])
