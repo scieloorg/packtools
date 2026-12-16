@@ -1,5 +1,6 @@
 recursive-include packtools *.xsd *.sch *.xml *.ent *.dtd *.mod *.xslt *.json *.xsl *.html *.ico *.css *.txt *.png *.js *.csl
 recursive-include packtools/sps/locale *.mo *.po
+recursive-include packtools/sps/validation_guide *.mo *.po *.pot *.cfg
 recursive-exclude tests *
 include README.md HISTORY.md
 exclude tox.ini

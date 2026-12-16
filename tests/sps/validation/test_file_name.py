@@ -275,6 +275,7 @@ class PackageFileNamesTest(unittest.TestCase):
                     'Rename "0103-2003-resr-64-e 305708n.zip" using only letters '
                     'without accents, numbers and hyphens. Not allowed: " "'
                 ),
+                "guide": None,
                 "xpath": None,
                 "line": None,
                 "xml": None,

@@ -22,7 +22,7 @@ XML = """<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="resea
 RESULT_KEYS = {
     "title", "parent", "parent_id", "parent_article_type", "parent_lang",
     "item", "sub_item", "validation_type", "response", "error_level", "expected_value",
-    "got_value", "message", "advice", "xpath", "line", "xml", "related",
+    "got_value", "message", "advice", "guide", "xpath", "line", "xml", "related",
 }
 
 

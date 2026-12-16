@@ -1,0 +1,20 @@
+[
+    {
+        "name": "sps",
+        "version": "1.10",
+        "label": "SciELO Publishing Schema",
+        "url": {
+            "pt": "https://docs.google.com/document/d/1GTv4Inc2LS_AXY-ToHT3HmO66UT0VAHWJNOIqzBNSgA/edit",
+            "en": "https://docs.google.com/document/d/10K84J9kBhs4IAOhST4bJv_vL2r65FFeUXy8reVSAsUY/edit",
+            "es": "https://docs.google.com/document/d/1Kvu2-t83u1DRkEw8yu6XnOVNydmuWAsYf7gKdMs8sUY/edit"
+        }
+    },
+    {
+        "name": "criteria",
+        "version": "2024-09",
+        "label": "SciELO Brazil Criteria",
+        "url": {
+            "pt": "https://www.scielo.br/media/files/20240900-Criterios-SciELO-Brasil.pdf"
+        }
+    }
+]

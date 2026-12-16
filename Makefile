@@ -63,5 +63,32 @@ build_i18n:
 	@make make_messages && make update_catalog && make compile_messages
 
 
+###############################################
+## i18n: textos de "guide" das validações SPS #
+###############################################
 
-.PHONY: clean build upload
+# Os textos ficam em inglês nos packtools/sps/validation_rules/*_rules.json
+# (chave "guide" de cada regra) e as traduções em
+# packtools/sps/validation_guide/locale (domínio packtools_sps_guide),
+# separadas das mensagens de validação (packtools/sps/locale).
+#
+# Para mudar um texto: alterar o inglês no JSON, rodar
+# "make guide_extract guide_update" e revisar pt_BR e es nos .po (o update
+# marca como fuzzy a tradução do texto que mudou).
+
+GUIDE = packtools/sps/validation_guide
+
+# textos novos ou alterados nos JSON -> .pot (PYTHONPATH: o extrator está em $(GUIDE)/extract.py)
+guide_extract:
+	PYTHONPATH=. pybabel extract -F $(GUIDE)/babel.cfg --no-wrap --add-comments=. --sort-by-file -o $(GUIDE)/locale/packtools_sps_guide.pot .
+
+# .pot -> .po de cada idioma
+guide_update:
+	pybabel update -D packtools_sps_guide -i $(GUIDE)/locale/packtools_sps_guide.pot -d $(GUIDE)/locale --no-wrap
+
+# .po -> .mo (o setup.py também compila no build)
+guide_compile:
+	pybabel compile -D packtools_sps_guide -d $(GUIDE)/locale --statistics
+
+
+.PHONY: clean build upload guide_extract guide_update guide_compile
