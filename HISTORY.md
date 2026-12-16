@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+* Nova chave `guide` no resultado das validações: por que a regra importa e o
+  que se perde quando ela é descumprida, com as fontes (SPS 1.10 e Critérios
+  SciELO Brasil 2024-09), no idioma de `i18n.set_locale`. `None` nos
+  resultados `OK` e nas regras ainda sem texto. Nesta versão, as regras de
+  `permissions_rules`, `license_rules` e `article_doi_rules`. Nos
+  `validation_rules/*_rules.json`, a regra com texto vira um objeto
+  (`error_level`, `guide`, `sources`); quem lê as regras
+  (`get_default_rules`, `group_rules`, `validate_xml_content`) continua
+  recebendo `<regra>_error_level`. Traduções em
+  `packtools/sps/validation_guide/locale` (domínio `packtools_sps_guide`,
+  separado das mensagens); alvos `guide_extract`, `guide_update` e
+  `guide_compile` no `Makefile`. Veja `docs/xml_validation/guide.md` (como
+  chamar as validações, com `set_locale`), `docs/xml_validation/examples.md`
+  (como as aplicações as usam, com prós e contras) e
+  `docs/validation_migration.rst` ("Chave guide").
 * Revisão da criticidade das validações (planilha de revisão dos analistas de
   qualidade, com estes critérios: lista fixa de valores é CRITICAL, salvo
   listas de pouco efeito; elemento opcional ausente é INFO; acessibilidade é

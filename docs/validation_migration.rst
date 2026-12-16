@@ -52,7 +52,7 @@ linha contada a partir de ``<article>`` (limite do lxml).
 O resultado
 -----------
 
-O resultado ficou mais enxuto. Todo resultado tem exatamente estas 17 chaves
+O resultado ficou mais enxuto. Todo resultado tem exatamente estas chaves
 (``get_validation_results`` acrescenta ``group``):
 
 .. list-table::
@@ -62,6 +62,9 @@ O resultado ficou mais enxuto. Todo resultado tem exatamente estas 17 chaves
      - identificam a verificação
    * - ``response``
      - ``OK``, ``INFO``, ``WARNING``, ``ERROR`` ou ``CRITICAL``
+   * - ``error_level``
+     - **nova**: o nível configurado para a validação, mesmo quando
+       ``response`` é ``OK``
    * - ``parent``, ``parent_id``, ``parent_article_type``, ``parent_lang``
      - o documento (``<article>``, ``<sub-article>``, ``<response>``) a que o
        nó pertence
@@ -83,6 +86,10 @@ O resultado ficou mais enxuto. Todo resultado tem exatamente estas 17 chaves
      - o problema, começando pela linha, no idioma ativo
    * - ``advice``
      - como corrigir, no idioma ativo; ``None`` nos ``OK``
+   * - ``guide``
+     - **nova**: por que a regra importa e o que se perde quando ela é
+       descumprida, com as fontes, no idioma ativo; ``None`` nos ``OK`` e
+       nas regras ainda sem texto (veja `Chave guide`_)
 
 Chaves removidas
 ~~~~~~~~~~~~~~~~
@@ -777,3 +784,10 @@ spsvalidator (``domain/validation.py``)
     O teste ``test_packtools_locale_sync`` usa um msgid antigo do catálogo
     (``"Missing <alt-text>. ..."``), que não é mais usado pelas validações.
 
+
+Chave ``guide``
+---------------
+
+Como ler e exibir ``guide`` (texto que justifica cada regra) e o novo formato
+das regras nos JSON: veja ``docs/xml_validation/guide.md``. Como as aplicações
+chamam as validações, com prós e contras: ``docs/xml_validation/examples.md``.
