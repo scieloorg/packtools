@@ -4022,3 +4022,33 @@ msgstr "Referência {ref_id}:"
 #, python-brace-format
 msgid "Reference {label}:"
 msgstr "Referência {label}:"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "The content of {element} has {length} characters, more than the {limit} accepted by Crossref in <{crossref_element}>"
+msgstr "O conteúdo de {element} tem {length} caracteres, mais do que os {limit} aceitos pelo Crossref em <{crossref_element}>"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "Shorten \"{value}\" to at most {limit} characters, keeping in {element} only the data it identifies"
+msgstr "Reduza \"{value}\" para no máximo {limit} caracteres, mantendo em {element} somente o dado que ele identifica"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "Shorten \"{value}\" to at most {limit} characters, keeping in {element} only the data it identifies. Example: {example}"
+msgstr "Reduza \"{value}\" para no máximo {limit} caracteres, mantendo em {element} somente o dado que ele identifica. Exemplo: {example}"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "The content \"{value}\" of {element} does not follow the format accepted by Crossref in <{crossref_element}> ({format})"
+msgstr "O conteúdo \"{value}\" de {element} não segue o formato aceito pelo Crossref em <{crossref_element}> ({format})"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "The name \"{value}\" in {element} is not accepted by Crossref in <{crossref_element}>: it has question marks or numbers in a position that the format does not allow"
+msgstr "O nome \"{value}\" em {element} não é aceito pelo Crossref em <{crossref_element}>: tem pontos de interrogação ou números em uma posição que o formato não permite"
+
+#: packtools/sps/validation/crossref.py
+#, python-brace-format
+msgid "Keep in {element} only the name, without question marks, numbers, degrees or notes. Got: \"{value}\""
+msgstr "Mantenha em {element} somente o nome, sem pontos de interrogação, números, titulações ou notas. Obtido: \"{value}\""

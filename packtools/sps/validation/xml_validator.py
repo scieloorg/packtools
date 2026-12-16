@@ -201,6 +201,10 @@ def _validate_xml_content(xmltree, params):
         "items": xml_validations.validate_graphics(xmltree, params),
     }
     yield {
+        "group": "crossref",
+        "items": xml_validations.validate_crossref(xmltree, params),
+    }
+    yield {
         "group": "file name",
         "items": xml_validations.validate_file_names(xmltree, params),
     }

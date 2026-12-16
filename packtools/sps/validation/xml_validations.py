@@ -45,6 +45,7 @@ from packtools.sps.validation.history import HistoryValidation
 from packtools.sps.validation.ext_link import ExtLinkValidation
 from packtools.sps.validation.list import ArticleListValidation
 from packtools.sps.validation.graphic import XMLGraphicValidation
+from packtools.sps.validation.crossref import XMLCrossrefValidation
 from packtools.sps.validation.file_name import XMLFileNameValidation
 from packtools.sps.validation.response import ResponseValidation
 from packtools.sps.validation.sec import XMLSecValidation
@@ -293,6 +294,16 @@ def validate_file_names(xmltree, params):
     pacote são conferidos por file_name.validate_package_file_names.
     """
     validator = XMLFileNameValidation(xmltree, params["file_name_rules"])
+    yield from validator.validate()
+
+
+def validate_crossref(xmltree, params):
+    """
+    Confere os valores que o depósito de DOI no Crossref restringe (tamanho
+    máximo e formato, schema 5.4.0), para que o problema apareça antes do
+    registro do DOI.
+    """
+    validator = XMLCrossrefValidation(xmltree, params["crossref_rules"])
     yield from validator.validate()
 
 
