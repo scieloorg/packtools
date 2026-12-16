@@ -13,7 +13,7 @@ from docx.oxml.ns import nsmap
 from lxml import etree
 
 from packtools.sps.formats.pdf import convert as file_utils
-from packtools.sps.formats.pdf.convert import convert_docx_to_pdf
+from packtools.sps.formats.pdf.convert import convert_docx_to_pdf, pdf_export_filter
 
 
 def _fake_conversion(command, **kwargs):
@@ -221,7 +221,8 @@ class TestConvertDocxToPdfProfile(unittest.TestCase):
         convert_docx_to_pdf(self.docx_path, libreoffice_binary="/usr/bin/soffice")
 
         command = mock_run.call_args[0][0]
-        self.assertEqual(command[:4], ["/usr/bin/soffice", "--headless", "--convert-to", "pdf"])
+        self.assertEqual(command[:3], ["/usr/bin/soffice", "--headless", "--convert-to"])
+        self.assertEqual(command[3], pdf_export_filter())
         self.assertEqual(command[5], "--outdir")
         self.assertEqual(os.path.basename(command[4]), "doc.docx")
         self.assertEqual(os.path.dirname(command[4]), command[6])

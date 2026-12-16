@@ -38,8 +38,11 @@ def handle_fig(node, ctx):
     caption = caption_runs(node)
     if not images:
         return paragraph(caption, ctx, role="figure_caption")
-    blocks = [figure_block(node, image, []) for image in images]
-    blocks[-1]["caption"] = caption
+    blocks = [figure_block(node, image, caption) for image in images]
+    # a legenda sai uma vez, depois da última imagem; o texto dela continua
+    # sendo a descrição (texto alternativo) das imagens sem <alt-text>
+    for block in blocks[:-1]:
+        block["caption"] = []
     return blocks
 
 

@@ -1,5 +1,6 @@
 """DOCX -> PDF com LibreOffice em modo headless."""
 
+import json
 import os
 import pathlib
 import shutil
@@ -32,6 +33,42 @@ _MATH_CONFIG_XML = (
     '<prop oor:name="BaseSize" oor:op="fuse"><value>{size}</value></prop>'
     "</item></oor:items>"
 )
+
+
+# PDF acessível: com tags (estrutura lógica, ordem de leitura, títulos,
+# tabelas, listas, texto alternativo e idioma) e conforme PDF/UA (ISO 14289),
+# que exige também o título do documento na barra de título do leitor. A
+# estrutura vem do DOCX (ver render/accessibility.py). Opções em JSON no
+# filtro de exportação: LibreOffice 7.4 ou mais novo.
+PDF_EXPORT_OPTIONS = {
+    "UseTaggedPDF": True,
+    "PDFUACompliance": True,
+    "ExportBookmarks": True,
+}
+
+
+def pdf_export_filter(options=None):
+    """
+    Filtro do ``--convert-to`` para o PDF acessível.
+
+    Parâmetros
+    ----------
+    options : dict, opcional
+        Opções booleanas do filtro ``writer_pdf_Export`` (padrão:
+        PDF_EXPORT_OPTIONS).
+
+    Retorna
+    -------
+    str
+        ``pdf:writer_pdf_Export:{...}``, cada opção no formato
+        ``{"type": "boolean", "value": "true"}`` que o LibreOffice espera.
+    """
+    options = PDF_EXPORT_OPTIONS if options is None else options
+    typed = {
+        name: {"type": "boolean", "value": "true" if value else "false"}
+        for name, value in options.items()
+    }
+    return "pdf:writer_pdf_Export:" + json.dumps(typed, separators=(",", ":"))
 
 
 class ConversionTimeoutError(RuntimeError):
@@ -115,7 +152,7 @@ def _run_conversion(binary, docx_path, output_dir, profile_dir=None, timeout=Non
     command = [binary]
     if profile_dir:
         command.append(f"-env:UserInstallation={pathlib.Path(profile_dir).as_uri()}")
-    command += ["--headless", "--convert-to", "pdf", docx_path, "--outdir", output_dir]
+    command += ["--headless", "--convert-to", pdf_export_filter(), docx_path, "--outdir", output_dir]
     _run_command(command, timeout=timeout)
 
 
@@ -125,7 +162,8 @@ def convert_docx_to_pdf(
     """
     Converts a DOCX file to PDF format using LibreOffice in headless mode.
     The function runs a subprocess to call LibreOffice, specifying the input DOCX file
-    and the output directory for the generated PDF file. Formulas are sized to the
+    and the output directory for the generated PDF file. The PDF is tagged and
+    PDF/UA compliant (see PDF_EXPORT_OPTIONS). Formulas are sized to the
     body text by running LibreOffice with a private profile; if that conversion
     fails, it is retried with the default profile. A conversion that exceeds the
     timeout is not retried. Each conversion runs on a copy of the DOCX in its own

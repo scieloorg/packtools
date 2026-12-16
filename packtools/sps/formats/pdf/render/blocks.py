@@ -6,13 +6,16 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.shared import Cm, Emu, Pt
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
-from packtools.sps.formats.pdf.render import styles
+from packtools.sps.formats.pdf.render import accessibility, styles
 from packtools.sps.formats.pdf.render.inline import add_runs
 from packtools.sps.formats.pdf.render.table import add_caption, add_table
 
 logger = logging.getLogger(__name__)
 
 LIST_INDENT = Cm(0.63)
+# Nível de título (H1, H2...) dos parágrafos da capa que são títulos; os das
+# seções vêm do nível do bloco heading (a seção de primeiro nível é 2).
+HEADING_LEVELS = {"article_title": 1, "abstract_title": 2}
 # Estilo usado quando o layout base não tem o do papel (ex. sem layout.docx).
 ROLE_FALLBACKS = {"article_title": "Heading 1", "abstract_title": "Heading 2"}
 # Herdado do old_pdf (#1322): SCL Paragraph Keywords não tem espaço depois, e
@@ -44,7 +47,9 @@ def heading(state, block):
     # 'SCL Paragraph', e o título ficava igual a um parágrafo de texto).
     role = "heading2" if block["level"] <= 2 else "heading3"
     paragraph = _paragraph(state, role, f"Heading {min(block['level'], 9)}")
+    accessibility.set_outline_level(paragraph, block["level"])
     add_runs(paragraph, block["runs"], state)
+    _set_language(paragraph, block)
 
 
 def paragraph(state, block):
@@ -62,7 +67,18 @@ def paragraph(state, block):
         para.paragraph_format.line_spacing = 1.0
     elif role == "keywords":
         para.paragraph_format.space_after = KEYWORDS_SPACE_AFTER
+    if role in HEADING_LEVELS:
+        accessibility.set_outline_level(para, HEADING_LEVELS[role])
+    if block.get("list_level"):
+        accessibility.set_list_item(state.doc, para, block["list_level"])
     add_runs(para, block["runs"], state, char_role=block.get("char_role"))
+    _set_language(para, block)
+
+
+def _set_language(paragraph, block):
+    """Idioma do bloco (ex. resumo em outro idioma), quando a extração o indica."""
+    if block.get("lang"):
+        accessibility.set_language(paragraph._p, block["lang"])
 
 
 def formula(state, block):
@@ -99,7 +115,9 @@ def figure(state, block):
     if block["caption_first"] and has_content(block["caption"]):
         add_caption(state, mark + block["caption"], block["caption_role"])
         mark = []
-    picture = _picture(state, block["href"], block["width"], block["height"])
+    picture = _picture(
+        state, block["href"], block["width"], block["height"], block.get("description") or block["alt"]
+    )
     if picture is not None:
         add_runs(picture, mark, state)
     else:
@@ -112,9 +130,10 @@ def figure(state, block):
         add_caption(state, block["caption"], block["caption_role"])
 
 
-def _picture(state, href, width, height):
+def _picture(state, href, width, height, alt=None):
     """
-    Imagem centrada no tamanho dado (EMU); devolve o parágrafo, ou None sem imagem.
+    Imagem centrada no tamanho dado (EMU), com o texto alternativo ``alt``;
+    devolve o parágrafo, ou None sem imagem.
 
     O tamanho já vem decidido pelo layout (ver layout.page.fit_image):
     aqui não se reduz nem se amplia nada. height None (o layout não
@@ -141,6 +160,7 @@ def _picture(state, href, width, height):
         )
         para._p.getparent().remove(para._p)
         return None
+    accessibility.set_alt_text(picture, alt)
     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     # sem dist*, o LibreOffice aplica 0,32 cm à esquerda e descentraliza a figura
     for side in ("distT", "distB", "distL", "distR"):

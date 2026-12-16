@@ -16,6 +16,7 @@ from docx.shared import Emu, Pt
 from docx.text.paragraph import Paragraph
 from packtools.sps.formats.pdf.layout import logo as logo_layout
 from packtools.sps.formats.pdf.layout import page as page_layout
+from packtools.sps.formats.pdf.render import accessibility
 from packtools.sps.formats.pdf.render import logo as logo_render
 from packtools.sps.formats.pdf.render import styles
 from packtools.sps.formats.pdf.render.blocks import render_blocks
@@ -352,7 +353,7 @@ def _logo_header(state, header, spec, meta):
     def add_logo(paragraph, alignment):
         """Logo no tamanho calculado, com o alinhamento dado."""
         paragraph.alignment = alignment
-        logo_render.add_logo_run(
+        shape = logo_render.add_logo_run(
             paragraph,
             spec.path,
             measures.width,
@@ -360,6 +361,8 @@ def _logo_header(state, header, spec, meta):
             kind=kind,
             fallback_path=fallback,
         )
+        # o logo identifica o periódico: o texto alternativo é o título dele
+        accessibility.set_alt_text(shape, meta["journal_title"])
 
     def add_cell_logo(cell, alignment):
         """

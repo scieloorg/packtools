@@ -5,14 +5,18 @@ Formas de bloco::
 
     {"type": "heading", "level": int, "runs": [...]}
     {"type": "paragraph", "role": str, "runs": [...], "indent": int, "preserve": bool,
-     "char_role": str (opcional, estilo de caractere dos runs)}
+     "char_role": str (opcional, estilo de caractere dos runs),
+     "lang": str (opcional, idioma diferente do documento, ex. resumo traduzido),
+     "list_level": int (opcional, 1º parágrafo de um item de lista)}
     {"type": "formula", "runs": [{"omml": ...}, ..., {"text": " (1)", "label": True}]}
-    {"type": "figure", "id", "href", "alt", "caption": [...], "caption_role", "caption_first"}
+    {"type": "figure", "id", "href", "alt", "description", "caption": [...], "caption_role", "caption_first"}
     {"type": "table", "id", "panel", "caption": [...], "nrows", "ncols",
      "cells": [{"row", "col", "rowspan", "colspan", "header", "runs"}], "foot": [[...]]}
 
 O único aninhamento é o necessário: o bloco contém seus runs (e a tabela,
-suas células e notas). Bloco que é alvo de ``<xref>`` ganha um run
+suas células e notas). ``alt`` é o texto impresso quando a imagem falta;
+``description``, o texto alternativo da imagem no PDF acessível. Bloco que
+é alvo de ``<xref>`` ganha um run
 ``{"bookmark": id}`` no início ou a chave ``anchor`` (figura, tabela).
 
 `flow` acumula o texto, os inlines e os tails num parágrafo e o fecha

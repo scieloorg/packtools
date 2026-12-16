@@ -95,8 +95,9 @@ def handle_list(node, ctx):
     -------
     list of dict
         Título da lista (se houver) e os blocos dos itens, com o marcador no
-        início do primeiro parágrafo de cada item. Listas aninhadas ganham
-        um nível de recuo.
+        início do primeiro parágrafo de cada item, que leva também
+        ``list_level`` (1 na lista de primeiro nível). Listas aninhadas
+        ganham um nível de recuo.
     """
     depth = ctx["list_depth"]
     item_ctx = child(ctx, list_depth=depth + 1, indent=ctx["indent"] + (1 if depth else 0))
@@ -109,7 +110,12 @@ def handle_list(node, ctx):
         text = marker_text(node, item, position)
         prefix = [text_run(f"{text} ")] if text else []
         label = label_of(item)
-        return flow(item, item_ctx, prefix=prefix, skip=[label] if label is not None else ())
+        blocks = flow(item, item_ctx, prefix=prefix, skip=[label] if label is not None else ())
+        # o parágrafo com o marcador é o item da lista no PDF com tags (<LI>)
+        first = next((b for b in blocks if b["type"] == "paragraph"), None)
+        if first is not None:
+            first["list_level"] = depth + 1
+        return blocks
 
     return handle_section(node, ctx, handlers={"list-item": handle_list_item})
 

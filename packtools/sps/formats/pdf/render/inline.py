@@ -43,7 +43,7 @@ def add_runs(paragraph, runs, state, char_role=None, size=None, bold=None, image
         if run.get("break"):
             docx_run.add_break()
         elif "image" in run:
-            if not state.add_inline_image(docx_run, run["image"], image_width):
+            if not state.add_inline_image(docx_run, run["image"], image_width, run.get("alt")):
                 docx_run.text = run.get("alt") or run["image"]
         else:
             docx_run.text = run["text"]
