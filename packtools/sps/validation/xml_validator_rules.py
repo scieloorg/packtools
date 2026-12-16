@@ -25,6 +25,46 @@ def fix_json(content):
     return temp.replace(", ]", "]").replace(", }", "}")
 
 
+def flatten_rule_group(rules):
+    """
+    Regras de um grupo no formato lido pelos módulos de validação.
+
+    Nos ``*_rules.json``, uma regra pode ser um objeto com ``error_level``,
+    ``guide`` (texto que justifica a regra, ver
+    ``packtools.sps.validation_guide.rendering``) e ``sources``::
+
+        "license_presence": {"error_level": "CRITICAL", "guide": "...", "sources": [...]}
+
+    Os módulos leem só o nível, na chave ``<regra>_error_level`` (ou
+    ``legacy_key``, quando o nome antigo não segue esse padrão)::
+
+        "license_presence_error_level": "CRITICAL"
+
+    Chaves no formato antigo e os demais parâmetros ficam como estão.
+    """
+    if not isinstance(rules, dict):
+        return rules
+    flat = {}
+    for name, value in rules.items():
+        if isinstance(value, dict) and "error_level" in value:
+            flat[value.get("legacy_key") or f"{name}_error_level"] = value["error_level"]
+        else:
+            flat[name] = value
+    return flat
+
+
+def flatten_rules(data):
+    """
+    Aplica ``flatten_rule_group`` a cada grupo de regras de ``data``
+    (chaves ``<grupo>_rules``); as demais chaves (``journal_data``...) ficam
+    como estão.
+    """
+    return {
+        key: flatten_rule_group(value) if key.endswith("_rules") else value
+        for key, value in (data or {}).items()
+    }
+
+
 def get_default_rules():
     params_path = "packtools.sps.validation_rules"
     rules = {}
@@ -36,15 +76,24 @@ def get_default_rules():
                 .joinpath(filename)
                 .read_text()
             )
-            rules.update(json_loads(content) or {})
+            rules.update(flatten_rules(json_loads(content)))
     rules["journal_data"] = None
     return rules
 
 
-def get_group_rules(group):
+def get_group_rules_source(group):
+    """
+    Conteúdo de ``validation_rules/<group>_rules.json`` como está no arquivo
+    (regras com ``error_level``, ``guide`` e ``sources``). Para validar, use
+    ``get_group_rules``/``group_rules``.
+    """
     params_path = "packtools.sps.validation_rules"
     content = files(params_path).joinpath(f"{group}_rules.json").read_text()
-    return json_loads(content)
+    return json_loads(content) or {}
+
+
+def get_group_rules(group):
+    return flatten_rules(get_group_rules_source(group))
 
 
 @functools.lru_cache(maxsize=None)
