@@ -97,6 +97,7 @@ def validate_license_url_is_allowed(license, rules):
         validation_type="format",
         is_valid=is_valid,
         error_level=rules["license_url_error_level"],
+        rule=("permissions", "license_url"),
         expected=", ".join(patterns),
         obtained=href,
         problem=N_('The address "{url}" of {element} is not the address of an accepted Creative Commons license'),
@@ -130,6 +131,7 @@ def validate_license_lang_consistent_with_url(license, rules):
         validation_type="match",
         is_valid=path.endswith(expected_deed),
         error_level=rules["lang_link_consistency_error_level"],
+        rule=("permissions", "lang_link_consistency"),
         expected=expected_deed,
         obtained=href,
         problem=N_('{element} is in the language "{lang}", but its address "{url}" points to the license text in another language'),
@@ -163,6 +165,7 @@ def validate_license_code_matches_journal(license, rules):
         validation_type="match",
         is_valid=code == expected.lower(),
         error_level=rules["license_code_error_level"],
+        rule=("license", "code"),
         expected=expected,
         obtained=code,
         problem=N_('The address "{url}" of {element} indicates the license "{code}", but the journal license is "{expected}"'),
@@ -184,12 +187,14 @@ def validate_license_type_is_allowed(license, rules):
             "license-type",
             [rules["expected_license_type"]],
             rules["license_type_error_level"],
+            rule=("permissions", "license_type"),
         )
     return checks.required_attribute(
         license,
         "license-type",
         rules["license_type_error_level"],
         example=f'<license license-type="{rules["expected_license_type"]}">',
+        rule=("permissions", "license_type"),
     )
 
 
@@ -200,6 +205,7 @@ def validate_license_has_xlink_href(license, rules):
         "xlink:href",
         rules["xlink_href_presence_error_level"],
         example=LICENSE_EXAMPLE,
+        rule=("permissions", "xlink_href_presence"),
     )
 
 
@@ -210,6 +216,7 @@ def validate_license_has_xml_lang(license, rules):
         "xml:lang",
         rules["xml_lang_presence_error_level"],
         example=LICENSE_EXAMPLE,
+        rule=("permissions", "xml_lang_presence"),
     )
 
 
@@ -220,6 +227,7 @@ def validate_license_has_license_p(license, rules):
         "license-p",
         rules["license_p_presence_error_level"],
         example="<license-p>This is an article published in open access under a Creative Commons license.</license-p>",
+        rule=("permissions", "license_p_presence"),
     )
 
 
@@ -259,6 +267,7 @@ def validate_permissions_has_copyright_year(permissions, rules):
         validation_type="exist",
         is_valid=False,
         error_level=rules["copyright_structure_error_level"],
+        rule=("permissions", "copyright_structure"),
         expected="<copyright-year>",
         obtained=None,
         problem=N_("{element} mentions the year {year}, but {container} does not have <copyright-year>"),
@@ -275,6 +284,7 @@ def validate_permissions_has_license(permissions, rules):
         "license",
         rules["license_presence_error_level"],
         example=f"{LICENSE_EXAMPLE}<license-p>...</license-p></license>",
+        rule=("permissions", "license_presence"),
     )
 
 
@@ -302,6 +312,7 @@ def validate_article_meta_has_permissions(meta, rules):
         "permissions",
         rules["permissions_presence_error_level"],
         example=f"<permissions>{LICENSE_EXAMPLE}...</license></permissions>",
+        rule=("permissions", "permissions_presence"),
     )
 
 
@@ -320,13 +331,17 @@ def validate_permissions_occurs_at_most_once(meta, rules):
             validation_type="occurrence",
             is_valid=True,
             error_level=rules["permissions_uniqueness_error_level"],
+            rule=("permissions", "permissions_uniqueness"),
             expected="at most one <permissions>",
             obtained=1,
             problem="",
             advice="",
         )
     yield from checks.at_most_one(
-        meta, "permissions", rules["permissions_uniqueness_error_level"]
+        meta,
+        "permissions",
+        rules["permissions_uniqueness_error_level"],
+        rule=("permissions", "permissions_uniqueness"),
     )
 
 
@@ -360,6 +375,7 @@ def validate_license_code_is_checked_against_journal(xmltree, rules):
             validation_type="match",
             is_valid=False,
             error_level=rules["unchecked_license_code_error_level"],
+            rule=("license", "unchecked_code"),
             expected="journal license code",
             obtained=code,
             problem=N_('{element} indicates the license "{code}", which was not compared with the journal license because the journal license code was not provided'),

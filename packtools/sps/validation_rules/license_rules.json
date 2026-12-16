@@ -1,6 +1,21 @@
 {
     "license_rules": {
-        "error_level": "CRITICAL",
-        "unchecked_code_error_level": "WARNING"
+        "code": {
+            "error_level": "CRITICAL",
+            "legacy_key": "error_level",
+            "guide": "The license code in @xlink:href (by, by-nc...) must be the code of the license adopted by the journal. A different license creates different reuse terms among documents of the same journal. In the SciELO Brasil collection, the Criteria require CC-BY (or CC0, when the authors request it), so the journal license itself must be one of these.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3", "5.2.6.4.5", "5.2.10.1"]}
+            ]
+        },
+        "unchecked_code": {
+            "error_level": "WARNING",
+            "guide": "The document's license could not be compared with the journal's because the journal's license was not provided. Check it manually: different licenses among documents of the same journal confuse anyone reusing the content.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3"]}
+            ]
+        }
     }
 }
