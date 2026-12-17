@@ -31,9 +31,12 @@ def handle_inline(node, fmt):
     Retorna
     -------
     list of dict
-        Run de imagem, com o texto alternativo (ou o endereço) como reserva.
+        Run de imagem: ``alt`` é o texto impresso se a imagem faltar (o
+        endereço, na falta de descrição); ``description``, o texto
+        alternativo no PDF (vazio sem ``<alt-text>``/``@alt``: o nome do
+        arquivo não descreve a imagem).
     """
-    return [{"image": href(node), "alt": alt_text(node)}]
+    return [{"image": href(node), "alt": alt_text(node), "description": description(node)}]
 
 
 @block_handler("graphic")

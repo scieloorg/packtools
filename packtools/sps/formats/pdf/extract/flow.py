@@ -332,7 +332,9 @@ def block_runs(blocks):
         if block.get("anchor"):
             runs.append({"bookmark": block["anchor"]})
         if block["type"] == "figure":
-            runs.append({"image": block["href"], "alt": block["alt"]})
+            runs.append(
+                {"image": block["href"], "alt": block["alt"], "description": block.get("description", "")}
+            )
             runs += block["caption"]
         elif block["type"] == "table":
             for cell in block["cells"]:

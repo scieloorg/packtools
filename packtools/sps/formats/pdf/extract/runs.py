@@ -5,7 +5,8 @@ Formas de run::
 
     {"text": str, <formato>: True, "href": url, "anchor": id, "char_role": papel}
     {"omml": <m:oMath>}                 fórmula
-    {"image": href, "alt": str}         imagem inline
+    {"image": href, "alt": str,         imagem inline (alt: impresso sem a imagem;
+     "description": str}                description: texto alternativo no PDF)
     {"break": True}                     quebra de linha
     {"bookmark": id}                    marca (alvo de um <xref>)
 

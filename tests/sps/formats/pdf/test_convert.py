@@ -227,6 +227,23 @@ class TestConvertDocxToPdfProfile(unittest.TestCase):
         self.assertEqual(os.path.basename(command[4]), "doc.docx")
         self.assertEqual(os.path.dirname(command[4]), command[6])
 
+    @patch("packtools.sps.formats.pdf.convert._run_command")
+    def test_pdf_ua_is_declared_only_without_formula(self, mock_run):
+        # revisão do #1684: <Formula> sai sem /Alt, e o PDF não pode se dizer conforme ao PDF/UA
+        mock_run.side_effect = self._touch_pdf
+        omml = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+        for body, declared in (("<w:p/>", "true"), (f'<w:p><m:oMath xmlns:m="{omml}"/></w:p>', "false")):
+            with zipfile.ZipFile(self.docx_path, "w") as zf:
+                zf.writestr(
+                    "word/document.xml",
+                    f'<w:document xmlns:w="{nsmap["w"]}" xmlns:m="{omml}"><w:body>{body}</w:body></w:document>',
+                )
+            convert_docx_to_pdf(self.docx_path, libreoffice_binary="/usr/bin/soffice")
+            export_filter = mock_run.call_args[0][0][3]
+            self.assertIn(f'"PDFUACompliance":{{"type":"boolean","value":"{declared}"}}', export_filter)
+            self.assertIn('"UseTaggedPDF":{"type":"boolean","value":"true"}', export_filter)
+            self.assertIn('"DisplayPDFDocumentTitle":{"type":"boolean","value":"true"}', export_filter)
+
     @patch("packtools.sps.formats.pdf.convert._create_math_profile", side_effect=OSError("boom"))
     @patch("packtools.sps.formats.pdf.convert._run_command")
     def test_conversion_proceeds_without_profile_when_profile_creation_fails(self, mock_run, mock_create):

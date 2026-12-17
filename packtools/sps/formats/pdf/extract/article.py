@@ -53,7 +53,7 @@ def extract_article(xml_tree, lang=None, citation_style="vancouver"):
     meta = extract_meta(view, citation_style)
     main, annex = body_and_back(view, context(lang=view["lang"], exclude=exclude))
     for sub_article in view["sub_articles"]:
-        main += sub_article_blocks(sub_article, exclude)
+        main += sub_article_blocks(sub_article, exclude, view["lang"])
     return {
         "meta": meta,
         "front": front_blocks(view, meta, cite_note),
@@ -114,7 +114,7 @@ def body_and_back(view, ctx):
     return main, annex
 
 
-def sub_article_blocks(node, exclude):
+def sub_article_blocks(node, exclude, doc_lang=None):
     """
     Extrai um sub-article (parecer, resposta...): título como seção, ``<body>`` e ``<back>``.
 
@@ -124,12 +124,15 @@ def sub_article_blocks(node, exclude):
         ``<sub-article>``.
     exclude : list of lxml.etree._Element
         Nós que não entram no fluxo.
+    doc_lang : str, opcional
+        Idioma do documento.
 
     Retorna
     -------
     list of dict
         Heading com o título do sub-article (se houver) e os blocos, no
-        idioma do próprio sub-article.
+        idioma do próprio sub-article; se ele difere do documento, cada
+        bloco leva ``lang`` (como os resumos, ver abstract.abstract_blocks).
     """
     meta = node.find("front-stub")
     if meta is None:
@@ -141,4 +144,7 @@ def sub_article_blocks(node, exclude):
     for part in (node.find("body"), node.find("back")):
         if part is not None:
             blocks += flow(part, ctx)
+    lang = node.get(XML_LANG)
+    if lang and lang != doc_lang:
+        return [dict(block, lang=lang) for block in blocks]
     return blocks

@@ -91,6 +91,25 @@ class DocumentPropertiesTest(unittest.TestCase):
         self.assertEqual(properties.language, 'pt')
         self.assertEqual(properties.comments, '')
 
+    def test_long_values_are_kept_whole(self):
+        # revisão do #1684: o python-docx recusa mais de 255 caracteres, e o PDF não era gerado
+        contribs = ''.join(
+            f'<contrib contrib-type="author"><name><surname>Sobrenome{i}</surname>'
+            f'<given-names>Nome Composto</given-names></name></contrib>'
+            for i in range(30)
+        )
+        keywords = ''.join(f'<kwd>palavra-chave número {i}</kwd>' for i in range(20))
+        front = (
+            f'<title-group><article-title>{"Título longo " * 30}</article-title></title-group>'
+            f'<contrib-group>{contribs}</contrib-group><kwd-group xml:lang="pt">{keywords}</kwd-group>'
+        )
+        properties = docx(article_xml(front=front, body=BODY)).core_properties
+        self.assertEqual(len(properties.author.split('; ')), 30)
+        self.assertGreater(len(properties.author), 255)
+        self.assertTrue(properties.author.endswith('Nome Composto Sobrenome29'))
+        self.assertEqual(len(properties.keywords.split(', ')), 20)
+        self.assertGreater(len(properties.title), 255)
+
     def test_document_language_is_the_default_of_the_styles(self):
         defaults = self.document.styles.element.find(qn('w:docDefaults'))
         lang = defaults.find(f"{qn('w:rPrDefault')}/{qn('w:rPr')}/{W_LANG}")
@@ -130,7 +149,36 @@ class LanguageTest(unittest.TestCase):
         self.assertIsNone(_paragraph(document, 'texto')._p.find(f'.//{W_LANG}'))
 
 
+class SubArticleLanguageTest(unittest.TestCase):
+    def test_review_in_other_language_is_marked(self):
+        root = article_xml(front=FRONT, body=BODY, extra=(
+            '<sub-article article-type="reviewer-report" xml:lang="en"><front-stub><title-group>'
+            '<article-title>Review</article-title></title-group></front-stub>'
+            '<body><p>review text</p></body></sub-article>'
+            '<sub-article article-type="reviewer-report" xml:lang="pt"><front-stub><title-group>'
+            '<article-title>Parecer</article-title></title-group></front-stub>'
+            '<body><p>texto do parecer</p></body></sub-article>'
+        ))
+        langs = {b['runs'][0]['text']: b.get('lang') for b in article(root)['main'] if b.get('runs')}
+        self.assertEqual((langs['Review'], langs['review text']), ('en', 'en'))
+        self.assertEqual((langs['Parecer'], langs['texto do parecer']), (None, None))
+        document = docx(root)
+        self.assertEqual(_paragraph(document, 'review text')._p.find(f'.//{W_LANG}').get(qn('w:val')), 'en')
+
+
 class ListTest(unittest.TestCase):
+    def test_list_item_keeps_the_indent_of_its_style(self):
+        # revisão do #1684: a numeração impunha o recuo do nível (zero) no lugar do estilo
+        document = docx(article_xml(front=FRONT, body=BODY))
+        body = _paragraph(document, 'texto')
+        style_first_line = body.style.paragraph_format.first_line_indent
+        self.assertIsNotNone(style_first_line)
+        for text, depth in (('• um', 0), ('• dois', 0), ('1. dois.um', 1)):
+            paragraph_format = _paragraph(document, text).paragraph_format
+            self.assertEqual(paragraph_format.first_line_indent, style_first_line)
+            # a lista aninhada mantém o recuo de um nível
+            self.assertEqual(bool(paragraph_format.left_indent), bool(depth))
+
     def test_first_paragraph_of_each_item_is_a_list_item_without_drawn_marker(self):
         document = docx(article_xml(front=FRONT, body=BODY))
         self.assertEqual(_list_levels(document), [
@@ -194,6 +242,12 @@ class AltTextTest(unittest.TestCase):
         fig = ('<fig id="f1"><label>Figura 1</label><caption><title>Legenda</title></caption>'
                '<graphic xlink:href="f1.png"/><graphic xlink:href="f1.png"/></fig>')
         self.assertEqual(self._descriptions(fig), ['Figura 1. Legenda'] * 2)
+
+    def test_inline_image_without_alt_text_has_no_description(self):
+        # revisão do #1684: o nome do arquivo não é texto alternativo
+        body = '<p>ícone <inline-graphic xlink:href="f1.png"/></p>'
+        document = docx(article_xml(front=FRONT, body=body), assets_dir=self.tmp.name)
+        self.assertEqual([d.get('descr') for d in document.element.body.iter(qn('wp:docPr'))], [None])
 
     def test_inline_image_uses_its_alt_text(self):
         body = '<p>ícone <inline-graphic xlink:href="f1.png"><alt-text>seta</alt-text></inline-graphic></p>'

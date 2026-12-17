@@ -36,15 +36,55 @@ _MATH_CONFIG_XML = (
 
 
 # PDF acessível: com tags (estrutura lógica, ordem de leitura, títulos,
-# tabelas, listas, texto alternativo e idioma) e conforme PDF/UA (ISO 14289),
-# que exige também o título do documento na barra de título do leitor. A
-# estrutura vem do DOCX (ver render/accessibility.py). Opções em JSON no
-# filtro de exportação: LibreOffice 7.4 ou mais novo.
+# tabelas, listas, texto alternativo e idioma), marcadores e o título do
+# documento na barra de título do leitor. A estrutura vem do DOCX (ver
+# render/accessibility.py). Opções em JSON no filtro de exportação:
+# LibreOffice 7.4 ou mais novo.
 PDF_EXPORT_OPTIONS = {
     "UseTaggedPDF": True,
     "PDFUACompliance": True,
     "ExportBookmarks": True,
+    "DisplayPDFDocumentTitle": True,
 }
+_OMML_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+
+def pdf_export_options(docx_path):
+    """
+    Opções de exportação de um DOCX.
+
+    Parâmetros
+    ----------
+    docx_path : str
+        DOCX a converter.
+
+    Retorna
+    -------
+    dict
+        PDF_EXPORT_OPTIONS; com fórmula no documento, sem ``PDFUACompliance``.
+
+    Notas
+    -----
+    ``PDFUACompliance`` grava no PDF a declaração de conformidade com o
+    PDF/UA (``pdfuaid:part``). A fórmula sai como ``<Formula>`` sem texto
+    alternativo (o OMML não tem onde guardá-lo), o que o PDF/UA reprova:
+    declarar a conformidade faria o validador reprovar um arquivo que se diz
+    conforme. Sem a declaração, o PDF continua com as tags.
+    """
+    return dict(PDF_EXPORT_OPTIONS, PDFUACompliance=not _has_formula(docx_path))
+
+
+def _has_formula(docx_path):
+    """True se o corpo do DOCX tem fórmula (``m:oMath``); False também se não der para ler."""
+    try:
+        with zipfile.ZipFile(docx_path) as zf, zf.open("word/document.xml") as document:
+            for _event, _element in etree.iterparse(
+                document, tag=f"{{{_OMML_NS}}}oMath", resolve_entities=False, no_network=True
+            ):
+                return True
+    except (OSError, KeyError, zipfile.BadZipFile, etree.XMLSyntaxError):
+        pass
+    return False
 
 
 def pdf_export_filter(options=None):
@@ -152,7 +192,8 @@ def _run_conversion(binary, docx_path, output_dir, profile_dir=None, timeout=Non
     command = [binary]
     if profile_dir:
         command.append(f"-env:UserInstallation={pathlib.Path(profile_dir).as_uri()}")
-    command += ["--headless", "--convert-to", pdf_export_filter(), docx_path, "--outdir", output_dir]
+    export_filter = pdf_export_filter(pdf_export_options(docx_path))
+    command += ["--headless", "--convert-to", export_filter, docx_path, "--outdir", output_dir]
     _run_command(command, timeout=timeout)
 
 
@@ -162,8 +203,9 @@ def convert_docx_to_pdf(
     """
     Converts a DOCX file to PDF format using LibreOffice in headless mode.
     The function runs a subprocess to call LibreOffice, specifying the input DOCX file
-    and the output directory for the generated PDF file. The PDF is tagged and
-    PDF/UA compliant (see PDF_EXPORT_OPTIONS). Formulas are sized to the
+    and the output directory for the generated PDF file. The PDF is tagged, and
+    declared PDF/UA compliant when it has no formula (see pdf_export_options).
+    Formulas are sized to the
     body text by running LibreOffice with a private profile; if that conversion
     fails, it is retried with the default profile. A conversion that exceeds the
     timeout is not retried. Each conversion runs on a copy of the DOCX in its own
