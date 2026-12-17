@@ -4,7 +4,8 @@ o idioma principal (``article/@xml:lang``) e o de cada ``<sub-article
 article-type="translation">``.
 
 `document_for` devolve uma *visão* do documento: um dict com referências
-aos nós originais que o compõem, sem copiar nem alterar o XML::
+aos nós originais que o compõem, sem alterar o XML (só os ``<contrib>``
+completados de uma tradução são elementos novos, ver abaixo)::
 
     {
         "root": <article>,
@@ -22,7 +23,11 @@ aos nós originais que o compõem, sem copiar nem alterar o XML::
 Para uma tradução:
 
 - front: ``article/front``, valendo os elementos do ``front-stub`` onde
-  existirem (título, autores, resumo, palavras-chave...);
+  existirem (título, autores, resumo, palavras-chave...). Os metadados são
+  compartilhados: cada ``<contrib>`` do front-stub corresponde ao
+  ``<contrib>`` do artigo na mesma posição e só substitui o que traz; é
+  comum o front-stub repetir os autores só com ``<xref>`` para as
+  afiliações traduzidas, sem ``<name>``, e o nome vem do artigo;
 - body: ``sub-article/body``;
 - back: ``article/back`` (referências, apêndices...), valendo os elementos
   do ``sub-article/back`` onde existirem (agradecimentos e notas
@@ -32,7 +37,10 @@ Para uma tradução:
   senão, os do artigo.
 """
 
+from copy import deepcopy
 from itertools import chain
+
+from lxml import etree
 
 from packtools.sps.formats.pdf.extract.runs import tag
 from packtools.sps.formats.pdf.config.labels import has_language, label
@@ -174,7 +182,9 @@ def _translation_view(main, sub_article, lang):
     stub = sub_article.find("front-stub")
     if stub is None:
         stub = sub_article.find("front/article-meta")
-    stub_children = [c for c in stub if tag(c)] if stub is not None else []
+    stub_children = _complete_contribs(
+        [c for c in stub if tag(c)] if stub is not None else [], main["meta"]
+    )
     stub_abstracts = [(n, _abstract_lang(n, lang)) for n in _abstract_nodes(stub_children)]
     stub_kwd_groups = [(n, n.get(XML_LANG) or lang) for n in stub_children if tag(n) == "kwd-group"]
     taken = {("abstract", l) for _, l in stub_abstracts} | {("kwd-group", l) for _, l in stub_kwd_groups}
@@ -214,6 +224,70 @@ def _abstract_nodes(children):
 def _abstract_lang(node, default):
     """Idioma do resumo: ``@xml:lang``; sem ele, ``default`` para ``<abstract>`` e vazio para ``<trans-abstract>``."""
     return node.get(XML_LANG) or (default if tag(node) == "abstract" else "")
+
+
+def _complete_contribs(stub_children, article_children):
+    """
+    Completa os ``<contrib>`` do front-stub com os do artigo.
+
+    Parâmetros
+    ----------
+    stub_children : list of lxml.etree._Element
+        Filhos do front-stub.
+    article_children : list of lxml.etree._Element
+        Filhos do article-meta.
+
+    Retorna
+    -------
+    list of lxml.etree._Element
+        Os filhos do front-stub, com cada ``<contrib-group>`` trocado por um
+        novo: o n-ésimo ``<contrib>`` dele é o n-ésimo ``<contrib>`` do
+        n-ésimo ``<contrib-group>`` do artigo com os filhos do front-stub no
+        lugar dos de mesma tag (ver `_override`). Assim o nome que o
+        front-stub não repete vem do artigo, e as ``<xref>`` (afiliações da
+        tradução) e o que mais ele traz valem. Contribuidores além dos do
+        artigo ficam como estão no front-stub.
+
+    Notas
+    -----
+    Os elementos montados aqui são cópias; o XML original não muda.
+    """
+    article_groups = [c for c in article_children if tag(c) == "contrib-group"]
+    result = []
+    for node in stub_children:
+        if tag(node) == "contrib-group" and article_groups:
+            article_contribs = article_groups.pop(0).findall("contrib")
+            node = _merged(node, article_contribs=article_contribs)
+        result.append(node)
+    return result
+
+
+def _merged(stub_node, original=None, article_contribs=()):
+    """
+    Cópia de ``stub_node`` completada pelo elemento correspondente do artigo.
+
+    Parâmetros
+    ----------
+    stub_node : lxml.etree._Element
+        Elemento do front-stub.
+    original : lxml.etree._Element, opcional
+        Elemento correspondente do artigo: os atributos e filhos que o
+        front-stub não traz vêm dele (ver `_override`).
+    article_contribs : sequence of lxml.etree._Element
+        Para um ``<contrib-group>``: os ``<contrib>`` do artigo, na ordem,
+        que completam os do front-stub pela posição.
+    """
+    attrib = {**(original.attrib if original is not None else {}), **stub_node.attrib}
+    merged = etree.Element(stub_node.tag, attrib, nsmap=stub_node.nsmap)
+    merged.text = stub_node.text
+    contribs = list(article_contribs)
+    article_children = [c for c in original if tag(c)] if original is not None else []
+    for node in _override(article_children, [c for c in stub_node if tag(c)]):
+        if tag(node) == "contrib" and contribs:
+            merged.append(_merged(node, contribs.pop(0)))
+        else:
+            merged.append(deepcopy(node))
+    return merged
 
 
 def _override(original, replacements):

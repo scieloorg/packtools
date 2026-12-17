@@ -290,6 +290,50 @@ class LanguagesTest(unittest.TestCase):
             ('abstract_title', 'Resumen'), ('abstract', 'resumen es'), ('keywords', 'clave'),
         ])
 
+    def test_translation_contribs_without_name_keep_article_names(self):
+        # front-stub que repete os autores só com as xref das afiliações traduzidas
+        root = xml(
+            '<article xml:lang="pt"><front><article-meta>'
+            '<contrib-group>'
+            '<contrib contrib-type="author"><name><surname>Silva</surname><given-names>Ana</given-names></name>'
+            '<xref ref-type="aff" rid="aff1">1</xref></contrib>'
+            '<contrib contrib-type="author"><name><surname>Souza</surname><given-names>Rui</given-names></name>'
+            '<xref ref-type="aff" rid="aff1">1</xref></contrib>'
+            '</contrib-group>'
+            '<aff id="aff1"><label>1</label><institution content-type="original">Universidade</institution></aff>'
+            '</article-meta></front><body><p>corpo</p></body>'
+            '<sub-article article-type="translation" xml:lang="en"><front-stub>'
+            '<contrib-group>'
+            '<contrib contrib-type="author"><xref ref-type="aff" rid="aff2">a</xref></contrib>'
+            '<contrib contrib-type="author"><xref ref-type="aff" rid="aff2">a</xref></contrib>'
+            '</contrib-group>'
+            '<aff id="aff2"><label>a</label><institution content-type="original">University</institution></aff>'
+            '</front-stub><body><p>body</p></body></sub-article></article>'
+        )
+        before = etree.tostring(root)
+        article = extract_article(document_for(root, 'en'))
+        self.assertEqual(summary(article['front']), [
+            ('author', 'Ana Silvaa and Rui Souzaa'),
+            ('affiliation', 'a University'),
+        ])
+        authors = article['front'][0]['runs']
+        self.assertEqual([r.get('anchor') for r in authors if r.get('superscript')], ['aff2', 'aff2'])
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_translation_contrib_brings_only_what_changes(self):
+        root = xml(
+            '<article xml:lang="pt"><front><article-meta><contrib-group>'
+            '<contrib><name><surname>Silva</surname><given-names>Ana</given-names></name></contrib>'
+            '<contrib><name><surname>Souza</surname><given-names>Rui</given-names></name></contrib>'
+            '</contrib-group></article-meta></front>'
+            '<sub-article article-type="translation" xml:lang="en"><front-stub><contrib-group>'
+            '<contrib><name><surname>Silva</surname><given-names>Anna</given-names></name></contrib>'
+            '</contrib-group></front-stub></sub-article></article>'
+        )
+        article = extract_article(document_for(root, 'en'))
+        # o front-stub manda na lista: o nome que ele traz vale; o 2º autor não está nele
+        self.assertEqual(summary(article['front']), [('author', 'Anna Silva')])
+
     def test_translation_body_with_article_back_and_translated_back_and_sub_articles(self):
         article = extract_article(document_for(self.root, 'en'))
         self.assertEqual(texts(article['main']), ['body en', 'thanks', 'References', 'Ref A.', 'review en'])
