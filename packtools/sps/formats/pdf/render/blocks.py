@@ -24,55 +24,124 @@ ROLE_FALLBACKS = {"article_title": "Heading 1", "abstract_title": "Heading 2"}
 # o título de seção seguinte (sem espaço antes) ficava colado nas palavras-chave.
 # 5.65pt = espaço depois do SCL Paragraph, mantendo o ritmo do texto.
 KEYWORDS_SPACE_AFTER = Pt(5.65)
-# Respiro entre o texto e uma tabela ou figura, antes e depois dela: sem ele,
-# a legenda colava no parágrafo de cima e o texto seguinte na borda inferior
-# da tabela (ou na última nota). 8.5pt = espaço antes do SCL Abstract Title e
-# do SCL Paragraph Keywords, já usado no layout para separar blocos.
+# Espaço mínimo entre dois blocos vizinhos (ver block_gap). Sem ele, os
+# estilos SCL deixavam blocos colados: parágrafos do resumo (0pt), título de
+# seção e o texto dele (0pt), legenda e o parágrafo de cima, texto e a borda
+# inferior da tabela. Os valores são os que o layout.docx já usa:
+# 5.65pt = depois do SCL Paragraph (ritmo do corpo);
+BODY_GAP = Pt(5.65)
+# 2.85pt = depois do SCL Paragraph Reference / SCL Author / SCL Affiliation;
+COMPACT_GAP = Pt(2.85)
+# 8.5pt = antes do SCL Abstract Title e do SCL Paragraph Keywords;
 BLOCK_GAP = Pt(8.5)
-# Tipos de bloco que recebem BLOCK_GAP antes e depois.
+# 11.35pt = depois do SCL Paragraph Cite As.
+SECTION_GAP = Pt(11.35)
+# Tabela e figura: BLOCK_GAP antes e depois.
 FRAMED = {"table", "figure"}
+# Papéis de texto denso (lista de referências, autores, afiliações, resumo,
+# cabeçalho do artigo): COMPACT_GAP entre eles.
+COMPACT_ROLES = {
+    "reference",
+    "author",
+    "affiliation",
+    "abstract",
+    "article_category",
+    "article_title",
+}
+# Títulos que ficam a COMPACT_GAP do bloco que introduzem.
+TITLE_ROLES = {"abstract_title"}
+
+
+def block_gap(previous, block):
+    """
+    Espaço mínimo entre o bloco anterior e ``block`` (None se não houver
+    anterior): o título fica mais perto do texto que introduz do que do
+    texto anterior, e tabelas e figuras ficam afastadas do texto.
+    """
+    if previous is None:
+        return None
+    if block["type"] in FRAMED:
+        return BLOCK_GAP
+    # inclui título seguido de subtítulo: o subtítulo fica junto do título
+    if previous["type"] == "heading" or previous.get("role") in TITLE_ROLES:
+        return COMPACT_GAP
+    if block["type"] == "heading":
+        return SECTION_GAP if block["level"] <= 2 else BLOCK_GAP
+    if previous["type"] in FRAMED:
+        return BLOCK_GAP
+    if block.get("role") in COMPACT_ROLES:
+        return COMPACT_GAP
+    return BODY_GAP
 
 
 def render_blocks(state, blocks):
     """
     Escreve os blocos em ordem, abrindo/fechando seção de coluna única
-    conforme block["layout"], e separa tabelas e figuras do que vem antes e
-    depois (BLOCK_GAP).
+    conforme block["layout"], e garante entre cada bloco e o anterior o
+    espaço de block_gap. O anterior é guardado em state, para que o 1º
+    bloco do corpo fique separado do último da capa.
     """
     body = state.doc.element.body
-    previous = None
     for block in blocks:
         state.set_full_width(block.get("layout") == SINGLE_COLUMN)
         start = len(body)
         RENDERERS[block["type"]](state, block)
-        if block["type"] in FRAMED or previous in FRAMED:
-            _ensure_space_before(state, body, start, BLOCK_GAP)
-        previous = block["type"]
+        gap = block_gap(state.previous_block, block)
+        if gap is not None:
+            _ensure_space_before(state, body, start, gap)
+        state.previous_block = block
     state.set_full_width(False)
 
 
 def _ensure_space_before(state, body, start, space):
     """
-    Garante ``space`` antes do 1º parágrafo escrito em body a partir da
-    posição ``start``; mantém o espaço do estilo, se for maior.
+    Garante ``space`` entre o 1º parágrafo escrito em body a partir da
+    posição ``start`` e o parágrafo anterior a ele.
 
-    Sem parágrafo antes de uma tabela (tabela sem legenda é w:tbl), não há
-    onde pôr o espaço e nada muda. A posição é contada nos filhos de body
-    (e não em doc.paragraphs) para não percorrer o documento a cada bloco.
+    O espaço entre dois parágrafos, no LibreOffice, é o maior entre o
+    "depois" do de cima e o "antes" do de baixo (direto ou do estilo): só
+    se aumenta o "antes", e só quando os dois somados assim não chegam a
+    ``space``. Assim nada muda onde o estilo já dá espaço suficiente.
+
+    Sem parágrafo no início do bloco (tabela sem legenda começa com w:tbl),
+    não há onde pôr o espaço e nada muda. A posição é contada nos filhos de
+    body (e não em doc.paragraphs) para não percorrer o documento a cada bloco.
     """
     # o último filho de body é o w:sectPr da seção final; os novos ficam antes dele
-    for element in body[max(start - 1, 0) :]:
+    first = max(start - 1, 0)
+    for element in body[first:]:
         if element.tag == qn("w:tbl"):
             return
         if element.tag != qn("w:p") or _only_section_break(element):
             continue
         paragraph = Paragraph(element, state.doc._body)
-        current = paragraph.paragraph_format.space_before
-        if current is None and paragraph.style is not None:
-            current = paragraph.style.paragraph_format.space_before
-        if current is None or current < space:
+        above = max(
+            _effective(paragraph, "space_before"),
+            _space_after_of_previous(state, body, first),
+        )
+        if above < space:
             paragraph.paragraph_format.space_before = space
         return
+
+
+def _space_after_of_previous(state, body, index):
+    """Espaço depois do último parágrafo antes de body[index] (0 se for tabela ou não houver)."""
+    for element in reversed(body[:index]):
+        if element.tag == qn("w:tbl"):
+            return 0
+        if element.tag == qn("w:p") and not _only_section_break(element):
+            return _effective(Paragraph(element, state.doc._body), "space_after")
+    return 0
+
+
+def _effective(paragraph, attr):
+    """space_before/space_after valendo no parágrafo: o direto ou o do estilo (e da base dele); 0 se nenhum."""
+    value = getattr(paragraph.paragraph_format, attr)
+    style = paragraph.style
+    while value is None and style is not None:
+        value = getattr(style.paragraph_format, attr)
+        style = style.base_style
+    return value or 0
 
 
 def _only_section_break(element):
@@ -96,6 +165,9 @@ def heading(state, block):
     role = "heading2" if block["level"] <= 2 else "heading3"
     paragraph = _paragraph(state, role, f"Heading {min(block['level'], 9)}")
     accessibility.set_outline_level(paragraph, block["level"])
+    # Os estilos SCL de título não definem "manter com o próximo": com o
+    # espaço antes do título, ele podia ficar sozinho no fim da coluna.
+    paragraph.paragraph_format.keep_with_next = True
     add_runs(paragraph, block["runs"], state)
     _set_language(paragraph, block)
 
@@ -119,6 +191,9 @@ def paragraph(state, block):
         accessibility.set_outline_level(para, HEADING_LEVELS[role])
     if block.get("list_level"):
         accessibility.set_list_item(state.doc, para, block["list_level"])
+    if role in TITLE_ROLES:
+        # como em heading: o título não fica separado do texto que introduz
+        para.paragraph_format.keep_with_next = True
     add_runs(para, block["runs"], state, char_role=block.get("char_role"))
     _set_language(para, block)
 

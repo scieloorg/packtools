@@ -34,7 +34,10 @@ from packtools.sps.formats.pdf.layout import page as page_layout
 from packtools.sps.formats.pdf.layout.placement import EMPTY_COLUMN_WIDTH, figure_layout, place
 from packtools.sps.formats.pdf.render import blocks as blocks_module
 from packtools.sps.formats.pdf.render import document as document_module
-from packtools.sps.formats.pdf.render.blocks import BLOCK_GAP, _picture, figure, formula, paragraph, render_blocks
+from packtools.sps.formats.pdf.render.blocks import (
+    BLOCK_GAP, BODY_GAP, COMPACT_GAP, SECTION_GAP, block_gap,
+)
+from packtools.sps.formats.pdf.render.blocks import _picture, figure, formula, paragraph, render_blocks
 from packtools.sps.formats.pdf.render.document import State, new_document
 from packtools.sps.formats.pdf.render.inline import add_runs
 from packtools.sps.formats.pdf.render.table import FOOT_FIRST_SPACE, FOOT_FONT_SIZE, FOOT_SPACE, add_caption, add_table
@@ -558,6 +561,86 @@ class TestTableFootSpacing(unittest.TestCase):
 def _texts_with_space_before(state):
     """Texto do parágrafo -> space_before definido nele (None: vale o do estilo)."""
     return {p.text: p.paragraph_format.space_before for p in state.doc.paragraphs if p.text}
+
+
+def _p(role='body', text='x'):
+    return {'type': 'paragraph', 'role': role, 'runs': [{'text': text}]}
+
+
+def _h(level, text='H'):
+    return {'type': 'heading', 'level': level, 'runs': [{'text': text}]}
+
+
+class TestBlockGapRule(unittest.TestCase):
+    """block_gap: espaço mínimo entre cada bloco e o anterior."""
+
+    def test_first_block_has_no_rule(self):
+        self.assertIsNone(block_gap(None, _p()))
+
+    def test_body_paragraphs(self):
+        self.assertEqual(block_gap(_p(), _p()), BODY_GAP)
+
+    def test_table_and_figure_before_and_after(self):
+        for framed in ({'type': 'table'}, {'type': 'figure'}):
+            self.assertEqual(block_gap(_p(), framed), BLOCK_GAP)
+            self.assertEqual(block_gap(framed, _p()), BLOCK_GAP)
+            self.assertEqual(block_gap(_h(2), framed), BLOCK_GAP)
+
+    def test_heading_before(self):
+        self.assertEqual(block_gap(_p(), _h(2)), SECTION_GAP)
+        self.assertEqual(block_gap(_p(), _h(3)), BLOCK_GAP)
+        self.assertEqual(block_gap({'type': 'table'}, _h(2)), SECTION_GAP)
+
+    def test_title_stays_close_to_what_it_introduces(self):
+        self.assertEqual(block_gap(_h(2), _p()), COMPACT_GAP)
+        self.assertEqual(block_gap(_h(2), _h(3)), COMPACT_GAP)
+        self.assertEqual(block_gap(_p('abstract_title'), _p('abstract')), COMPACT_GAP)
+
+    def test_compact_roles(self):
+        for role in ('reference', 'author', 'affiliation', 'abstract', 'article_title'):
+            self.assertEqual(block_gap(_p(role), _p(role)), COMPACT_GAP, role)
+
+
+class TestBlockGapInDocument(unittest.TestCase):
+    """O espaço de block_gap chega ao DOCX só onde o estilo não o dá."""
+
+    def _spaces(self, blocks):
+        state = _state()
+        render_blocks(state, blocks)
+        return _texts_with_space_before(state)
+
+    def test_abstract_paragraphs_are_separated(self):
+        """SCL Paragraph Abstract não tem espaço: os parágrafos do resumo estruturado colavam."""
+        spaces = self._spaces([_p('abstract', 'Objetivo: a.'), _p('abstract', 'Método: b.')])
+        self.assertEqual(spaces['Método: b.'], COMPACT_GAP)
+
+    def test_text_after_section_title_is_separated(self):
+        """SCL Section Title não tem espaço depois: o texto colava no título."""
+        spaces = self._spaces([_h(2, 'INTRODUÇÃO'), _p(text='Texto.')])
+        self.assertEqual(spaces['Texto.'], COMPACT_GAP)
+
+    def test_section_title_stands_out_from_text_above(self):
+        spaces = self._spaces([_p(text='Texto.'), _h(2, 'MÉTODO')])
+        self.assertEqual(spaces['MÉTODO'], SECTION_GAP)
+
+    def test_style_space_is_not_repeated(self):
+        """Entre parágrafos do corpo, o 'depois' do SCL Paragraph já dá BODY_GAP: nada é escrito."""
+        spaces = self._spaces([_p(text='Um.'), _p(text='Dois.')])
+        self.assertIsNone(spaces['Dois.'])
+
+    def test_titles_keep_with_next(self):
+        """Título não fica sozinho no fim da coluna, longe do texto que introduz."""
+        state = _state()
+        render_blocks(state, [_h(2, 'INTRODUÇÃO'), _h(3, 'Sub'), _p('abstract_title', 'RESUMO'), _p(text='x')])
+        keep = {p.text: p.paragraph_format.keep_with_next for p in state.doc.paragraphs}
+        self.assertEqual(keep, {'INTRODUÇÃO': True, 'Sub': True, 'RESUMO': True, 'x': None})
+
+    def test_previous_block_carries_across_calls(self):
+        """O 1º bloco do corpo fica separado do último da capa (render_blocks chamado duas vezes)."""
+        state = _state()
+        render_blocks(state, [_p('keywords', 'Palavras-chave: x')])
+        render_blocks(state, [_h(2, 'INTRODUÇÃO')])
+        self.assertEqual(_texts_with_space_before(state)['INTRODUÇÃO'], SECTION_GAP)
 
 
 class TestBlockGap(unittest.TestCase):

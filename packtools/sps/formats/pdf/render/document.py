@@ -30,6 +30,8 @@ class State:
         self.locked = False
         # nomes das marcas já inseridas (alvos de <xref>); a mesma marca não se repete
         self.bookmarks = set()
+        # último bloco escrito por render_blocks (para o espaço até o seguinte)
+        self.previous_block = None
 
     def body_section(self):
         """Segunda seção (corpo); criada com o tipo de início configurado."""
