@@ -211,11 +211,11 @@ def validate_doi_is_registered(node, data, get_data, rules):
         rule=("article_doi", "unchecked_registered_doi"),
         expected=f"DOI registered for {data['article_title']}",
         obtained=data["value"],
-        problem=N_('It was not possible to check whether the DOI "{doi}" of {element} is registered'),
+        problem=N_('It was not possible to check whether the DOI "{doi}" of {element} is already registered for another document'),
         advice=(
-            N_('Check at https://doi.org/{doi} that the DOI exists and belongs to "{title}"')
+            N_('Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to "{title}"')
             if data["article_title"]
-            else N_("Check at https://doi.org/{doi} that the DOI exists and belongs to this document")
+            else N_("Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to this document")
         ),
         params=params,
     )

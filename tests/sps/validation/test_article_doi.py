@@ -325,11 +325,13 @@ class DoiRegisteredTest(unittest.TestCase):
         self.assertEqual(RULES["unchecked_registered_doi_error_level"], results[0]["response"])
         self.assertEqual(
             'Line 3: It was not possible to check whether the DOI "10.1590/main" of '
-            '<article-id pub-id-type="doi"> is registered',
+            '<article-id pub-id-type="doi"> is already registered for another document',
             results[0]["message"],
         )
         self.assertEqual(
-            'Check at https://doi.org/10.1590/main that the DOI exists and belongs to "Título"',
+            "Check at https://doi.org/10.1590/main that the DOI is not used by another work. "
+            "The DOI of a new article may not be registered yet; if it is, it must belong "
+            'to "Título"',
             results[0]["advice"],
         )
 
