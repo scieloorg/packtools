@@ -25,6 +25,8 @@ from packtools.sps.formats.pdf.render.inline import add_runs
 # Herdado do old_pdf: tabelas em 7pt (células e notas), para caber na coluna.
 CELL_FONT_SIZE = 7
 FOOT_FONT_SIZE = 7
+FOOT_FIRST_SPACE = Pt(6)
+FOOT_SPACE = Pt(2)
 
 
 def add_caption(state, runs, role):
@@ -76,7 +78,13 @@ def add_table(state, block):
         paragraph = state.doc.add_paragraph()
         paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         # Herdado do old_pdf: notas em itálico 7pt, separadas da tabela por 6pt.
-        paragraph.paragraph_format.space_before = Pt(6) if i == 0 else Pt(0)
+        # Entre notas, 2pt; sem space_after e entrelinha explícitos, valiam os do
+        # estilo Normal (10pt depois, 1,15), e as notas ficavam muito afastadas
+        # entre si. O espaço depois da última é o de render.blocks (BLOCK_GAP).
+        fmt = paragraph.paragraph_format
+        fmt.space_before = FOOT_FIRST_SPACE if i == 0 else FOOT_SPACE
+        fmt.space_after = Pt(0)
+        fmt.line_spacing = 1.0
         add_runs(
             paragraph,
             [dict(r, italic=True) if "text" in r else r for r in runs],
