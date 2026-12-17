@@ -3,7 +3,9 @@
 import logging
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.oxml.ns import qn
 from docx.shared import Cm, Emu, Pt
+from docx.text.paragraph import Paragraph
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
 from packtools.sps.formats.pdf.render import accessibility, styles
@@ -22,14 +24,60 @@ ROLE_FALLBACKS = {"article_title": "Heading 1", "abstract_title": "Heading 2"}
 # o título de seção seguinte (sem espaço antes) ficava colado nas palavras-chave.
 # 5.65pt = espaço depois do SCL Paragraph, mantendo o ritmo do texto.
 KEYWORDS_SPACE_AFTER = Pt(5.65)
+# Respiro entre o texto e uma tabela ou figura, antes e depois dela: sem ele,
+# a legenda colava no parágrafo de cima e o texto seguinte na borda inferior
+# da tabela (ou na última nota). 8.5pt = espaço antes do SCL Abstract Title e
+# do SCL Paragraph Keywords, já usado no layout para separar blocos.
+BLOCK_GAP = Pt(8.5)
+# Tipos de bloco que recebem BLOCK_GAP antes e depois.
+FRAMED = {"table", "figure"}
 
 
 def render_blocks(state, blocks):
-    """Escreve os blocos em ordem, abrindo/fechando seção de coluna única conforme block["layout"]."""
+    """
+    Escreve os blocos em ordem, abrindo/fechando seção de coluna única
+    conforme block["layout"], e separa tabelas e figuras do que vem antes e
+    depois (BLOCK_GAP).
+    """
+    body = state.doc.element.body
+    previous = None
     for block in blocks:
         state.set_full_width(block.get("layout") == SINGLE_COLUMN)
+        start = len(body)
         RENDERERS[block["type"]](state, block)
+        if block["type"] in FRAMED or previous in FRAMED:
+            _ensure_space_before(state, body, start, BLOCK_GAP)
+        previous = block["type"]
     state.set_full_width(False)
+
+
+def _ensure_space_before(state, body, start, space):
+    """
+    Garante ``space`` antes do 1º parágrafo escrito em body a partir da
+    posição ``start``; mantém o espaço do estilo, se for maior.
+
+    Sem parágrafo antes de uma tabela (tabela sem legenda é w:tbl), não há
+    onde pôr o espaço e nada muda. A posição é contada nos filhos de body
+    (e não em doc.paragraphs) para não percorrer o documento a cada bloco.
+    """
+    # o último filho de body é o w:sectPr da seção final; os novos ficam antes dele
+    for element in body[max(start - 1, 0) :]:
+        if element.tag == qn("w:tbl"):
+            return
+        if element.tag != qn("w:p") or _only_section_break(element):
+            continue
+        paragraph = Paragraph(element, state.doc._body)
+        current = paragraph.paragraph_format.space_before
+        if current is None and paragraph.style is not None:
+            current = paragraph.style.paragraph_format.space_before
+        if current is None or current < space:
+            paragraph.paragraph_format.space_before = space
+        return
+
+
+def _only_section_break(element):
+    """True para o parágrafo vazio que só carrega a quebra de seção (w:pPr/w:sectPr)."""
+    return element.find(qn("w:r")) is None and element.find(f"{qn('w:pPr')}/{qn('w:sectPr')}") is not None
 
 
 def _paragraph(state, role, fallback="body"):

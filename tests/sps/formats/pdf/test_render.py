@@ -34,10 +34,10 @@ from packtools.sps.formats.pdf.layout import page as page_layout
 from packtools.sps.formats.pdf.layout.placement import EMPTY_COLUMN_WIDTH, figure_layout, place
 from packtools.sps.formats.pdf.render import blocks as blocks_module
 from packtools.sps.formats.pdf.render import document as document_module
-from packtools.sps.formats.pdf.render.blocks import _picture, figure, formula, paragraph, render_blocks
+from packtools.sps.formats.pdf.render.blocks import BLOCK_GAP, _picture, figure, formula, paragraph, render_blocks
 from packtools.sps.formats.pdf.render.document import State, new_document
 from packtools.sps.formats.pdf.render.inline import add_runs
-from packtools.sps.formats.pdf.render.table import FOOT_FONT_SIZE, add_caption, add_table
+from packtools.sps.formats.pdf.render.table import FOOT_FIRST_SPACE, FOOT_FONT_SIZE, FOOT_SPACE, add_caption, add_table
 from packtools.sps.utils import xml_utils
 
 from tests.sps.formats.pdf.helpers import DATA, FIXTURES_DIR, NS, docx, extract, xml
@@ -539,6 +539,91 @@ class TestTableFootImage(_WithTmp):
         foot = [p for p in state.doc.paragraphs if p._p.findall('.//' + qn('w:drawing'))]
         self.assertEqual(len(foot), 1)
         self.assertIn('Source: Authors.', [p.text for p in state.doc.paragraphs])
+
+
+class TestTableFootSpacing(unittest.TestCase):
+    """Notas da tabela não herdam o Normal (10pt depois, entrelinha 1,15): ficavam muito afastadas."""
+
+    def test_foot_notes_are_compact(self):
+        state = _state()
+        add_table(state, _placed(_table_block(foot=['Source: Authors.', '* p < 0.05.'])))
+        first, second = state.doc.paragraphs[-2:]
+        self.assertEqual(first.paragraph_format.space_before, FOOT_FIRST_SPACE)
+        self.assertEqual(second.paragraph_format.space_before, FOOT_SPACE)
+        for p in (first, second):
+            self.assertEqual(p.paragraph_format.space_after, Pt(0))
+            self.assertEqual(p.paragraph_format.line_spacing, 1.0)
+
+
+def _texts_with_space_before(state):
+    """Texto do parágrafo -> space_before definido nele (None: vale o do estilo)."""
+    return {p.text: p.paragraph_format.space_before for p in state.doc.paragraphs if p.text}
+
+
+class TestBlockGap(unittest.TestCase):
+    """Tabelas e figuras ficam separadas do texto antes e depois (o texto seguinte colava na tabela)."""
+
+    _TABLE = ('<table-wrap id="t1"><label>Table 1</label><caption><title>T</title></caption>'
+              '<table><tbody><tr><td>Data1</td></tr></tbody></table>{foot}</table-wrap>')
+
+    def _render(self, body):
+        state = _state()
+        render_blocks(state, place(_sec(body), state.page, state.assets))
+        return _texts_with_space_before(state)
+
+    def test_text_after_table_gets_gap(self):
+        spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}<p>Depois.</p>')
+        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
+
+    def test_caption_gets_gap_from_text_above(self):
+        spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}')
+        self.assertEqual(spaces['Table 1. T'], BLOCK_GAP)
+        self.assertIsNone(spaces['Antes.'])
+
+    def test_text_after_table_foot_gets_gap(self):
+        foot = '<table-wrap-foot><fn id="fn1"><p>Fonte: autores.</p></fn></table-wrap-foot>'
+        spaces = self._render(f'{self._TABLE.format(foot=foot)}<p>Depois.</p>')
+        self.assertEqual(spaces['Fonte: autores.'], FOOT_FIRST_SPACE)
+        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
+
+    def test_caption_of_table_after_table_gets_gap(self):
+        second = self._TABLE.format(foot='').replace('t1', 't2').replace('Table 1', 'Table 2')
+        spaces = self._render(self._TABLE.format(foot='') + second)
+        self.assertEqual(spaces['Table 2. T'], BLOCK_GAP)
+
+    def test_text_between_paragraphs_is_unchanged(self):
+        spaces = self._render('<p>Um.</p><p>Dois.</p>')
+        self.assertIsNone(spaces['Dois.'])
+
+    def test_heading_after_table_gets_gap(self):
+        """SCL Subsection Title tem 5.65pt antes, menos que BLOCK_GAP: vale o maior."""
+        state = _state()
+        render_blocks(state, [
+            _placed(_table_block()),
+            {'type': 'heading', 'level': 3, 'runs': [{'text': 'Sub'}]},
+        ])
+        self.assertEqual(state.doc.paragraphs[-1].paragraph_format.space_before, BLOCK_GAP)
+
+    def test_larger_style_space_is_kept(self):
+        """Espaço antes já maior que BLOCK_GAP fica como está."""
+        state = _state()
+        render_blocks(state, [_placed(_table_block())])
+        start = len(state.doc.element.body)
+        p = state.doc.add_paragraph('x')
+        p.paragraph_format.space_before = Pt(12)
+        blocks_module._ensure_space_before(state, state.doc.element.body, start, BLOCK_GAP)
+        self.assertEqual(p.paragraph_format.space_before, Pt(12))
+
+    def test_figure_is_separated_from_text(self):
+        state = _state()
+        render_blocks(state, [
+            {'type': 'paragraph', 'role': 'body', 'runs': [{'text': 'Antes.'}]},
+            _placed(_figure_block('missing.png')),
+            {'type': 'paragraph', 'role': 'body', 'runs': [{'text': 'Depois.'}]},
+        ])
+        spaces = _texts_with_space_before(state)
+        self.assertEqual(spaces['missing.png'], BLOCK_GAP)
+        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
 
 _TH = '<th>{}</th>'
 _TD = '<td>{}</td>'
