@@ -35,12 +35,12 @@ from packtools.sps.formats.pdf.layout.placement import EMPTY_COLUMN_WIDTH, figur
 from packtools.sps.formats.pdf.render import blocks as blocks_module
 from packtools.sps.formats.pdf.render import document as document_module
 from packtools.sps.formats.pdf.render.blocks import (
-    BLOCK_GAP, BODY_GAP, COMPACT_GAP, SECTION_GAP, block_gap,
+    BLOCK_GAP, BODY_GAP, COMPACT_GAP, FRAMED_AFTER, FRAMED_BEFORE, SECTION_GAP, block_gap,
 )
 from packtools.sps.formats.pdf.render.blocks import _picture, figure, formula, paragraph, render_blocks
 from packtools.sps.formats.pdf.render.document import State, new_document
 from packtools.sps.formats.pdf.render.inline import add_runs
-from packtools.sps.formats.pdf.render.table import FOOT_FIRST_SPACE, FOOT_FONT_SIZE, FOOT_SPACE, add_caption, add_table
+from packtools.sps.formats.pdf.render.table import CAPTION_GAP, FOOT_FIRST_SPACE, FOOT_FONT_SIZE, FOOT_SPACE, add_caption, add_table
 from packtools.sps.utils import xml_utils
 
 from tests.sps.formats.pdf.helpers import DATA, FIXTURES_DIR, NS, docx, extract, xml
@@ -581,19 +581,27 @@ class TestBlockGapRule(unittest.TestCase):
         self.assertEqual(block_gap(_p(), _p()), BODY_GAP)
 
     def test_table_and_figure_before_and_after(self):
-        for framed in ({'type': 'table'}, {'type': 'figure'}):
-            self.assertEqual(block_gap(_p(), framed), BLOCK_GAP)
-            self.assertEqual(block_gap(framed, _p()), BLOCK_GAP)
-            self.assertEqual(block_gap(_h(2), framed), BLOCK_GAP)
+        """Medianas dos PDFs publicados: 14pt antes; 11pt depois da tabela, 16pt depois da figura."""
+        self.assertEqual(FRAMED_BEFORE, Pt(14))
+        self.assertEqual(FRAMED_AFTER, {'table': Pt(11), 'figure': Pt(16)})
+        for kind in ('table', 'figure'):
+            framed = {'type': kind}
+            self.assertEqual(block_gap(_p(), framed), FRAMED_BEFORE)
+            self.assertEqual(block_gap(framed, _p()), FRAMED_AFTER[kind])
+            self.assertEqual(block_gap(_h(2), framed), FRAMED_BEFORE)
+            self.assertEqual(block_gap(framed, _p('reference')), FRAMED_AFTER[kind])
 
     def test_heading_before(self):
         self.assertEqual(block_gap(_p(), _h(2)), SECTION_GAP)
         self.assertEqual(block_gap(_p(), _h(3)), BLOCK_GAP)
         self.assertEqual(block_gap({'type': 'table'}, _h(2)), SECTION_GAP)
+        # depois de figura vale o maior: 16pt
+        self.assertEqual(block_gap({'type': 'figure'}, _h(2)), FRAMED_AFTER['figure'])
 
     def test_title_stays_close_to_what_it_introduces(self):
-        self.assertEqual(block_gap(_h(2), _p()), COMPACT_GAP)
-        self.assertEqual(block_gap(_h(2), _h(3)), COMPACT_GAP)
+        """Título de seção -> texto: 5.65pt (mediana medida 5,7pt); título de resumo: 2.85pt."""
+        self.assertEqual(block_gap(_h(2), _p()), BODY_GAP)
+        self.assertEqual(block_gap(_h(2), _h(3)), BODY_GAP)
         self.assertEqual(block_gap(_p('abstract_title'), _p('abstract')), COMPACT_GAP)
 
     def test_compact_roles(self):
@@ -617,7 +625,7 @@ class TestBlockGapInDocument(unittest.TestCase):
     def test_text_after_section_title_is_separated(self):
         """SCL Section Title não tem espaço depois: o texto colava no título."""
         spaces = self._spaces([_h(2, 'INTRODUÇÃO'), _p(text='Texto.')])
-        self.assertEqual(spaces['Texto.'], COMPACT_GAP)
+        self.assertEqual(spaces['Texto.'], BODY_GAP)
 
     def test_section_title_stands_out_from_text_above(self):
         spaces = self._spaces([_p(text='Texto.'), _h(2, 'MÉTODO')])
@@ -656,36 +664,36 @@ class TestBlockGap(unittest.TestCase):
 
     def test_text_after_table_gets_gap(self):
         spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}<p>Depois.</p>')
-        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['table'])
 
     def test_caption_gets_gap_from_text_above(self):
         spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}')
-        self.assertEqual(spaces['Table 1. T'], BLOCK_GAP)
+        self.assertEqual(spaces['Table 1. T'], FRAMED_BEFORE)
         self.assertIsNone(spaces['Antes.'])
 
     def test_text_after_table_foot_gets_gap(self):
         foot = '<table-wrap-foot><fn id="fn1"><p>Fonte: autores.</p></fn></table-wrap-foot>'
         spaces = self._render(f'{self._TABLE.format(foot=foot)}<p>Depois.</p>')
         self.assertEqual(spaces['Fonte: autores.'], FOOT_FIRST_SPACE)
-        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['table'])
 
     def test_caption_of_table_after_table_gets_gap(self):
         second = self._TABLE.format(foot='').replace('t1', 't2').replace('Table 1', 'Table 2')
         spaces = self._render(self._TABLE.format(foot='') + second)
-        self.assertEqual(spaces['Table 2. T'], BLOCK_GAP)
+        self.assertEqual(spaces['Table 2. T'], FRAMED_BEFORE)
 
     def test_text_between_paragraphs_is_unchanged(self):
         spaces = self._render('<p>Um.</p><p>Dois.</p>')
         self.assertIsNone(spaces['Dois.'])
 
     def test_heading_after_table_gets_gap(self):
-        """SCL Subsection Title tem 5.65pt antes, menos que BLOCK_GAP: vale o maior."""
+        """SCL Subsection Title tem 5.65pt antes, menos que o espaço depois da tabela: vale o maior."""
         state = _state()
         render_blocks(state, [
             _placed(_table_block()),
             {'type': 'heading', 'level': 3, 'runs': [{'text': 'Sub'}]},
         ])
-        self.assertEqual(state.doc.paragraphs[-1].paragraph_format.space_before, BLOCK_GAP)
+        self.assertEqual(state.doc.paragraphs[-1].paragraph_format.space_before, FRAMED_AFTER['table'])
 
     def test_larger_style_space_is_kept(self):
         """Espaço antes já maior que BLOCK_GAP fica como está."""
@@ -705,8 +713,64 @@ class TestBlockGap(unittest.TestCase):
             {'type': 'paragraph', 'role': 'body', 'runs': [{'text': 'Depois.'}]},
         ])
         spaces = _texts_with_space_before(state)
-        self.assertEqual(spaces['missing.png'], BLOCK_GAP)
-        self.assertEqual(spaces['Depois.'], BLOCK_GAP)
+        self.assertEqual(spaces['missing.png'], FRAMED_BEFORE)
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['figure'])
+
+
+class TestCaptionGap(_WithTmp):
+    """Legenda a 6pt do objeto (mediana medida): a de tabela colava nela; a de figura ficava a 10pt (Normal)."""
+
+    def test_table_caption_space_after(self):
+        state = _state()
+        add_table(state, _placed(_table_block()))
+        self.assertEqual(state.doc.paragraphs[0].paragraph_format.space_after, CAPTION_GAP)
+
+    def test_picture_space_after(self):
+        self._png('fig.png', 100, dpi=96)
+        state = _state(assets_dir=self.tmp)
+        figure(state, _placed(_figure_block('fig.png')))
+        picture = [p for p in state.doc.paragraphs if p._p.findall('.//' + qn('w:drawing'))][0]
+        self.assertEqual(picture.paragraph_format.space_after, CAPTION_GAP)
+
+    def test_caption_above_picture_space_after(self):
+        self._png('fig.png', 100, dpi=96)
+        state = _state(assets_dir=self.tmp)
+        figure(state, _placed(_figure_block('fig.png', caption_first=True)))
+        self.assertEqual(state.doc.paragraphs[0].text, 'Figure 1')
+        self.assertEqual(state.doc.paragraphs[0].paragraph_format.space_after, CAPTION_GAP)
+
+
+class TestTableHeaderRule(unittest.TestCase):
+    """Régua sob o cabeçalho (como em 86% das tabelas só com réguas horizontais nos PDFs publicados)."""
+
+    def _bottom(self, cell):
+        return cell._element.find(f"{qn('w:tcPr')}/{qn('w:tcBorders')}/{qn('w:bottom')}")
+
+    def _render(self, xml_table):
+        state = _state()
+        render_blocks(state, place(_sec(xml_table), state.page, state.assets))
+        return state.doc.tables[0]
+
+    def test_rule_under_header_row(self):
+        table = self._render(_table_xml(['A', 'B'], ['1', '2']))
+        for cell in table.rows[0].cells:
+            self.assertEqual(self._bottom(cell).get(qn('w:val')), 'single')
+        for cell in table.rows[1].cells:
+            self.assertIsNone(self._bottom(cell))
+
+    def test_no_rule_without_header(self):
+        table = self._render(_table_xml(None, ['1', '2']))
+        self.assertIsNone(self._bottom(table.rows[0].cells[0]))
+
+    def test_tcborders_in_schema_order(self):
+        """tcBorders antes de tcMar e vAlign (ordem de CT_TcPr), para o Word abrir o arquivo."""
+        table = self._render(_table_xml(['A'], ['1']))
+        tags = [c.tag for c in table.rows[0].cells[0]._element.find(qn('w:tcPr'))]
+        border = tags.index(qn('w:tcBorders'))
+        for later in ('w:tcMar', 'w:vAlign'):
+            if qn(later) in tags:
+                self.assertLess(border, tags.index(qn(later)))
+
 
 _TH = '<th>{}</th>'
 _TD = '<td>{}</td>'
