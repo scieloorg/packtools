@@ -6,8 +6,9 @@ from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.layout import page as page_layout
-from packtools.sps.formats.pdf.render import accessibility
+from packtools.sps.formats.pdf.render import accessibility, customize
 from packtools.sps.formats.pdf.render import front as front_render
 from packtools.sps.formats.pdf.render.blocks import render_blocks
 from packtools.sps.formats.pdf.render.styles import copy_styles
@@ -18,9 +19,14 @@ logger = logging.getLogger(__name__)
 class State:
     """Documento em construção e o que os handlers precisam saber sobre ele."""
 
-    def __init__(self, doc, page, assets):
-        """doc: Document em construção; page: atributos de página; assets: resolvedor de imagens."""
+    def __init__(self, doc, page, assets, custom=None):
+        """
+        doc: Document em construção; page: atributos de página; assets:
+        resolvedor de imagens; custom: customização validada
+        (config.customization.load; None = padrão).
+        """
         self.doc = doc
+        self.custom = custom or customization.load()
         self.page = page
         self.assets = assets
         self.multi_column = page["column_count"] > 1
@@ -98,13 +104,14 @@ def new_document(base_layout=None):
     return doc
 
 
-def render(article, page, assets, base_layout=None, logo_spec=None):
+def render(article, page, assets, base_layout=None, logo_spec=None, custom=None):
     """
     Escreve o artigo extraído: capa (coluna única), cabeçalhos e rodapés,
     corpo em colunas, anexos em seção própria e, por fim, atributos de
     página e numeração inicial em todas as seções.
     """
-    state = State(new_document(base_layout), page, assets)
+    state = State(new_document(base_layout), page, assets, custom)
+    customize.apply_to_styles(state.doc, state.custom)
     meta = article["meta"]
     accessibility.set_document_properties(state.doc, meta)
 

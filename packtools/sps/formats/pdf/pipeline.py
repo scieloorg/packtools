@@ -1,5 +1,6 @@
 """XML SPS -> DOCX: extração (extract), decisões de página (layout) e escrita (render)."""
 
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config import page as page_config
 from packtools.sps.formats.pdf.assets import Assets
 from packtools.sps.formats.pdf.extract.article import extract_article
@@ -24,8 +25,15 @@ def pipeline_docx(xml_tree, data, lang=None):
         journal_logo: caminho do PNG/SVG ou dict (ver layout.logo.normalize_logo_spec)
         table_layout_overrides: {id do table-wrap/fig: 'single-column-layout' | 'double-column-layout'}
         citation_style: estilo da citação do rodapé (padrão: 'vancouver')
+        customization: dict ou caminho de JSON com ajustes limitados a
+            faixas (ver config.customization; esquema em
+            config/customization.schema.json). journal_logo, se informado,
+            prevalece sobre o "logo" da customização.
     """
-    page = page_config.load_page(data.get("page_layout"))
+    custom = customization.load(data.get("customization"))
+    page = page_config.load_page(
+        data.get("page_layout"), customization.page_overrides(custom)
+    )
     assets = Assets(data.get("assets_dir"))
 
     article = extract_article(
@@ -41,7 +49,10 @@ def pipeline_docx(xml_tree, data, lang=None):
         page,
         assets,
         base_layout=data.get("base_layout"),
-        logo_spec=logo_layout.normalize_logo_spec(data.get("journal_logo")),
+        logo_spec=logo_layout.normalize_logo_spec(
+            data.get("journal_logo") or custom["logo"]
+        ),
+        custom=custom,
     )
 
 

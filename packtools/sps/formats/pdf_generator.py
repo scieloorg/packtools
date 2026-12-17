@@ -69,6 +69,15 @@ def main():
         help="Hide the journal title text next to the logo.",
     )
     parser.add_argument(
+        "--customization",
+        help=(
+            "JSON with the journal's customization (fonts, sizes, colors, spacing, "
+            "tables, page, logo), each value limited to a range; see "
+            "packtools/sps/formats/pdf/config/customization.schema.json. "
+            "Without it, the default PDF. The --logo options take precedence over its logo."
+        ),
+    )
+    parser.add_argument(
         "--libreoffice-timeout",
         type=float,
         default=convert.DEFAULT_CONVERSION_TIMEOUT,
@@ -92,6 +101,10 @@ def main():
         'base_layout': arguments.layout,
         'assets_dir': xml_dir,
     }
+    if arguments.customization:
+        if not os.path.isfile(arguments.customization):
+            parser.error(f"customization file not found: {arguments.customization}")
+        data['customization'] = arguments.customization
     if arguments.logo:
         data['journal_logo'] = {
             'path': arguments.logo,
