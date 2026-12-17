@@ -1,0 +1,16 @@
+{
+    "$schema": "./customization.schema.json",
+    "schema_version": 1,
+    "fonts": {"text": "Noto Serif", "headings": "Noto Sans"},
+    "sizes": {"body_pt": 9, "table_cell_ratio": 0.875},
+    "colors": {
+        "primary": "#1A4D80",
+        "accent": "#1A4D80",
+        "rules": "#1A4D80",
+        "table_header_fill": "#E8EEF5"
+    },
+    "spacing": {"before_table_pt": 14, "after_table_pt": 11, "caption_gap_pt": 6},
+    "tables": {"rules": "horizontal", "header_rule": true},
+    "figures": {"caption_align": "justify"},
+    "page": {"left_margin_pt": 56.7, "right_margin_pt": 56.7}
+}

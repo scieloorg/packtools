@@ -5,7 +5,7 @@ import re
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Pt
+from docx.shared import Pt, RGBColor
 from packtools.sps.formats.pdf.extract import formula
 from packtools.sps.formats.pdf.render import styles
 
@@ -52,6 +52,9 @@ def add_runs(paragraph, runs, state, char_role=None, size=None, bold=None, image
             ("anchor", run["anchor"]) if run.get("anchor") else None
         )
         if target:
+            accent = state.custom["colors"]["accent"]
+            if accent:
+                docx_run.font.color.rgb = RGBColor.from_string(accent)
             if link is None or link[0] != target:
                 link = (target, _hyperlink(paragraph, docx_run, *target))
             link[1].append(docx_run._r)

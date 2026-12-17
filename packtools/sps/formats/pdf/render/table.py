@@ -18,24 +18,47 @@ from docx.shared import Pt
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
 from packtools.sps.formats.pdf.extract.table import holes
-from packtools.sps.formats.pdf.render import accessibility
+from packtools.sps.formats.pdf.render import accessibility, customize
 from packtools.sps.formats.pdf.render import styles
 from packtools.sps.formats.pdf.render.inline import add_runs
 
 # Herdado do old_pdf: tabelas em 7pt (células e notas), para caber na coluna.
+# É o padrão: com a customização, vale sizes.table_cell_ratio × corpo (cell_size).
 CELL_FONT_SIZE = 7
 FOOT_FONT_SIZE = 7
 FOOT_FIRST_SPACE = Pt(6)
 # Entre a legenda e o objeto (tabela ou figura): mediana de 6pt medida em 748
 # PDFs publicados de 315 periódicos SciELO; antes a legenda da tabela colava nela.
+# Padrão de spacing.caption_gap_pt (ver caption_gap).
 CAPTION_GAP = Pt(6)
 FOOT_SPACE = Pt(2)
+# Réguas: de cima e de baixo mais grossas que a do cabeçalho e as internas (1/8 pt)
+OUTER_RULE = 8
+INNER_RULE = 4
+
+
+def caption_gap(state):
+    """Espaço entre a legenda e a tabela ou figura (spacing.caption_gap_pt)."""
+    return Pt(state.custom["spacing"]["caption_gap_pt"])
+
+
+def cell_size(state):
+    """Fonte (pt) das células e notas: sizes.table_cell_ratio × corpo (padrão 7pt)."""
+    return customize.scaled(
+        customize.body_size(state.doc, state.custom),
+        state.custom["sizes"]["table_cell_ratio"],
+    )
 
 
 def add_caption(state, runs, role):
-    """Legenda justificada; a de tabela tem entrelinha simples e fica presa à tabela."""
+    """
+    Legenda justificada (a de figura pode ser centralizada:
+    figures.caption_align); a de tabela tem entrelinha simples e fica presa à tabela.
+    """
     paragraph = state.doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    if role == "figure_caption" and state.custom["figures"]["caption_align"] == "center":
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if role == "table_caption":
         # Herdado do old_pdf: SCL Table Heading não define entrelinha; sem isso a
         # legenda longa fica espaçada como o texto do corpo.
@@ -44,7 +67,7 @@ def add_caption(state, runs, role):
         # a legenda não fica sozinha no fim da página, separada da tabela
         paragraph.paragraph_format.keep_with_next = True
     if role == "table_caption":
-        paragraph.paragraph_format.space_after = CAPTION_GAP
+        paragraph.paragraph_format.space_after = caption_gap(state)
     # só o rótulo (já marcado bold na extração) fica em negrito
     add_runs(
         paragraph,
@@ -94,7 +117,7 @@ def add_table(state, block):
             paragraph,
             [dict(r, italic=True) if "text" in r else r for r in runs],
             state,
-            size=FOOT_FONT_SIZE,
+            size=cell_size(state),
         )
 
 
@@ -143,7 +166,7 @@ def _add_grid(state, grid, single, floating):
         docx_cell = table.cell(row, col)
         _format_cell(docx_cell, col)
         # sem runs, a altura da linha vem da marca de parágrafo: também em 7pt
-        _set_mark_size(docx_cell.paragraphs[0], CELL_FONT_SIZE)
+        _set_mark_size(docx_cell.paragraphs[0], cell_size(state))
 
     _set_row_heights(table, grid)
     accessibility.mark_header_rows(table, accessibility.header_row_count(grid))
@@ -151,8 +174,16 @@ def _add_grid(state, grid, single, floating):
     if styles.get(state.doc, "Table Grid") is not None:
         table.style = "Table Grid"
     # Herdado do old_pdf: linhas horizontais em cima e embaixo da tabela.
-    _set_outer_borders(tbl_pr)
-    _set_header_rule(table, grid)
+    # Customização: cor das réguas, grade completa, sem régua no cabeçalho e
+    # fundo das células do cabeçalho.
+    tables = state.custom["tables"]
+    color = state.custom["colors"]["rules"]
+    _set_outer_borders(tbl_pr, color, grid_lines=tables["rules"] == "grid")
+    if tables["header_rule"]:
+        _set_header_rule(table, grid, color)
+    fill = state.custom["colors"]["table_header_fill"]
+    if fill:
+        _fill_header(table, grid, fill)
     if floating:
         _float_full_width(table)
 
@@ -164,7 +195,7 @@ def _fill_cell(state, docx_cell, cell, width):
         paragraph,
         cell["runs"],
         state,
-        size=CELL_FONT_SIZE,
+        size=cell_size(state),
         bold=True if cell["header"] else None,
         image_width=width,
     )
@@ -192,7 +223,7 @@ def _set_mark_size(paragraph, size):
     if r_pr is None:
         r_pr = OxmlElement("w:rPr")
         p_pr.append(r_pr)
-    _replace(r_pr, "w:sz", **{"w:val": str(size * 2)})
+    _replace(r_pr, "w:sz", **{"w:val": str(round(size * 2))})
 
 
 def _set_row_heights(table, grid):
@@ -236,31 +267,67 @@ def _float_full_width(table):
             tr_pr.append(OxmlElement("w:cantSplit"))
 
 
-def _set_outer_borders(tbl_pr, color="000000", size=8):
-    """Bordas superior e inferior da tabela (w:tblBorders)."""
+def _set_outer_borders(tbl_pr, color="000000", size=OUTER_RULE, grid_lines=False):
+    """
+    Bordas superior e inferior da tabela (w:tblBorders); grid_lines=True
+    acrescenta as laterais e as internas (grade completa), mais finas.
+    """
     borders = _replace(tbl_pr, "w:tblBorders")
-    for side in ("top", "bottom"):
-        border = OxmlElement(f"w:{side}")
-        for key, value in (
-            ("w:val", "single"),
-            ("w:sz", str(size)),
-            ("w:color", color),
-            ("w:space", "0"),
-        ):
-            border.set(qn(key), value)
-        borders.append(border)
+    sides = [("top", size), ("bottom", size)]
+    if grid_lines:
+        # ordem do schema (CT_TblBorders): top, left, bottom, right, insideH, insideV
+        sides = [("top", size), ("left", INNER_RULE), ("bottom", size),
+                 ("right", INNER_RULE), ("insideH", INNER_RULE), ("insideV", INNER_RULE)]
+    for side, width in sides:
+        borders.append(_border(f"w:{side}", color, width))
 
 
-def _set_header_rule(table, grid, color="000000", size=4):
+def _border(tag, color, size):
+    border = OxmlElement(tag)
+    for key, value in (
+        ("w:val", "single"),
+        ("w:sz", str(size)),
+        ("w:color", color),
+        ("w:space", "0"),
+    ):
+        border.set(qn(key), value)
+    return border
+
+
+def _header_rows(grid):
+    """Índices das linhas de cabeçalho (até a última linha com célula de cabeçalho)."""
+    header = [c["row"] + c["rowspan"] - 1 for c in grid["cells"] if c["header"]]
+    return range(max(header) + 1) if header else range(0)
+
+
+def _fill_header(table, grid, color):
+    """Fundo (w:shd) das células das linhas de cabeçalho."""
+    for index in _header_rows(grid):
+        for docx_cell in table.rows[index].cells:
+            tc_pr = docx_cell._element.get_or_add_tcPr()
+            _remove(tc_pr, "w:shd")
+            shd = OxmlElement("w:shd")
+            for key, value in (("w:val", "clear"), ("w:color", "auto"), ("w:fill", color)):
+                shd.set(qn(key), value)
+            # ordem do schema (CT_TcPr): shd vem depois de tcBorders e antes destes
+            tc_pr.insert_element_before(
+                shd,
+                "w:noWrap", "w:tcMar", "w:textDirection", "w:tcFitText", "w:vAlign",
+                "w:hideMark", "w:headers", "w:cellIns", "w:cellDel", "w:cellMerge",
+                "w:tcPrChange",
+            )
+
+
+def _set_header_rule(table, grid, color="000000", size=INNER_RULE):
     """
     Régua sob o cabeçalho (última linha com célula de cabeçalho), quando há
     linhas depois dele. Nos PDFs publicados, 86% das tabelas só com réguas
     horizontais têm, além das de cima e de baixo, a que separa o cabeçalho.
     """
-    header = [c["row"] + c["rowspan"] - 1 for c in grid["cells"] if c["header"]]
-    if not header or max(header) >= grid["nrows"] - 1:
+    header = _header_rows(grid)
+    if not header or header[-1] >= grid["nrows"] - 1:
         return
-    for docx_cell in table.rows[max(header)].cells:
+    for docx_cell in table.rows[header[-1]].cells:
         tc_pr = docx_cell._element.get_or_add_tcPr()
         borders = tc_pr.find(qn("w:tcBorders"))
         if borders is None:
@@ -273,10 +340,7 @@ def _set_header_rule(table, grid, color="000000", size=4):
                 "w:cellMerge", "w:tcPrChange",
             )
         _remove(borders, "w:bottom")
-        bottom = OxmlElement("w:bottom")
-        for key, value in (("w:val", "single"), ("w:sz", str(size)), ("w:color", color), ("w:space", "0")):
-            bottom.set(qn(key), value)
-        borders.append(bottom)
+        borders.append(_border("w:bottom", color, size))
 
 
 def _set_cell_margins(parent, tag):

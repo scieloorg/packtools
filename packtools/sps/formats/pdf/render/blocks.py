@@ -6,11 +6,12 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.shared import Cm, Emu, Pt
 from docx.text.paragraph import Paragraph
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
 from packtools.sps.formats.pdf.render import accessibility, styles
 from packtools.sps.formats.pdf.render.inline import add_runs
-from packtools.sps.formats.pdf.render.table import CAPTION_GAP, add_caption, add_table
+from packtools.sps.formats.pdf.render.table import add_caption, add_table, caption_gap
 
 logger = logging.getLogger(__name__)
 
@@ -29,23 +30,26 @@ KEYWORDS_SPACE_AFTER = Pt(5.65)
 # seção e o texto dele (0pt), legenda e o parágrafo de cima, texto e a borda
 # inferior da tabela.
 #
-# Valores do texto: os que o layout.docx já usa.
-# 5.65pt = depois do SCL Paragraph (ritmo do corpo); também entre o título de
-# seção e o texto que ele introduz;
-BODY_GAP = Pt(5.65)
+# Os ajustáveis (corpo, títulos de seção, tabelas e figuras) vêm de
+# spacing na customização, cujos padrões e faixas estão em
+# config.customization (padrões: estilos do layout.docx e medianas de 748
+# PDFs publicados de 315 periódicos SciELO). Os demais são fixos, do layout.docx:
 # 2.85pt = depois do SCL Paragraph Reference / SCL Author / SCL Affiliation;
 COMPACT_GAP = Pt(2.85)
-# 8.5pt = antes do SCL Abstract Title e do SCL Paragraph Keywords;
+# 8.5pt = antes do SCL Abstract Title e do SCL Paragraph Keywords (aqui: antes
+# do título de subseção).
 BLOCK_GAP = Pt(8.5)
-# 11.35pt = depois do SCL Paragraph Cite As.
-SECTION_GAP = Pt(11.35)
-#
-# Valores de tabelas e figuras: medianas medidas em 748 PDFs publicados de 315
-# periódicos SciELO (espaço além do normal entre duas linhas): texto ->
-# legenda/objeto 14pt (tabelas e figuras), tabela/notas -> texto 11pt,
-# figura/legenda -> texto 16,5pt.
-FRAMED_BEFORE = Pt(14)
-FRAMED_AFTER = {"table": Pt(11), "figure": Pt(16)}
+DEFAULT_SPACING = {
+    key: rule.default for key, rule in customization.SPEC["spacing"].items()
+}
+# Padrões, como Length, para quem compara (testes)
+BODY_GAP = Pt(DEFAULT_SPACING["paragraph_pt"])
+SECTION_GAP = Pt(DEFAULT_SPACING["before_section_pt"])
+FRAMED_BEFORE = Pt(DEFAULT_SPACING["before_table_pt"])
+FRAMED_AFTER = {
+    "table": Pt(DEFAULT_SPACING["after_table_pt"]),
+    "figure": Pt(DEFAULT_SPACING["after_figure_pt"]),
+}
 FRAMED = set(FRAMED_AFTER)
 # Papéis de texto denso (lista de referências, autores, afiliações, resumo,
 # cabeçalho do artigo): COMPACT_GAP entre eles.
@@ -61,29 +65,32 @@ COMPACT_ROLES = {
 TITLE_ROLES = {"abstract_title"}
 
 
-def block_gap(previous, block):
+def block_gap(previous, block, spacing=None):
     """
     Espaço mínimo entre o bloco anterior e ``block`` (None se não houver
     anterior): o título fica mais perto do texto que introduz do que do
     texto anterior, e tabelas e figuras ficam afastadas do texto.
+
+    spacing: grupo "spacing" da customização validada (None = padrões).
     """
     if previous is None:
         return None
+    spacing = spacing or DEFAULT_SPACING
     if block["type"] in FRAMED:
-        return FRAMED_BEFORE
+        return Pt(spacing[f"before_{block['type']}_pt"])
     # inclui título seguido de subtítulo
     if previous["type"] == "heading":
-        return BODY_GAP
+        return Pt(spacing["after_section_pt"])
     if previous.get("role") in TITLE_ROLES:
         return COMPACT_GAP
     if block["type"] == "heading":
-        gap = SECTION_GAP if block["level"] <= 2 else BLOCK_GAP
+        gap = Pt(spacing["before_section_pt"]) if block["level"] <= 2 else BLOCK_GAP
     elif block.get("role") in COMPACT_ROLES:
         gap = COMPACT_GAP
     else:
-        gap = BODY_GAP
+        gap = Pt(spacing["paragraph_pt"])
     if previous["type"] in FRAMED:
-        gap = max(gap, FRAMED_AFTER[previous["type"]])
+        gap = max(gap, Pt(spacing[f"after_{previous['type']}_pt"]))
     return gap
 
 
@@ -99,7 +106,7 @@ def render_blocks(state, blocks):
         state.set_full_width(block.get("layout") == SINGLE_COLUMN)
         start = len(body)
         RENDERERS[block["type"]](state, block)
-        gap = block_gap(state.previous_block, block)
+        gap = block_gap(state.previous_block, block, state.custom["spacing"])
         if gap is not None:
             _ensure_space_before(state, body, start, gap)
         state.previous_block = block
@@ -250,7 +257,7 @@ def figure(state, block):
     mark = [{"bookmark": block["anchor"]}] if block.get("anchor") else []
     if block["caption_first"] and has_content(block["caption"]):
         caption = add_caption(state, mark + block["caption"], block["caption_role"])
-        caption.paragraph_format.space_after = CAPTION_GAP
+        caption.paragraph_format.space_after = caption_gap(state)
         mark = []
     picture = _picture(
         state, block["href"], block["width"], block["height"], block.get("description") or block["alt"]
@@ -258,7 +265,7 @@ def figure(state, block):
     if picture is not None:
         add_runs(picture, mark, state)
         # sem isso valia o "depois" do Normal (10pt): legenda longe da imagem
-        picture.paragraph_format.space_after = CAPTION_GAP
+        picture.paragraph_format.space_after = caption_gap(state)
     else:
         add_runs(
             _paragraph(state, "body"),

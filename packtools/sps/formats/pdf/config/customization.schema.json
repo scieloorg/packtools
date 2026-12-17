@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Customização do PDF (packtools)",
+  "description": "Todas as chaves são opcionais; sem elas o PDF sai no padrão. Número fora da faixa vai ao limite mais próximo; valor inválido fica o padrão (aviso no log).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "page_size": {
+          "enum": [
+            "A4",
+            "Letter"
+          ],
+          "description": "Tamanho do papel."
+        },
+        "orientation": {
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "description": "Orientação da página."
+        },
+        "top_margin_pt": {
+          "type": "number",
+          "minimum": 28.35,
+          "maximum": 113.4,
+          "description": "Margem superior (1–4 cm)."
+        },
+        "bottom_margin_pt": {
+          "type": "number",
+          "minimum": 28.35,
+          "maximum": 113.4,
+          "description": "Margem inferior (1–4 cm)."
+        },
+        "left_margin_pt": {
+          "type": "number",
+          "minimum": 28.35,
+          "maximum": 113.4,
+          "description": "Margem esquerda (1–4 cm)."
+        },
+        "right_margin_pt": {
+          "type": "number",
+          "minimum": 28.35,
+          "maximum": 113.4,
+          "description": "Margem direita (1–4 cm)."
+        },
+        "header_distance_pt": {
+          "type": "number",
+          "minimum": 14.2,
+          "maximum": 56.7,
+          "description": "Distância do cabeçalho à borda (0,5–2 cm)."
+        },
+        "footer_distance_pt": {
+          "type": "number",
+          "minimum": 14.2,
+          "maximum": 56.7,
+          "description": "Distância do rodapé à borda (0,5–2 cm)."
+        },
+        "default_column_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "Colunas do corpo do texto."
+        },
+        "column_spacing_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 36,
+          "description": "Espaço entre as colunas."
+        },
+        "body_start_type": {
+          "enum": [
+            "continuous",
+            "new_page"
+          ],
+          "description": "Corpo logo abaixo dos resumos (continuous) ou em página nova (new_page)."
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "enum": [
+            "Noto Serif",
+            "Noto Sans",
+            "Liberation Serif",
+            "Liberation Sans",
+            "DejaVu Serif",
+            "DejaVu Sans"
+          ],
+          "description": "Fonte do texto: substitui a família serifada do layout (corpo, resumo, referências, autores)."
+        },
+        "headings": {
+          "enum": [
+            "Noto Serif",
+            "Noto Sans",
+            "Liberation Serif",
+            "Liberation Sans",
+            "DejaVu Serif",
+            "DejaVu Sans"
+          ],
+          "description": "Fonte dos títulos: substitui a família sem serifa do layout (títulos, afiliações, legendas, tabelas, cabeçalho e rodapé)."
+        }
+      }
+    },
+    "sizes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "body_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 12,
+          "description": "Tamanho da fonte do corpo. Os demais tamanhos do layout mudam na mesma proporção."
+        },
+        "table_cell_ratio": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.0,
+          "description": "Fonte das células e notas de tabela ÷ fonte do corpo.",
+          "default": 0.875
+        },
+        "caption_ratio": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.0,
+          "description": "Fonte das legendas ÷ fonte do corpo."
+        }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Cor dos títulos (artigo, seções, resumo, categoria). Contraste mínimo 4.5:1."
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Cor dos links. Contraste mínimo 4.5:1."
+        },
+        "rules": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Cor das réguas das tabelas. Contraste mínimo 3.0:1."
+        },
+        "table_header_fill": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Fundo das células do cabeçalho das tabelas (o texto continua preto). Contraste mínimo 4.5:1."
+        }
+      }
+    },
+    "spacing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paragraph_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12,
+          "description": "Espaço entre parágrafos do corpo.",
+          "default": 5.65
+        },
+        "paragraph_indent_pt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 28,
+          "description": "Recuo da 1ª linha dos parágrafos do corpo."
+        },
+        "before_table_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 20,
+          "description": "Do texto à legenda (ou à tabela).",
+          "default": 14
+        },
+        "after_table_pt": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 18,
+          "description": "Da tabela (ou das notas) ao texto.",
+          "default": 11
+        },
+        "before_figure_pt": {
+          "type": "number",
+          "minimum": 8,
+          "maximum": 22,
+          "description": "Do texto à figura (ou à legenda acima dela).",
+          "default": 14
+        },
+        "after_figure_pt": {
+          "type": "number",
+          "minimum": 11,
+          "maximum": 24,
+          "description": "Da figura (ou da legenda) ao texto.",
+          "default": 16
+        },
+        "caption_gap_pt": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 12,
+          "description": "Entre a legenda e a tabela ou figura.",
+          "default": 6
+        },
+        "before_section_pt": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 18,
+          "description": "Antes do título de seção.",
+          "default": 11.35
+        },
+        "after_section_pt": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 13,
+          "description": "Do título de seção (ou subseção) ao texto.",
+          "default": 5.65
+        }
+      }
+    },
+    "tables": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "enum": [
+            "horizontal",
+            "grid"
+          ],
+          "description": "Réguas: só horizontais (topo, sob o cabeçalho, base) ou grade completa.",
+          "default": "horizontal"
+        },
+        "header_rule": {
+          "type": "boolean",
+          "description": "Régua sob o cabeçalho da tabela.",
+          "default": true
+        }
+      }
+    },
+    "figures": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "caption_align": {
+          "enum": [
+            "justify",
+            "center"
+          ],
+          "description": "Alinhamento da legenda das figuras.",
+          "default": "justify"
+        }
+      }
+    },
+    "logo": {
+      "type": "object",
+      "description": "Logo do periódico: path, fallback_path, position (left, right, full_width), max_width_mm, max_height_mm, show_title. Caminhos relativos partem da pasta do JSON."
+    }
+  }
+}
