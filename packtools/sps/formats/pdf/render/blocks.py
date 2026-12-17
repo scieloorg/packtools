@@ -10,7 +10,7 @@ from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
 from packtools.sps.formats.pdf.render import accessibility, styles
 from packtools.sps.formats.pdf.render.inline import add_runs
-from packtools.sps.formats.pdf.render.table import add_caption, add_table
+from packtools.sps.formats.pdf.render.table import CAPTION_GAP, add_caption, add_table
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +27,11 @@ KEYWORDS_SPACE_AFTER = Pt(5.65)
 # Espaço mínimo entre dois blocos vizinhos (ver block_gap). Sem ele, os
 # estilos SCL deixavam blocos colados: parágrafos do resumo (0pt), título de
 # seção e o texto dele (0pt), legenda e o parágrafo de cima, texto e a borda
-# inferior da tabela. Os valores são os que o layout.docx já usa:
-# 5.65pt = depois do SCL Paragraph (ritmo do corpo);
+# inferior da tabela.
+#
+# Valores do texto: os que o layout.docx já usa.
+# 5.65pt = depois do SCL Paragraph (ritmo do corpo); também entre o título de
+# seção e o texto que ele introduz;
 BODY_GAP = Pt(5.65)
 # 2.85pt = depois do SCL Paragraph Reference / SCL Author / SCL Affiliation;
 COMPACT_GAP = Pt(2.85)
@@ -36,8 +39,14 @@ COMPACT_GAP = Pt(2.85)
 BLOCK_GAP = Pt(8.5)
 # 11.35pt = depois do SCL Paragraph Cite As.
 SECTION_GAP = Pt(11.35)
-# Tabela e figura: BLOCK_GAP antes e depois.
-FRAMED = {"table", "figure"}
+#
+# Valores de tabelas e figuras: medianas medidas em 748 PDFs publicados de 315
+# periódicos SciELO (espaço além do normal entre duas linhas): texto ->
+# legenda/objeto 14pt (tabelas e figuras), tabela/notas -> texto 11pt,
+# figura/legenda -> texto 16,5pt.
+FRAMED_BEFORE = Pt(14)
+FRAMED_AFTER = {"table": Pt(11), "figure": Pt(16)}
+FRAMED = set(FRAMED_AFTER)
 # Papéis de texto denso (lista de referências, autores, afiliações, resumo,
 # cabeçalho do artigo): COMPACT_GAP entre eles.
 COMPACT_ROLES = {
@@ -48,7 +57,7 @@ COMPACT_ROLES = {
     "article_category",
     "article_title",
 }
-# Títulos que ficam a COMPACT_GAP do bloco que introduzem.
+# Títulos de resumo: ficam a COMPACT_GAP do resumo que introduzem.
 TITLE_ROLES = {"abstract_title"}
 
 
@@ -61,17 +70,21 @@ def block_gap(previous, block):
     if previous is None:
         return None
     if block["type"] in FRAMED:
-        return BLOCK_GAP
-    # inclui título seguido de subtítulo: o subtítulo fica junto do título
-    if previous["type"] == "heading" or previous.get("role") in TITLE_ROLES:
+        return FRAMED_BEFORE
+    # inclui título seguido de subtítulo
+    if previous["type"] == "heading":
+        return BODY_GAP
+    if previous.get("role") in TITLE_ROLES:
         return COMPACT_GAP
     if block["type"] == "heading":
-        return SECTION_GAP if block["level"] <= 2 else BLOCK_GAP
+        gap = SECTION_GAP if block["level"] <= 2 else BLOCK_GAP
+    elif block.get("role") in COMPACT_ROLES:
+        gap = COMPACT_GAP
+    else:
+        gap = BODY_GAP
     if previous["type"] in FRAMED:
-        return BLOCK_GAP
-    if block.get("role") in COMPACT_ROLES:
-        return COMPACT_GAP
-    return BODY_GAP
+        gap = max(gap, FRAMED_AFTER[previous["type"]])
+    return gap
 
 
 def render_blocks(state, blocks):
@@ -236,13 +249,16 @@ def figure(state, block):
     # alvo de <xref ref-type="fig">: a marca vai no parágrafo da imagem
     mark = [{"bookmark": block["anchor"]}] if block.get("anchor") else []
     if block["caption_first"] and has_content(block["caption"]):
-        add_caption(state, mark + block["caption"], block["caption_role"])
+        caption = add_caption(state, mark + block["caption"], block["caption_role"])
+        caption.paragraph_format.space_after = CAPTION_GAP
         mark = []
     picture = _picture(
         state, block["href"], block["width"], block["height"], block.get("description") or block["alt"]
     )
     if picture is not None:
         add_runs(picture, mark, state)
+        # sem isso valia o "depois" do Normal (10pt): legenda longe da imagem
+        picture.paragraph_format.space_after = CAPTION_GAP
     else:
         add_runs(
             _paragraph(state, "body"),
