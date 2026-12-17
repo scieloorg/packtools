@@ -18,6 +18,7 @@ from docx.shared import Pt
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
 from packtools.sps.formats.pdf.extract.table import holes
+from packtools.sps.formats.pdf.render import accessibility
 from packtools.sps.formats.pdf.render import styles
 from packtools.sps.formats.pdf.render.inline import add_runs
 
@@ -132,6 +133,7 @@ def _add_grid(state, grid, single, floating):
         _set_mark_size(docx_cell.paragraphs[0], CELL_FONT_SIZE)
 
     _set_row_heights(table, grid)
+    accessibility.mark_header_rows(table, accessibility.header_row_count(grid))
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     if styles.get(state.doc, "Table Grid") is not None:
         table.style = "Table Grid"

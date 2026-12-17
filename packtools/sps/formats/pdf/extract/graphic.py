@@ -8,7 +8,7 @@ import re
 
 from packtools.sps.formats.pdf.extract.inline import plain_text
 from packtools.sps.formats.pdf.extract.registry import block_handler, inline_handler
-from packtools.sps.formats.pdf.extract.runs import href, tag
+from packtools.sps.formats.pdf.extract.runs import href, runs_text, tag
 
 # Herdado do old_pdf: content-type "scielo-267x140" marca a miniatura; a versão
 # specific-use="scielo-web" é a de maior resolução publicada no site.
@@ -31,9 +31,12 @@ def handle_inline(node, fmt):
     Retorna
     -------
     list of dict
-        Run de imagem, com o texto alternativo (ou o endereço) como reserva.
+        Run de imagem: ``alt`` é o texto impresso se a imagem faltar (o
+        endereço, na falta de descrição); ``description``, o texto
+        alternativo no PDF (vazio sem ``<alt-text>``/``@alt``: o nome do
+        arquivo não descreve a imagem).
     """
-    return [{"image": href(node), "alt": alt_text(node)}]
+    return [{"image": href(node), "alt": alt_text(node), "description": description(node)}]
 
 
 @block_handler("graphic")
@@ -58,7 +61,12 @@ def handle_block(node, ctx):
 
 def alt_text(node):
     """Texto alternativo da imagem: ``<alt-text>``, atributo ``alt`` ou, na falta, o endereço."""
-    return plain_text(node.find("alt-text")) or node.get("alt") or href(node)
+    return description(node) or href(node)
+
+
+def description(node):
+    """Descrição da imagem para o leitor de tela: ``<alt-text>`` ou atributo ``alt``; vazio sem eles."""
+    return plain_text(node.find("alt-text")) or node.get("alt") or ""
 
 
 def best(candidates):
@@ -151,6 +159,8 @@ def figure_block(owner, graphic, caption, caption_role="figure_caption", caption
         "id": owner.get("id"),
         "href": href(graphic),
         "alt": alt_text(graphic),
+        # texto alternativo da imagem no PDF: sem <alt-text>, a legenda
+        "description": description(graphic) or runs_text(caption),
         "caption": caption,
         "caption_role": caption_role,
         "caption_first": caption_first,

@@ -31,14 +31,17 @@ def abstract_blocks(node, lang, kwd_group=None):
     list of dict
         Título do resumo (papel ``abstract_title``), o conteúdo (papel
         ``abstract``; em resumo estruturado, cada subseção vira "Título:
-        texto") e as palavras-chave.
+        texto") e as palavras-chave, cada bloco com o ``lang`` do resumo.
     """
     title = node.find("title")
     # título com a formatação do XML (itálico de nome científico etc.)
     heading = styled_paragraph(normalize(inlines(title)), "abstract_title") if title is not None else []
     ctx = context(role="abstract", inline_titles=True, lang=lang)
     body = flow(node, ctx, skip=[title] if title is not None else ())
-    return heading + body + keywords_block(kwd_group)
+    # o idioma de cada bloco permite ao leitor de tela pronunciar o resumo
+    # em outro idioma (ver render.accessibility.set_language)
+    blocks = heading + body + keywords_block(kwd_group)
+    return [dict(block, lang=lang) for block in blocks] if lang else blocks
 
 
 def abstracts_blocks(abstracts, kwd_groups):

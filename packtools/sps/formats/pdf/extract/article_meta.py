@@ -6,6 +6,7 @@ from packtools.sps.formats.pdf.extract import citation, nodes
 from packtools.sps.formats.pdf.extract.abstract import abstracts_blocks
 from packtools.sps.formats.pdf.extract.contrib_group import (
     aff_blocks,
+    author_names,
     author_notes_blocks,
     authors_block,
 )
@@ -50,8 +51,10 @@ def extract_meta(view, citation_style="vancouver"):
         Chaves: ``lang``, ``journal_title``, ``abbrev_journal_title``,
         ``doi``, ``article_type``, ``category``, ``title_text``,
         ``volume``, ``issue``, ``fpage``, ``lpage``, ``elocation_id``,
-        ``year``, ``location_label`` e ``cite_as``. Todos os valores são
-        texto (vazio quando ausente).
+        ``year``, ``location_label``, ``cite_as``, ``authors`` (nomes
+        separados por "; ") e ``keywords``. Todos os valores são texto
+        (vazio quando ausente), exceto ``keywords``: lista das palavras-chave
+        do idioma do documento.
     """
     root, meta = view["root"], view["meta"]
     journal = root.find("front/journal-meta")
@@ -72,6 +75,8 @@ def extract_meta(view, citation_style="vancouver"):
         "lpage": plain_text(nodes.find(meta, "lpage")),
         "elocation_id": plain_text(nodes.find(meta, "elocation-id")),
         "year": plain_text(pub_date.find("year")) if pub_date is not None else "",
+        "authors": "; ".join(author_names(meta)),
+        "keywords": _keywords(view),
     }
     # Herdado do old_pdf: artigo de publicação contínua não tem fpage/lpage, e
     # sim elocation-id, que ocupa o mesmo lugar no rodapé e na citação.
@@ -83,6 +88,17 @@ def extract_meta(view, citation_style="vancouver"):
         data, meta, citation_style
     )
     return data
+
+
+def _keywords(view):
+    """Palavras-chave do idioma do documento (ou, sem elas, do primeiro grupo)."""
+    groups = view["kwd_groups"]
+    group = next((node for node, lang in groups if lang == view["lang"]), None)
+    if group is None and groups:
+        group = groups[0][0]
+    if group is None:
+        return []
+    return [text for kwd in group.iter("kwd") if (text := plain_text(kwd))]
 
 
 def front_blocks(view, meta_data, cite_note):

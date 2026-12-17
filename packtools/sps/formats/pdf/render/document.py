@@ -7,6 +7,7 @@ from docx.enum.section import WD_SECTION
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from packtools.sps.formats.pdf.layout import page as page_layout
+from packtools.sps.formats.pdf.render import accessibility
 from packtools.sps.formats.pdf.render import front as front_render
 from packtools.sps.formats.pdf.render.blocks import render_blocks
 from packtools.sps.formats.pdf.render.styles import copy_styles
@@ -53,13 +54,13 @@ class State:
             set_columns(section, self.page["column_count"], self.page["column_spacing"])
         self.full_width = full_width
 
-    def add_inline_image(self, run, href, ceiling=None):
+    def add_inline_image(self, run, href, ceiling=None, alt=None):
         """
         Insere imagem inline no run (largura natural limitada à coluna); False
         se não houver arquivo ou se a inserção falhar (registrada em log).
 
         ``ceiling`` (EMU) troca o limite da coluna por outro, como a
-        largura da célula de tabela.
+        largura da célula de tabela; ``alt`` é o texto alternativo.
 
         Exceção à regra de que as medidas chegam prontas do layout: uma
         imagem inline é um run dentro de um parágrafo (ou de uma célula),
@@ -75,7 +76,7 @@ class State:
             ceiling or page_layout.column_width(self.page),
         )
         try:
-            run.add_picture(path, width=width)
+            accessibility.set_alt_text(run.add_picture(path, width=width), alt)
         except Exception as exc:
             logger.warning(
                 "imagem %s não inserida no DOCX; renderiza o texto alternativo (%s: %s)",
@@ -103,6 +104,7 @@ def render(article, page, assets, base_layout=None, logo_spec=None):
     """
     state = State(new_document(base_layout), page, assets)
     meta = article["meta"]
+    accessibility.set_document_properties(state.doc, meta)
 
     state.locked = True  # capa em coluna única
     front_render.render_front(state, meta, article["front"], logo_spec)

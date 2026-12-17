@@ -50,6 +50,28 @@ def contrib_name(contrib):
     return ""
 
 
+def author_names(meta):
+    """
+    Nomes dos autores, para os metadados do documento.
+
+    Parâmetros
+    ----------
+    meta : list of lxml.etree._Element
+        Filhos do article-meta (ver languages.py).
+
+    Retorna
+    -------
+    list of str
+        Nome de cada ``<contrib>`` com nome e ``contrib-type`` "author" (ou
+        sem tipo), na ordem do documento.
+    """
+    return [
+        name
+        for contrib in nodes.iter_all(meta, "contrib")
+        if contrib.get("contrib-type", "author") == "author" and (name := contrib_name(contrib))
+    ]
+
+
 def marks(contrib, aff_labels):
     """
     Marcas sobrescritas de um autor.
