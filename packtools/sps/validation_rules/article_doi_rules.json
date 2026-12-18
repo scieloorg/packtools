@@ -1,12 +1,62 @@
 {
     "article_doi_rules": {
-        "error_level": "CRITICAL",
-        "translation_doi_presence_error_level": "WARNING",
-        "format_error_level": "CRITICAL",
-        "registered_doi_error_level": "CRITICAL",
-        "unchecked_registered_doi_error_level": "IGNORED",
-        "unique_error_level": "CRITICAL",
-        "translation_doi_error_level": "CRITICAL",
+        "doi_presence": {
+            "error_level": "CRITICAL",
+            "legacy_key": "error_level",
+            "guide": "The DOI is mandatory for every document. It is the persistent identifier that lets the document be found, cited and counted. Without a DOI, the document is not registered with a DOI registration agency (Crossref or another agency recognized by the International DOI Foundation) and the citations it receives are not linked to it, which reduces the journal's visibility and indicators.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.9.2", "5.2.10.1"]}
+            ]
+        },
+        "format": {
+            "error_level": "CRITICAL",
+            "guide": "The SPS restricts the DOI suffix to unaccented letters, digits and a few punctuation characters (see the expected format in the message). Accented letters, spaces and other characters may prevent the DOI from being registered or resolved: the link does not work and the document has no permanent address.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.9.2"]}
+            ]
+        },
+        "unique": {
+            "error_level": "CRITICAL",
+            "guide": "Each document and each language version must have its own DOI. A repeated DOI makes two documents compete for the same record at the DOI registration agency: one of them becomes unreachable through the DOI, and citations and metrics are credited to the wrong document.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.5", "5.2.9.2"]}
+            ]
+        },
+        "translation_doi_presence": {
+            "error_level": "WARNING",
+            "guide": "The SciELO Brasil Criteria treat the language versions of a document as distinct objects, each with its own DOI. Without the translation's DOI in <sub-article>, that version is neither registered nor citable on its own, and its use is not counted.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.5", "5.2.9.2"]}
+            ]
+        },
+        "translation_doi": {
+            "error_level": "CRITICAL",
+            "guide": "Each version of the article, including the original and the translations, must have a distinct DOI. When two versions share a DOI, the DOI registration agency cannot tell them apart, and one of them loses its own record.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.5", "5.2.9.2"]}
+            ]
+        },
+        "registered_doi": {
+            "error_level": "CRITICAL",
+            "guide": "The DOI must not belong to another document. The DOI of a new article is usually not registered yet, and that is expected; but if the DOI is already registered, its metadata (title and authors) must be this document's. A DOI already assigned to another work sends readers to other content and mixes up the citations of different works.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.9.2"]}
+            ]
+        },
+        "unchecked_registered_doi": {
+            "error_level": "IGNORED",
+            "guide": "It was not possible to check whether the DOI is already registered for another document. The DOI of a new article is usually not registered yet, and that is expected. Check manually (for example, at https://doi.org) that the DOI is not used by another work: a DOI repeated across works sends readers to the wrong document and mixes up citations.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<article-id>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.9.2"]}
+            ]
+        },
         "doi_api_get": null,
         "skip_doi_check": true
     }

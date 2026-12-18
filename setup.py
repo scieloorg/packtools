@@ -14,10 +14,15 @@ if sys.version_info[0:2] < (3, 11):
 
 
 LOCALE_DIR = Path(__file__).resolve().parent / "packtools" / "sps" / "locale"
+# textos de "guide" das validações (domínio packtools_sps_guide)
+GUIDE_LOCALE_DIR = (
+    Path(__file__).resolve().parent / "packtools" / "sps" / "validation_guide" / "locale"
+)
 
 
 def compile_sps_i18n_catalogs():
-    """Compila packtools/sps/locale/*/LC_MESSAGES/*.po para .mo.
+    """Compila packtools/sps/locale/*/LC_MESSAGES/*.po e
+    packtools/sps/validation_guide/locale/*/LC_MESSAGES/*.po para .mo.
 
     MANIFEST.in so inclui *.mo (nao *.po) na distribuicao, entao sem esse
     passo os catalogos ficam de fora do sdist/wheel e
@@ -27,7 +32,11 @@ def compile_sps_i18n_catalogs():
     from babel.messages.mofile import write_mo
     from babel.messages.pofile import read_po
 
-    for po_path in sorted(LOCALE_DIR.glob("*/LC_MESSAGES/*.po")):
+    po_paths = [
+        *LOCALE_DIR.glob("*/LC_MESSAGES/*.po"),
+        *GUIDE_LOCALE_DIR.glob("*/LC_MESSAGES/*.po"),
+    ]
+    for po_path in sorted(po_paths):
         with po_path.open("rb") as po_file:
             catalog = read_po(po_file)
         mo_path = po_path.with_suffix(".mo")

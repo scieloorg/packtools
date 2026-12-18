@@ -3316,18 +3316,18 @@ msgstr "Verifique se \"{doi}\" é o DOI deste documento. Se for, o registro do D
 
 #: packtools/sps/validation/article_doi.py
 #, python-brace-format
-msgid "It was not possible to check whether the DOI \"{doi}\" of {element} is registered"
-msgstr "Não foi possível verificar se o DOI \"{doi}\" de {element} está registrado"
+msgid "It was not possible to check whether the DOI \"{doi}\" of {element} is already registered for another document"
+msgstr "Não foi possível verificar se o DOI \"{doi}\" de {element} já está registrado para outro documento"
 
 #: packtools/sps/validation/article_doi.py
 #, python-brace-format
-msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to \"{title}\""
-msgstr "Verifique em https://doi.org/{doi} se o DOI existe e pertence a \"{title}\""
+msgid "Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to \"{title}\""
+msgstr "Verifique em https://doi.org/{doi} se o DOI não é usado por outro trabalho. O DOI de um artigo inédito pode ainda não estar registrado; se estiver, deve pertencer a \"{title}\""
 
 #: packtools/sps/validation/article_doi.py
 #, python-brace-format
-msgid "Check at https://doi.org/{doi} that the DOI exists and belongs to this document"
-msgstr "Verifique em https://doi.org/{doi} se o DOI existe e pertence a este documento"
+msgid "Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to this document"
+msgstr "Verifique em https://doi.org/{doi} se o DOI não é usado por outro trabalho. O DOI de um artigo inédito pode ainda não estar registrado; se estiver, deve pertencer a este documento"
 
 #: packtools/sps/validation/front_articlemeta_issue.py
 #, python-brace-format

@@ -1,15 +1,85 @@
 {
     "permissions_rules": {
-        "permissions_presence_error_level": "CRITICAL",
-        "permissions_uniqueness_error_level": "CRITICAL",
-        "license_presence_error_level": "CRITICAL",
-        "license_type_error_level": "CRITICAL",
-        "xlink_href_presence_error_level": "CRITICAL",
-        "xml_lang_presence_error_level": "CRITICAL",
-        "license_p_presence_error_level": "CRITICAL",
-        "license_url_error_level": "ERROR",
-        "lang_link_consistency_error_level": "CRITICAL",
-        "copyright_structure_error_level": "ERROR",
+        "permissions_presence": {
+            "error_level": "CRITICAL",
+            "guide": "Without <permissions>, the document does not state the conditions under which it may be read, copied and reused. The SciELO Brasil Criteria require every document to be published in open access under a CC-BY license. Without this statement, the document fails that requirement, and readers and services (repositories, text mining, Crossref) have no legal basis to reuse it.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3", "5.2.10.1"]}
+            ]
+        },
+        "permissions_uniqueness": {
+            "error_level": "CRITICAL",
+            "guide": "The document must have a single <permissions>. With more than one, the terms of use become ambiguous: systems that read the license may pick the wrong one and display or export terms different from those agreed with the authors.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3"]}
+            ]
+        },
+        "license_presence": {
+            "error_level": "CRITICAL",
+            "guide": "The Creative Commons license in <license> is mandatory. It is what makes the document truly open access, as the SciELO Brasil Criteria require. Without it, the document cannot be recognized as open access by DOAJ or by indexes, and the journal fails one of the open science conformities.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3", "5.2.9.1", "5.2.10.1"]}
+            ]
+        },
+        "license_type": {
+            "error_level": "CRITICAL",
+            "guide": "@license-type=\"open-access\" is what lets machines recognize the document as open access. With another value, aggregators and indexes may treat the document as restricted and stop displaying or recommending it.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3", "5.2.10.1"]}
+            ]
+        },
+        "xlink_href_presence": {
+            "error_level": "CRITICAL",
+            "guide": "The @xlink:href of <license> is the official address of the license. It is how systems identify which license applies (for example, CC-BY 4.0). Without the link, the license exists only as text that machines cannot interpret, and the document loses its open access mark in services that reuse metadata.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.10.1"]}
+            ]
+        },
+        "xml_lang_presence": {
+            "error_level": "CRITICAL",
+            "guide": "The @xml:lang of <license> states the language of the license text, which must be the document's language or English. Without it, the website cannot show the right license for each language version of a multilingual document.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.5"]}
+            ]
+        },
+        "license_p_presence": {
+            "error_level": "CRITICAL",
+            "guide": "<license-p> holds the license text as it appears in the PDF (or the standard English text if the PDF only shows the CC-BY logo). Without it, HTML readers do not see the license statement that is in the PDF, and the two versions of the document differ.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3"]}
+            ]
+        },
+        "license_url": {
+            "error_level": "ERROR",
+            "guide": "The license link must be the official Creative Commons 4.0 link. A wrong or nonstandard link points to another license, to a missing page or to a version that is not accepted, leaving uncertain the rights of anyone who wants to reuse the document.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3"]}
+            ]
+        },
+        "lang_link_consistency": {
+            "error_level": "CRITICAL",
+            "guide": "The license link must match the language in @xml:lang (deed.pt, deed.en or deed.es). If it does not, readers are sent to the legal text in a language other than the one declared.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["5.2.5"]}
+            ]
+        },
+        "copyright_structure": {
+            "error_level": "ERROR",
+            "guide": "When the PDF has a copyright statement, it must be tagged in <copyright-statement>, with <copyright-year> and <copyright-holder> when present. This records who holds the copyright (the Criteria ask that it be the authors). Without this tagging, the information is lost from the HTML and the metadata.",
+            "sources": [
+                {"name": "sps", "version": "1.10", "reference": ["<permissions>"]},
+                {"name": "criteria", "version": "2024-09", "reference": ["2.3"]}
+            ]
+        },
         "expected_license_type": "open-access",
         "valid_license_url_patterns": [
             "https://creativecommons.org/licenses/{code}/4.0/",

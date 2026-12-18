@@ -4,12 +4,13 @@ import re
 import unittest
 from contextvars import Context
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from babel.messages.pofile import read_po
 from lxml import etree
 
 from packtools.sps import i18n
+from packtools.sps.validation_guide import rendering as validation_guide
 from packtools.sps.validation.journal_meta import XMLJournalMetaValidation
 from packtools.sps.validation.permissions import validate_license_code_is_checked_against_journal
 from packtools.sps.validation.funding_group import FundingGroupValidation
@@ -143,11 +144,23 @@ class I18nTest(unittest.TestCase):
                 context.run(i18n._, "Message"),
             )
 
-        load_translation.assert_called_once_with(
-            i18n.DOMAIN,
-            localedir=str(i18n.LOCALE_DIR),
-            languages=["pt_BR"],
-            fallback=True,
+        # mensagens e textos de "guide", cada um no seu domínio
+        self.assertEqual(
+            [
+                call(
+                    i18n.DOMAIN,
+                    localedir=str(i18n.LOCALE_DIR),
+                    languages=["pt_BR"],
+                    fallback=True,
+                ),
+                call(
+                    validation_guide.DOMAIN,
+                    localedir=str(validation_guide.LOCALE_DIR),
+                    languages=["pt_BR"],
+                    fallback=True,
+                ),
+            ],
+            load_translation.call_args_list,
         )
 
     def test_set_locale_defaults_to_english_with_catalog_fallback(self):

@@ -19,10 +19,15 @@ Todo resultado tem as chaves:
 - ``expected_value``, ``got_value``: o valor esperado e o encontrado;
 - ``message``: o problema, começando pela linha do XML, e ``advice``: como
   corrigir (``None`` nos resultados ``OK``). Já vêm formatados no idioma
-  ativo (``packtools.sps.i18n.set_locale``; inglês se nenhum foi escolhido).
+  ativo (``packtools.sps.i18n.set_locale``; inglês se nenhum foi escolhido);
+- ``guide``: por que a regra importa e o que se perde quando ela é
+  descumprida, com as fontes (SPS, Critérios SciELO), no idioma ativo.
+  ``None`` nos resultados ``OK`` e nas regras ainda sem texto (ver
+  ``packtools.sps.validation_guide.rendering``).
 """
 
 from packtools.sps import i18n
+from packtools.sps.validation_guide import rendering as validation_guide
 from packtools.sps.validation.utils import _normalize_message_value
 from packtools.sps.validation.xml_node import context, location
 
@@ -93,6 +98,7 @@ def result(
     expected=None,
     obtained=None,
     related=None,
+    rule=None,
 ):
     """
     Monta o resultado da validação de ``node``.
@@ -108,6 +114,12 @@ def result(
     related : list of lxml.etree._Element
         Outros nós envolvidos no problema (o ``@id`` repetido, o destino de
         um ``<xref>``, o original de uma tradução...).
+    rule : tuple
+        A regra do nível usado, para o texto de ``guide``:
+        ``(grupo, regra)`` ou ``(grupo, regra, chave)``, como em
+        ``validation_guide.rendering.guide`` (ex.: ``("permissions", "license_presence")``
+        para ``permissions_rules.license_presence`` de
+        ``permissions_rules.json``).
     """
     where = location(node)
     params = {
@@ -131,6 +143,7 @@ def result(
     else:
         message = _text(problem, params, LINE)
         advice_text = _text(advice, params)
+    guide = None if is_valid or not rule else validation_guide.guide(*rule)
 
     return {
         "title": title,
@@ -144,6 +157,7 @@ def result(
         "got_value": obtained,
         "message": message,
         "advice": advice_text,
+        "guide": guide,
         **where,
         "related": [location(other) for other in related or [] if other is not None],
     }

@@ -1,5 +1,6 @@
 from packtools.sps.validation import xml_validations
 from packtools.sps.validation.xml_validator_rules import (
+    flatten_rules,
     get_default_rules,
     unreported_error_levels,
 )
@@ -64,7 +65,8 @@ def validate_xml_content(xmltree, rules):
     devolve esses níveis.
     """
     params = get_default_rules()
-    params.update(rules or {})
+    # regras do app podem vir no formato dos *_rules.json (com guide)
+    params.update(flatten_rules(rules))
     unreported = unreported_error_levels(params)
     for result in _validate_xml_content(xmltree, params):
         yield {**result, "items": reported(result["items"], unreported)}

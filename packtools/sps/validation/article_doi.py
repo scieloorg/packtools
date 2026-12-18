@@ -16,6 +16,7 @@ import re
 from packtools.sps.validation import checks
 from packtools.sps.validation.result import N_, result
 from packtools.sps.validation.utils import check_doi_is_registered
+from packtools.sps.validation_guide.rendering import guide
 from packtools.sps.validation.xml_node import (
     documents,
     is_translation,
@@ -82,8 +83,10 @@ def validate_document_has_doi(document, meta, rules):
         return None
     if is_translation(document):
         error_level = rules["translation_doi_presence_error_level"]
+        rule = ("article_doi", "translation_doi_presence")
     else:
         error_level = rules["error_level"]
+        rule = ("article_doi", "doi_presence")
     nodes = [node for node in doi_nodes(meta) if node_text(node)]
     return result(
         nodes[0] if nodes else meta,
@@ -93,6 +96,7 @@ def validate_document_has_doi(document, meta, rules):
         validation_type="exist",
         is_valid=bool(nodes),
         error_level=error_level,
+        rule=rule,
         expected='<article-id pub-id-type="doi">',
         obtained=node_text(nodes[0]) if nodes else None,
         problem=N_('{element} does not have the DOI (<article-id pub-id-type="doi">)'),
@@ -110,6 +114,7 @@ def validate_doi_format(node, rules):
         expected_format="10.XXXX/suffix (suffix with only letters, digits and - . _ ; : ( ) /)",
         example="10.1590/0103-5053.20140192",
         title="DOI format",
+        rule=("article_doi", "format"),
     )
 
 
@@ -119,10 +124,17 @@ def validate_doi_is_unique(nodes, rules):
     ``translation_doi_error_level`` quando o nó está numa tradução.
     """
     for response in checks.unique(
-        nodes, node_text, rules["unique_error_level"], label="DOI", title="unique DOI"
+        nodes,
+        node_text,
+        rules["unique_error_level"],
+        label="DOI",
+        title="unique DOI",
+        rule=("article_doi", "unique"),
     ):
         if response["parent_article_type"] == "translation":
             response["response"] = rules["translation_doi_error_level"]
+            if response["guide"]:
+                response["guide"] = guide("article_doi", "translation_doi")
         yield response
 
 
@@ -177,6 +189,7 @@ def validate_doi_is_registered(node, data, get_data, rules):
             validation_type="registered",
             is_valid=bool(response.get("valid")),
             error_level=rules["registered_doi_error_level"],
+            rule=("article_doi", "registered_doi"),
             expected=f"DOI registered for {data['article_title']}",
             obtained=data["value"],
             problem=N_('The DOI "{doi}" of {element} is registered for another document: "{registered_title}" ({registered_authors})'),
@@ -195,13 +208,14 @@ def validate_doi_is_registered(node, data, get_data, rules):
         validation_type="registered",
         is_valid=False,
         error_level=rules["unchecked_registered_doi_error_level"],
+        rule=("article_doi", "unchecked_registered_doi"),
         expected=f"DOI registered for {data['article_title']}",
         obtained=data["value"],
-        problem=N_('It was not possible to check whether the DOI "{doi}" of {element} is registered'),
+        problem=N_('It was not possible to check whether the DOI "{doi}" of {element} is already registered for another document'),
         advice=(
-            N_('Check at https://doi.org/{doi} that the DOI exists and belongs to "{title}"')
+            N_('Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to "{title}"')
             if data["article_title"]
-            else N_("Check at https://doi.org/{doi} that the DOI exists and belongs to this document")
+            else N_("Check at https://doi.org/{doi} that the DOI is not used by another work. The DOI of a new article may not be registered yet; if it is, it must belong to this document")
         ),
         params=params,
     )
