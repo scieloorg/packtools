@@ -1,7 +1,7 @@
 from packtools.sps.models.article_contribs import Contrib
 from packtools.sps.models.article_titles import ArticleTitles
 from packtools.sps.models.journal_meta import Title
-from packtools.sps.models.dates import XMLDates
+from packtools.sps.models.dates import ArticleDates
 from packtools.sps.models.article_doi_with_lang import DoiWithLang
 from packtools.sps.models.aff import Affiliation
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
@@ -57,8 +57,8 @@ class Work:
 
     @property
     def pub_date(self):
-        dates = XMLDates(self.xml_tree)
-        pub_date_data = dates.epub_date or dates.collection_date
+        dates = ArticleDates(self.xml_tree)
+        pub_date_data = dates.article_date or dates.collection_date
 
         if not pub_date_data or not pub_date_data.get("year"):
             return None

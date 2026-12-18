@@ -45,6 +45,10 @@ class DateValidation:
         self.params.update(params or {})
         self.params["limit_date"] = self.params["limit_date"] or get_future_date(datetime.now().isoformat()[:10], 60)
 
+    @property
+    def parts(self):
+        return {k: self.date_data.get(k) for k in ("year", "season", "month", "day")}
+
     def _get_default_params(self):
         """Return default parameters for date validation."""
         return {
@@ -140,7 +144,7 @@ class DateValidation:
                 yield from self.validate_day_format()
 
         except (ValueError, TypeError) as e:
-            parts = self.date_data.get("parts")
+            parts = self.parts
             yield build_response(
                 title="valid date",
                 parent=self.params["parent"],
@@ -163,7 +167,7 @@ class DateValidation:
 
     def validate_complete_date(self):
         formatted_date = self.date_data["display"]
-        parts = self.date_data.get("parts")
+        parts = self.parts
         date_type = self.date_type
 
         if self.date_data["is_complete"]:
@@ -234,12 +238,7 @@ class FulltextDatesValidation:
         """
         self.fulltext = FulltextDates(node)
 
-        # FIX: usar history_dates_list (cached_property que retorna lista) em vez de
-        # list(history_dates), que esgota o generator armazenado em @cached_property.
-        # Esgotar o generator via list() faz com que history_dates_dict, ordered_events e
-        # date_types_ordered_by_date recebam o generator já vazio, resultando em [] para
-        # todos os acessos subsequentes, mesmo quando o artigo possui datas de histórico.
-        self.history_dates = self.fulltext.history_dates_list
+        self.history_dates = self.fulltext.history_dates
 
         # Initialize default params and update with provided params
         self.params = self._get_default_params()
@@ -360,12 +359,12 @@ class FulltextDatesValidation:
 
     def validate_translations(self):
         for item in self.fulltext.translations:
-            validator = FulltextDatesValidation(item.node, self.params)
+            validator = FulltextDatesValidation(item, self.params)
             yield from validator.validate()
 
     def validate_not_translations(self):
         for item in self.fulltext.not_translations:
-            validator = FulltextDatesValidation(item.node, self.params)
+            validator = FulltextDatesValidation(item, self.params)
             yield from validator.validate()
 
     def validate_pub_date_pub_presence(self):
@@ -374,7 +373,7 @@ class FulltextDatesValidation:
         """
         if self.fulltext.tag != "article":
             return
-        is_valid = self.fulltext.epub_date is not None
+        is_valid = self.fulltext.article_date is not None
         yield build_response(
             title="pub-date pub presence",
             parent=self.params["parent"],
@@ -416,7 +415,7 @@ class FulltextDatesValidation:
 
     def validate_publication_format(self):
         """Rule 3: Validate that all pub-date elements have publication-format='electronic'."""
-        for date_obj in self.fulltext.all_pub_date_nodes:
+        for date_obj in self.fulltext.pub_date_models:
             pub_format = date_obj.publication_format
             is_valid = pub_format == "electronic"
             yield build_response(
@@ -505,9 +504,9 @@ class FulltextDatesValidation:
 
     def validate_pub_date_uniqueness(self):
         """Rule 7: Validate exactly one pub-date per date-type."""
-        nodes_by_type = self.fulltext.pub_date_nodes_by_type
+        types = [item.type for item in self.fulltext.pub_date_models]
         for date_type in ("pub", "collection"):
-            count = len(nodes_by_type.get(date_type, []))
+            count = types.count(date_type)
             is_valid = count <= 1
             yield build_response(
                 title=f"pub-date {date_type} uniqueness",
@@ -607,7 +606,7 @@ class FulltextDatesValidation:
                 "pub_date": pub_date.isoformat(),
                 "limit": limit.isoformat(),
             },
-            data=self.fulltext.epub_date,
+            data=self.fulltext.article_date,
             error_level=self.params["pub_date_future_error_level"],
         )
 
@@ -649,7 +648,7 @@ class FulltextDatesValidation:
                 "tolerance_months": tolerance_months,
                 "collection_year": collection_year,
             },
-            data=self.fulltext.epub_date,
+            data=self.fulltext.article_date,
             error_level=self.params["pub_date_past_collection_error_level"],
         )
 
@@ -669,7 +668,7 @@ class FulltextDatesValidation:
 
     def validate_history_dates(self):
         """Validate each history date."""
-        for history_date in self.fulltext.history_dates_list:
+        for history_date in self.fulltext.history_dates:
             validator = DateValidation(history_date, self.params)
             yield from validator.validate_date()
             yield from validator.validate_complete_date()
