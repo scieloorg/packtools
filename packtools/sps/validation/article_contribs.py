@@ -698,8 +698,7 @@ class CollabListValidation:
         }
 
     def validate(self):
-        for contrib_group in self.text_contribs.contrib_groups:
-            contrib_group_data = contrib_group.data
+        for contrib_group_data in self.text_contribs.contrib_groups:
 
             expected_type = None
             if contrib_group_data["has_collab"]:
@@ -781,14 +780,14 @@ class CollabGroupValidation:
         # Encontra contrib-group com content-type="collab-list"
         collab_list_groups = [
             cg for cg in self.text_contribs.contrib_groups
-            if cg.data.get("type") == "collab-list"
+            if cg.get("type") == "collab-list"
         ]
 
         if not collab_list_groups:
             return
 
         for contrib_group in collab_list_groups:
-            for contrib_data in contrib_group.data.get("contribs", []):
+            for contrib_data in contrib_group.get("contribs", []):
                 # Valida nome
                 if not contrib_data.get("contrib_name"):
                     advice = "All members of collaboration group must have name <name> in <contrib-group content-type='collab-list'>"

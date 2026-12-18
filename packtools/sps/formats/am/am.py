@@ -155,15 +155,14 @@ def get_affs(xml_tree):
     """
     Extrai e estrutura os dados das afiliações no formato ArticleMeta.
     """
-    affiliations = aff.Affiliation(xml_tree).affiliation_list
-
     list_full_affs = []
     list_short_affs = []
     list_original_affs = []
 
-    for item in affiliations:
-        if item.get("parent") != "article":
-            continue
+    for node in article_and_subarticles.Fulltext(xml_tree.find(".")).content_nodes("aff"):
+        item = aff.aff_data(node)
+        item["normalized"] = node.findtext('institution[@content-type="normalized"]')
+        item["original_affiliation_text"] = aff.extract_node_text_cleaned(node)
 
         # v70: afiliação detalhada
         fields_full_affs = [
