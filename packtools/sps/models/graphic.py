@@ -5,28 +5,18 @@ from packtools.sps.models.visual_resource_base import (
 
 
 class Graphic(VisualResourceBase):
-    pass
+    """<graphic>: data = {tag, xlink_href, id, xml, ...acessibilidade}."""
 
 
 class InlineGraphic(Graphic):
-    pass
+    """<inline-graphic>"""
 
 
-import warnings as _warnings
+class XmlGraphic(XmlVisualResource):
+    """graphic e inline-graphic do article e sub-articles (o core faz subclasse)."""
 
-
-def __getattr__(name):
-    _moved = {
-        "XmlGraphic": "packtools.sps.validation.models.graphic",
-    }
-    if name in _moved:
-        import importlib
-        _warnings.warn(
-            f"{name} has moved to {_moved[name]}. "
-            f"Importing from packtools.sps.models.graphic is deprecated.",
-            DeprecationWarning,
-            stacklevel=2,
+    def __init__(self, xmltree):
+        super().__init__(
+            xmltree,
+            resource_types=[("graphic", Graphic), ("inline-graphic", InlineGraphic)],
         )
-        mod = importlib.import_module(_moved[name])
-        return getattr(mod, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

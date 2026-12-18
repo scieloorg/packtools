@@ -5,62 +5,26 @@ from packtools.sps.models.visual_resource_base import (
 )
 
 
-class BaseMedia(VisualResourceBase):
+class InlineMedia(VisualResourceBase):
+    """<inline-media>: os dados de acessibilidade já trazem mimetype e mime_subtype."""
 
-    @property
-    def mimetype(self):
-        return self.node.get("mimetype")
 
-    @property
-    def mime_subtype(self):
-        return self.node.get("mime-subtype")
+class Media(InlineMedia):
+    """<media>: dados de InlineMedia + label, caption e attrib."""
 
     @property
     def data(self):
-        base_data = super().data
-
-        media_data = {
-            "mimetype": self.mimetype,
-            "mime_subtype": self.mime_subtype,
-        }
-
-        combined_data = {**base_data, **media_data}
-        return combined_data
+        return {**super().data, **LabelAndCaption(self.node).data}
 
 
-class Media(BaseMedia, LabelAndCaption):
-    def __init__(self, node):
-        BaseMedia.__init__(self, node)  # Chama o __init__ de BaseMedia
-        LabelAndCaption.__init__(self, node)  # Chama o __init__ de LabelAndCaption
+class XmlMedias(XmlVisualResource):
+    """media (fora de supplementary-material) e inline-media do article e sub-articles."""
 
-    @property
-    def data(self):
-        # Detalhes sobre a obtenção dos atributos abaixo em: https://github.com/scieloorg/packtools/pull/964
-        base_data = BaseMedia.data.fget(self)
-        label_caption_data = LabelAndCaption.data.fget(self)
-
-        return {**base_data, **label_caption_data}
-
-
-class InlineMedia(BaseMedia):
-    pass
-
-
-import warnings as _warnings
-
-
-def __getattr__(name):
-    _moved = {
-        "XmlMedias": "packtools.sps.validation.models.media",
-    }
-    if name in _moved:
-        import importlib
-        _warnings.warn(
-            f"{name} has moved to {_moved[name]}. "
-            f"Importing from packtools.sps.models.media is deprecated.",
-            DeprecationWarning,
-            stacklevel=2,
+    def __init__(self, xmltree):
+        super().__init__(
+            xmltree,
+            resource_types=[
+                ("*[name()!='supplementary-material']/media", Media),
+                ("inline-media", InlineMedia),
+            ],
         )
-        mod = importlib.import_module(_moved[name])
-        return getattr(mod, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
