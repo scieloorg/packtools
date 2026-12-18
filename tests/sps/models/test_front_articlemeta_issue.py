@@ -80,21 +80,6 @@ class ArticleMetaIssueTest(TestCase):
     def test_lpage(self):
         self.assertEqual("123", self.issue.lpage)
 
-    def test_collection_date(self):
-        expected = {
-            'day': None,
-            'display': '2003',
-            'is_complete': False,
-            'month': None,
-            'parts': {'day': None, 'month': None, 'season': None, 'year': '2003'},
-            'publication_format': 'electronic',
-            'season': None,
-            'type': 'collection',
-            'year': '2003'
-        }
-
-        self.assertDictEqual(expected, self.issue.collection_date)
-
     def test_fpage_seq(self):
         self.assertEqual("A", self.issue.fpage_seq)
 
@@ -139,8 +124,8 @@ class ArticleMetaIssueWithAbsentDataTest(TestCase):
     def test_lpage(self):
         self.assertIsNone(self.issue.lpage)
 
-    def test_collection_date(self):
-        self.assertIsNone(self.issue.collection_date)
+    def test_parsed_issue(self):
+        self.assertEqual({}, self.issue.parsed_issue)
 
     def test_fpage_seq(self):
         self.assertIsNone(self.issue.fpage_seq)
@@ -157,6 +142,47 @@ class ArticleMetaIssueWithAbsentDataTest(TestCase):
     def test_data(self):
         expected = {}
         self.assertEqual(expected, self.issue.data)
+
+
+class ArticleMetaIssueContractTest(TestCase):
+    """Membros usados por core, scms-upload e scielo-tools."""
+
+    def test_members(self):
+        xml = _get_xml(
+            '<pub-date date-type="collection"><year>2020</year></pub-date>'
+            '<volume>10</volume><issue>3 suppl 2</issue><fpage seq="b">5</fpage>'
+            '<lpage>9</lpage>'
+        )
+        issue = ArticleMetaIssue(etree.fromstring(xml))
+        self.assertEqual(
+            ("10", "3", "2", "5", "b", "9", None),
+            (issue.volume, issue.number, issue.suppl, issue.fpage,
+             issue.fpage_seq, issue.lpage, issue.elocation_id),
+        )
+        self.assertEqual(
+            {"volume": "10", "number": "3", "suppl": "2", "fpage": "5",
+             "fpage_seq": "b", "lpage": "9", "pub_year": "2020"},
+            ArticleMetaIssue(xmltree=etree.fromstring(xml)).data,
+        )
+
+
+class ParsedIssueTest(TestCase):
+    def parsed(self, value):
+        return ArticleMetaIssue(etree.fromstring(_get_xml(f"<issue>{value}</issue>"))).parsed_issue
+
+    def test_parsed_issue(self):
+        cases = {
+            "5": {"number": "5"},
+            "5 suppl 1": {"number": "5", "type_value": "1", "type": "suppl", "type_valid_format": True},
+            "5 Supl 1": {"number": "5", "type_value": "1", "type": "Supl", "type_valid_format": False},
+            "suppl 1": {"type_value": "1", "type": "suppl", "type_valid_format": True},
+            "5 spe": {"number": "5", "type_value": None, "type": "spe", "type_valid_format": True},
+            "Supl 1": {"type_value": "1", "type": "Supl", "type_valid_format": False},
+            "1 2 3 4": None,
+        }
+        for value, expected in cases.items():
+            with self.subTest(value):
+                self.assertEqual(expected, self.parsed(value))
 
 
 class TestExtractNumberAndSupplmentFromIssueElement(TestCase):

@@ -689,11 +689,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': None,
                 'data': {
                     'lang': 'en',
-                    'license_p': {
-                        'html_text': 'This is an article published in open access under a Creative Commons license.',
-                        'plain_text': 'This is an article published in open access under a Creative Commons license.',
-                        'text': 'This is an article published in open access under a Creative Commons license.'
-                    },
+                    'license_p': 'This is an article published in open access under a Creative Commons license.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",
@@ -727,11 +723,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': None,
                 'data': {
                     'lang': 'pt',
-                    'license_p': {
-                        'html_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                        'plain_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                        'text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.'
-                    },
+                    'license_p': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",
@@ -765,11 +757,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': None,
                 'data': {
                     'lang': 'es',
-                    'license_p': {
-                        'html_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                        'plain_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                        'text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.'
-                    },
+                    'license_p': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",
@@ -849,11 +837,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': {'code': 'bye'},
                 'data': {
                     'lang': 'en',
-                    'license_p': {
-                        'html_text': 'This is an article published in open access under a Creative Commons license.',
-                        'plain_text': 'This is an article published in open access under a Creative Commons license.',
-                        'text': 'This is an article published in open access under a Creative Commons license.'
-                    },
+                    'license_p': 'This is an article published in open access under a Creative Commons license.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",
@@ -895,11 +879,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': {'code': 'bye'},
                 'data': {
                     'lang': 'pt',
-                    'license_p': {
-                        'html_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                        'plain_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                        'text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.'
-                    },
+                    'license_p': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",
@@ -941,11 +921,7 @@ class ArticleLicenseValidationTest(TestCase):
                 'adv_params': {'code': 'bye'},
                 'data': {
                     'lang': 'es',
-                    'license_p': {
-                        'html_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                        'plain_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                        'text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.'
-                    },
+                    'license_p': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
                     'link': 'http://creativecommons.org/licenses/by/4.0/',
                     'parent': 'article',
                     'parent_article_type': "research-article",

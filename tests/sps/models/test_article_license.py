@@ -2,151 +2,116 @@ from unittest import TestCase
 
 from lxml import etree
 
-from packtools.sps.models.article_license import ArticleLicense
+from packtools.sps.models.article_license import ArticleLicense, License, license_code
+
+XML = """
+<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">
+<front>
+<article-meta>
+    <permissions>
+        <license license-type="open-access"
+        xlink:href="http://creativecommons.org/licenses/by/4.0/"
+        xml:lang="en">
+            <license-p><bold>This is an article</bold> published in open access.</license-p>
+        </license>
+        <license license-type="open-access"
+        xlink:href="https://creativecommons.org/licenses/by-nc-sa/3.0/"
+        xml:lang="pt">
+            <license-p>Este é um artigo <italic>em acesso aberto</italic>.</license-p>
+        </license>
+    </permissions>
+</article-meta>
+</front>
+</article>
+"""
+
+PARENT = {
+    "parent": "article",
+    "parent_id": None,
+    "parent_lang": "en",
+    "parent_article_type": "research-article",
+    "original_article_type": "research-article",
+}
+
+
+class LicenseCodeTest(TestCase):
+    def test_license_code(self):
+        cases = {
+            "http://creativecommons.org/licenses/by/4.0/": "by",
+            "https://creativecommons.org/licenses/by-nc-sa/4.0/": "by-nc-sa",
+            "https://www.creativecommons.org/licenses/by-nc/3.0/deed.pt": "by-nc",
+            "https://creativecommons.org/licenses/by-4.0": "by",
+            "https://creativecommons.org/licenses/": "",
+            "https://creativecommons.org/publicdomain/zero/1.0/": "",
+            "https://example.org/licenses/by/4.0/": "",
+            "": "",
+            None: "",
+        }
+        for link, expected in cases.items():
+            with self.subTest(link):
+                self.assertEqual(expected, license_code(link))
+
+
+class LicenseTest(TestCase):
+    def test_data(self):
+        node = etree.fromstring(XML).find(".//license")
+        self.assertEqual("by", License(node).code)
+        self.assertEqual(
+            {
+                "type": "open-access",
+                "lang": "en",
+                "link": "http://creativecommons.org/licenses/by/4.0/",
+                "code": "by",
+                "license_p": "This is an article published in open access.",
+            },
+            License(node).data,
+        )
+
+    def test_data_without_attributes(self):
+        self.assertEqual(
+            {"type": "", "lang": "", "link": "", "code": "", "license_p": ""},
+            License(etree.fromstring("<license/>")).data,
+        )
 
 
 class ArticleLicenseTest(TestCase):
     def setUp(self):
-        xml = ("""
-                <article xmlns:xlink="http://www.w3.org/1999/xlink">
-                <front>
-                <article-meta>
-                    <permissions>
-                        <license license-type="open-access" 
-                        xlink:href="http://creativecommons.org/licenses/by/4.0/" 
-                        xml:lang="en">
-                            <license-p><bold>This is an article</bold> published in open access under a Creative Commons license.</license-p>
-                        </license>
-                        <license license-type="open-access" 
-                        xlink:href="http://creativecommons.org/licenses/by/4.0/" 
-                        xml:lang="pt">
-                            <license-p>Este é um artigo publicado <bold>em acesso aberto sob uma licença</bold> Creative Commons.</license-p>
-                        </license>
-                        <license license-type="open-access" 
-                        xlink:href="http://creativecommons.org/licenses/by/4.0/" 
-                        xml:lang="es">
-                            <license-p>Este es un artículo publicado en acceso abierto bajo <bold>una <italic>licencia</italic> Creative</bold> Commons.</license-p>
-                        </license>
-                    </permissions>
-                </article-meta>
-                </front>
-                </article>
-                """)
-        xmltree = etree.fromstring(xml)
-        self.article_license = ArticleLicense(xmltree, tags_to_convert_to_html={'bold': 'b'})
+        self.article_license = ArticleLicense(etree.fromstring(XML))
 
-    def test_get_licenses(self):
-        self.maxDiff = None
-        obtained = list(self.article_license.licenses)
+    def test_licenses(self):
         expected = [
             {
-                'lang': 'en',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'This is an article published in open access under a Creative Commons license.',
-                    'text': '<bold>This is an article</bold> published in open access under a Creative Commons license.',
-                    'html_text': '<b>This is an article</b> published in open access under a Creative Commons license.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': "open-access"
+                "type": "open-access",
+                "lang": "en",
+                "link": "http://creativecommons.org/licenses/by/4.0/",
+                "code": "by",
+                "license_p": "This is an article published in open access.",
+                **PARENT,
             },
             {
-                'lang': 'pt',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                    'text': 'Este é um artigo publicado <bold>em acesso aberto sob uma licença</bold> Creative Commons.',
-                    'html_text': 'Este é um artigo publicado <b>em acesso aberto sob uma licença</b> Creative Commons.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': "open-access"
+                "type": "open-access",
+                "lang": "pt",
+                "link": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
+                "code": "by-nc-sa",
+                "license_p": "Este é um artigo em acesso aberto.",
+                **PARENT,
             },
-            {
-                'lang': 'es',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                    'text': 'Este es un artículo publicado en acceso abierto bajo <bold>una <italic>licencia</italic> Creative</bold> Commons.',
-                    'html_text': 'Este es un artículo publicado en acceso abierto bajo <b>una <i>licencia</i> Creative</b> Commons.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': "open-access"
-            }
         ]
+        self.assertEqual(expected, list(self.article_license.licenses))
 
-        for i, item in enumerate(expected):
-            with self.subTest(i):
-                self.assertDictEqual(item, obtained[i])
+    def test_licenses_apps(self):
+        """core usa link; scielo-tools e spsvalidator usam code."""
+        licenses = ArticleLicense(xmltree=etree.fromstring(XML)).licenses
+        self.assertEqual(
+            "http://creativecommons.org/licenses/by/4.0/",
+            next(item.get("link") for item in licenses if item.get("link")),
+        )
+        self.assertEqual("by", next(item.get("code") for item in licenses if item.get("code")))
 
-    def test_get_license_p(self):
-        self.maxDiff = None
-        obtained = self.article_license.licenses_by_lang
-        expected = {
-            'en': {
-                'lang': 'en',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'This is an article published in open access under a Creative Commons license.',
-                    'text': '<bold>This is an article</bold> published in open access under a Creative Commons license.',
-                    'html_text': '<b>This is an article</b> published in open access under a Creative Commons license.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': 'open-access'
-            },
-            'pt': {
-                'lang': 'pt',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'Este é um artigo publicado em acesso aberto sob uma licença Creative Commons.',
-                    'text': 'Este é um artigo publicado <bold>em acesso aberto sob uma licença</bold> Creative Commons.',
-                    'html_text': 'Este é um artigo publicado <b>em acesso aberto sob uma licença</b> Creative Commons.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': 'open-access'
-            },
-            'es': {
-                'lang': 'es',
-                'link': 'http://creativecommons.org/licenses/by/4.0/',
-                'code': 'by',
-                'license_p': {
-                    'plain_text': 'Este es un artículo publicado en acceso abierto bajo una licencia Creative Commons.',
-                    'text': 'Este es un artículo publicado en acceso abierto bajo <bold>una <italic>licencia</italic> Creative</bold> Commons.',
-                    'html_text': 'Este es un artículo publicado en acceso abierto bajo <b>una <i>licencia</i> Creative</b> Commons.'
-                },
-                'original_article_type': None,
-                'parent': 'article',
-                'parent_article_type': None,
-                'parent_id': None,
-                'parent_lang': None,
-                'type': 'open-access'
-            }
-        }
+    def test_licenses_by_lang(self):
+        data = self.article_license.licenses_by_lang
+        self.assertEqual(["en", "pt"], list(data))
+        self.assertEqual("by-nc-sa", data["pt"]["code"])
 
-        for key, value in expected.items():
-            with self.subTest(key):
-                self.assertDictEqual(value, obtained[key])
+    def test_without_licenses(self):
+        self.assertEqual([], list(ArticleLicense(etree.fromstring("<article/>")).licenses))

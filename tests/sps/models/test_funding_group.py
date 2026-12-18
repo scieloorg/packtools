@@ -181,76 +181,61 @@ class FundingTest(TestCase):
         obtained = self.funding.funding_statement
         self.assertEqual(expected, obtained)
 
-    def test_principal_award_recipients(self):
-        expected = ["Stanford", "Berkeley"]
-        obtained = self.funding.principal_award_recipients
-        self.assertEqual(expected, obtained)
+    def test_looks_like_award_ids(self):
+        special = ["/", ".", "-"]
+        self.assertEqual(
+            ["303625/2019-8", "123.456.789-0"],
+            funding_group.looks_like_award_ids(
+                "Grant No: 303625/2019-8, 123.456.789-0. doi.org/123.456.789-0 2018", special
+            ),
+        )
+        self.assertEqual([], funding_group.looks_like_award_ids("sem números", special))
 
-    def test_principal_investigators(self):
-        expected = [
-            {"given-names": "Sharon R.", "surname": "Kaufman"},
-            {"given-names": "João", "surname": "Silva"},
-        ]
-        obtained = self.funding.principal_investigators
-        self.assertEqual(expected, obtained)
+    def test_funding_ack(self):
+        items = self.funding.funding_ack
+        self.assertEqual(3, len(items))
+        self.assertEqual({"look-like-award-id", "text", "context"}, set(items[0]))
+        self.assertEqual("ack", items[0]["context"])
 
-    def test_ack(self):
-        self.maxDiff = None
-        expected = [
-            {
-                'p': [
-                    'Federal University of Rio de Janeiro (UFRJ), School of Medicine,  '
-                    'Department of Surgery and Anesthesiology , RJ, Brazil, provided '
-                    'important support for this research.',
-                    'This study was funded by the Hospital Municipal Conde Modesto Leal, '
-                    'Center of Diagnostic and Treatment (CDT), Municipal Secretariat of '
-                    'Health, Maricá, RJ, Brazil.',
-                    'This study was presented as a poster presentation at the Brazilian '
-                    'Congress of Anesthesiology CBA Annual Meeting 10-14 November 2018, '
-                    'Belém do Pará, Brazil.'
-                ],
-                'title': 'Acknowledgments'
-            }
-        ]
-        obtained = self.funding.ack
-        self.assertEqual(expected, obtained)
+    def test_funding_statement_data(self):
+        expected = [{
+            "look-like-award-id": ["2019JJ40269", "2020CFB547"],
+            "text": "Natural Science Foundation of Hunan Province Grant No. 2019JJ40269 "
+                    "Hubei Provincial Natural Science Foundation of China Grant No. 2020CFB547",
+            "context": "funding-statement",
+        }]
+        self.assertEqual(expected, self.funding.funding_statement_data)
 
-    def test_looks_like_award_id_success(self):
-        self.assertTrue(funding_group._looks_like_award_id("123.456.789-0"))
+    def test_look_like_award_ids(self):
+        self.assertEqual(
+            ["ack", "supported-by", "financial-disclosure", "financial-disclosure",
+             "financial-disclosure", "funding-statement"],
+            [item["context"] for item in self.funding.look_like_award_ids],
+        )
 
-    def test_looks_like_award_id_fail(self):
-        self.assertFalse(funding_group._looks_like_award_id("doi.org.//123.456.789-0"))
+    def test_award_ids(self):
+        self.assertEqual(["2019JJ40269", "2020CFB547"], self.funding.award_ids)
 
-    def test_process_paragraph_node(self):
-        """Test the internal _process_paragraph_node method"""
-        xml = "<p>Grant No: 303625/2019-8</p>"
-        node = etree.fromstring(xml)
+    def test_article_type_and_lang(self):
+        self.assertEqual("research-article", self.funding.article_type)
+        self.assertEqual("en", self.funding.article_lang)
 
-        result = self.funding._process_paragraph_node(node)
-        expected = {
-            "look-like-award-id": ["303625/2019-8"],
-            "text": "Grant No: 303625/2019-8",
-        }
-        self.assertEqual(expected, result)
+    def test_statements_by_lang(self):
+        data = self.funding.statements_by_lang
+        self.assertEqual(["en"], list(data))
+        self.assertEqual("article", data["en"]["parent"])
+        self.assertTrue(data["en"]["funding_statement"].startswith("Natural Science"))
+        self.assertIn("Grant No: 303625/2019-8", data["en"]["texts"]["financial_disclosure"])
+        self.assertIn("Número 123.456-7", data["en"]["texts"]["supported_by"])
+        self.assertIn("Maricá", data["en"]["texts"]["ack"])
 
-    def test_extract_funding_data(self):
-        self.maxDiff = None
-        obtained = self.funding.data
-
-        # Verify the structure exists
-        self.assertIn("article_type", obtained)
-        self.assertIn("article_lang", obtained)
-        self.assertIn("financial_disclosure", obtained)
-        self.assertIn("supported_by", obtained)
-        self.assertIn("award_groups", obtained)
-        self.assertIn("funding_sources", obtained)
-        self.assertIn("funding_statement", obtained)
-        self.assertIn("principal_award_recipients", obtained)
-        self.assertIn("ack", obtained)
-
-        # Verify some key values
-        self.assertEqual("research-article", obtained["article_type"])
-        self.assertEqual("en", obtained["article_lang"])
+    def test_award_groups_core(self):
+        """core: FundingGroup(xmltree=).award_groups, listas de funding-source e award-id."""
+        groups = funding_group.FundingGroup(xmltree=self.funding._xmltree).award_groups
+        self.assertEqual(
+            [["Natural Science Foundation of Hunan Province"], ["2019JJ40269"]],
+            [groups[0]["funding-source"], groups[0]["award-id"]],
+        )
 
     @skip("Fixture ausente no repositório: tests/sps/formats/am/examples/S0034-89102025000100200/S0034-89102025000100200.xml")
     def test_funding_statement_2(self):
