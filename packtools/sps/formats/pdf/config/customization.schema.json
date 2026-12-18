@@ -8,6 +8,9 @@
     "$schema": {
       "type": "string"
     },
+    "$comment": {
+      "type": "string"
+    },
     "schema_version": {
       "const": 1
     },
@@ -122,7 +125,8 @@
           "type": "number",
           "minimum": 8,
           "maximum": 12,
-          "description": "Tamanho da fonte do corpo. Os demais tamanhos do layout mudam na mesma proporção."
+          "description": "Tamanho da fonte do corpo. Os demais tamanhos do layout mudam na mesma proporção.",
+          "default": 10
         },
         "table_cell_ratio": {
           "type": "number",
@@ -136,6 +140,27 @@
           "minimum": 0.75,
           "maximum": 1.0,
           "description": "Fonte das legendas ÷ fonte do corpo."
+        },
+        "article_title_pt": {
+          "type": "number",
+          "minimum": 14,
+          "maximum": 24,
+          "description": "Tamanho do título do artigo.",
+          "default": 17
+        },
+        "section_title_ratio": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 1.6,
+          "description": "Título de seção ÷ fonte do corpo.",
+          "default": 1.2
+        },
+        "subsection_title_ratio": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 1.4,
+          "description": "Título de subseção ÷ fonte do corpo.",
+          "default": 1.1
         }
       }
     },
@@ -143,25 +168,56 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Cor do texto (corpo, resumos, referências, tabelas). Contraste mínimo 4.5:1.",
+          "default": "#000000"
+        },
         "primary": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$",
-          "description": "Cor dos títulos (artigo, seções, resumo, categoria). Contraste mínimo 4.5:1."
+          "description": "Cor dos títulos (artigo, seções, resumo, categoria, palavras-chave, título do periódico). Contraste mínimo 4.5:1.",
+          "default": "#000000"
+        },
+        "secondary": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Cor dos textos auxiliares (cabeçalho e rodapé das páginas, afiliações e notas da capa). Contraste mínimo 4.5:1.",
+          "default": "#4D4D4D"
         },
         "accent": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$",
-          "description": "Cor dos links. Contraste mínimo 4.5:1."
+          "description": "Cor dos links. Contraste mínimo 4.5:1.",
+          "default": "#6B6B6B"
         },
         "rules": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$",
-          "description": "Cor das réguas das tabelas. Contraste mínimo 3.0:1."
+          "description": "Cor das réguas das tabelas. Contraste mínimo 3.0:1.",
+          "default": "#000000"
         },
-        "table_header_fill": {
+        "page_rules": {
           "type": "string",
           "pattern": "^#[0-9A-Fa-f]{6}$",
-          "description": "Fundo das células do cabeçalho das tabelas (o texto continua preto). Contraste mínimo 4.5:1."
+          "description": "Cor das réguas da página (sob o cabeçalho, acima das notas da capa). Contraste mínimo 3.0:1.",
+          "default": "#808080"
+        },
+        "band_fill": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Fundo da faixa do cabeçalho da 1ª página (first_page.header_style = band). Contraste mínimo 4.5:1.",
+          "default": "#F0F0F0"
+        },
+        "table_header_fill": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Fundo das células do cabeçalho das tabelas; null = sem fundo. Contraste mínimo 4.5:1.",
+          "default": null
         }
       }
     },
@@ -233,10 +289,103 @@
         }
       }
     },
+    "first_page": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header_style": {
+          "enum": [
+            "plain",
+            "band"
+          ],
+          "description": "Cabeçalho da 1ª página: plain (texto e régua fina) ou band (faixa com colors.band_fill).",
+          "default": "plain"
+        },
+        "title_align": {
+          "enum": [
+            "left",
+            "center"
+          ],
+          "description": "Alinhamento da categoria, do título e dos autores.",
+          "default": "left"
+        },
+        "front_notes": {
+          "enum": [
+            "footer",
+            "inline"
+          ],
+          "description": "Afiliações e notas de autor: no pé da 1ª página (footer) ou logo abaixo dos autores (inline).",
+          "default": "footer"
+        }
+      }
+    },
+    "running_head": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left": {
+          "enum": [
+            "journal_title",
+            "abbrev_journal_title",
+            "article_title",
+            "none"
+          ],
+          "description": "Texto à esquerda do cabeçalho das demais páginas.",
+          "default": "journal_title"
+        },
+        "right": {
+          "enum": [
+            "article_title",
+            "journal_title",
+            "abbrev_journal_title",
+            "none"
+          ],
+          "description": "Texto à direita do cabeçalho das demais páginas.",
+          "default": "article_title"
+        },
+        "rule": {
+          "type": "boolean",
+          "description": "Régua (colors.page_rules) sob o cabeçalho.",
+          "default": true
+        }
+      }
+    },
     "tables": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "placement": {
+          "enum": [
+            "bottom",
+            "top",
+            "inline"
+          ],
+          "description": "Onde a tabela fica: no pé (bottom) ou no topo (top) da página em que é citada, na largura toda, ou no fluxo do texto (inline).",
+          "default": "bottom"
+        },
+        "caption_position": {
+          "enum": [
+            "above",
+            "below"
+          ],
+          "description": "Legenda acima ou abaixo da tabela.",
+          "default": "above"
+        },
+        "width": {
+          "enum": [
+            "auto",
+            "full"
+          ],
+          "description": "Largura: auto (a da coluna, se couber) ou full (sempre a largura toda).",
+          "default": "auto"
+        },
+        "float_max_height_ratio": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.9,
+          "description": "Tabela mais alta que essa fração da altura útil da página fica no fluxo (inline).",
+          "default": 0.6
+        },
         "rules": {
           "enum": [
             "horizontal",
@@ -256,6 +405,38 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "placement": {
+          "enum": [
+            "bottom",
+            "top",
+            "inline"
+          ],
+          "description": "Onde a figura fica: no pé (bottom) ou no topo (top) da página em que é citada, na largura toda, ou no fluxo do texto (inline).",
+          "default": "bottom"
+        },
+        "caption_position": {
+          "enum": [
+            "below",
+            "above"
+          ],
+          "description": "Legenda abaixo ou acima da figura.",
+          "default": "below"
+        },
+        "width": {
+          "enum": [
+            "auto",
+            "full"
+          ],
+          "description": "Largura máxima: auto (a da coluna, se a imagem couber) ou full (a largura toda).",
+          "default": "auto"
+        },
+        "float_max_height_ratio": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.9,
+          "description": "Figura mais alta que essa fração da altura útil da página fica no fluxo (inline).",
+          "default": 0.6
+        },
         "caption_align": {
           "enum": [
             "justify",
@@ -265,6 +446,13 @@
           "default": "justify"
         }
       }
+    },
+    "palette": {
+      "enum": [
+        "neutra"
+      ],
+      "default": "neutra",
+      "description": "Paleta de palettes/<nome>.json: o ponto de partida das cores; colors substitui cores dela uma a uma."
     },
     "logo": {
       "type": "object",

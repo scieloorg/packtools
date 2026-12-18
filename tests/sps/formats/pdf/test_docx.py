@@ -115,6 +115,10 @@ def _is_borderless_default(table):
     return tbl_pr.find(qn('w:tblStyle')) is None and tbl_pr.find(qn('w:tblBorders')) is None
 
 
+# tabela e figura no fluxo do texto, como antes do pé/topo da página
+_INLINE_FLOATS = {'tables': {'placement': 'inline'}, 'figures': {'placement': 'inline'}}
+
+
 # Footer data dos testes antigos -> metadados equivalentes
 WITH_PAGES = dict(volume='10', issue='2', year='2023', fpage='123', lpage='130', location_label='123-130')
 WITH_ELOCATION = dict(volume='33', issue='3', year='2024', location_label='e282794')
@@ -135,7 +139,8 @@ class TestPipelineDocx(unittest.TestCase):
 
     def test_start_page_number(self):
         """
-        Numeração começa em fpage; sem fpage, em 1 (em todas as seções).
+        Numeração começa em fpage; sem fpage, em 1. Com o corpo em página
+        nova (padrão), só a 1ª seção reinicia a contagem: as demais continuam.
         O caso com fpage usa um artigo mínimo com fpage 271 (o mesmo do a1.xml,
         que leva ~8 s no pipeline); o caso sem fpage usa o a4.xml.
         old: TestPipelineDocx.test_start_page_number_uses_fpage_when_present
@@ -145,14 +150,18 @@ class TestPipelineDocx(unittest.TestCase):
         for name, document, expected in (('fpage 271', with_fpage, '271'), ('a4.xml', self.a4, '1')):
             with self.subTest(name):
                 self.assertEqual(_start_page(document.sections[0]), expected)
-                self.assertEqual({_start_page(s) for s in document.sections}, {expected})
+                self.assertTrue(all(
+                    s._sectPr.find(qn('w:pgNumType')) is None
+                    or s._sectPr.find(qn('w:pgNumType')).get(qn('w:start')) is None
+                    for s in document.sections[1:]
+                ))
 
     def test_cite_as_falls_back_to_built_citation_without_editorial_note(self):
         """
         Sem nota "como citar", o rodapé leva a citação montada pelos metadados.
         old: TestPipelineDocx.test_cite_as_falls_back_to_built_citation_without_editorial_note
         """
-        text = self.a4.sections[0].first_page_footer.paragraphs[0].text
+        text = self.a4.sections[0].first_page_footer.paragraphs[-2].text
         self.assertIn('Medeiros CA, Gouveia EM.', text)
         self.assertIn('https://doi.org/10.1590/1982-3533.2024v33n3.282794', text)
 
@@ -297,7 +306,11 @@ _SHARED = []
 def _shared_docx():
     """DOCX (com estilos) de COVER_FRONT + BODY + BACK, gerado uma vez."""
     if not _SHARED:
-        _SHARED.append(docx(_article(front=COVER_FRONT, body=BODY, back=BACK)))
+        # afiliações no corpo (o padrão as põe no rodapé da 1ª página)
+        _SHARED.append(docx(
+            _article(front=COVER_FRONT, body=BODY, back=BACK),
+            customization={'first_page': {'front_notes': 'inline'}},
+        ))
     return _SHARED[0]
 
 
@@ -372,7 +385,7 @@ class TestCiteAsFallback(unittest.TestCase):
     """Sem nota "como citar" nem autores: periódico + volume: local."""
 
     def _cite(self, **values):
-        return _headers_footers(**values).sections[0].first_page_footer.paragraphs[0].text
+        return _headers_footers(**values).sections[0].first_page_footer.paragraphs[-2].text
 
     def test_cite_as_location(self):
         """
@@ -413,7 +426,7 @@ class TestCiteAsFallback(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 document = _fast_docx(_article('Journal Title', front=front))
-                self.assertEqual(document.sections[0].first_page_footer.paragraphs[0].text, expected)
+                self.assertEqual(document.sections[0].first_page_footer.paragraphs[-2].text, expected)
 
 
 class TestCiteAsWithNote(unittest.TestCase):
@@ -429,7 +442,7 @@ class TestCiteAsWithNote(unittest.TestCase):
         document = _headers_footers(
             journal_title='Acta Amazonica', cite_as=self.NOTE, volume='55', year='2024', location_label='e55bc24197'
         )
-        text = document.sections[0].first_page_footer.paragraphs[0].text
+        text = document.sections[0].first_page_footer.paragraphs[-2].text
         self.assertEqual(text, 'CITE AS: ' + self.NOTE)
         self.assertEqual(text.count('e55bc24197'), 1)
         self.assertEqual(text.count('Acta Amazonica'), 1)
@@ -445,7 +458,7 @@ class TestCiteAsWithNote(unittest.TestCase):
         )
         front = _front(volume='55', issue='', year='2024', fpage='', elocation='e55bc24197')
         document = _fast_docx(_article('Acta Amazonica', front=front, body='<p>Texto.</p>', back=back))
-        text = document.sections[0].first_page_footer.paragraphs[0].text
+        text = document.sections[0].first_page_footer.paragraphs[-2].text
         self.assertEqual(text, 'CITE AS: ' + self.NOTE)
         self.assertNotIn(self.NOTE, [t for _, t in paragraphs(document)])
 
@@ -456,7 +469,7 @@ class TestCiteAsWithNote(unittest.TestCase):
             'e23038. https://doi.org/10.1590/S1984-4689.v41.e23038'
         )
         document = _headers_footers(journal_title='Zoologia', cite_as=note, year='2024')
-        text = document.sections[0].first_page_footer.paragraphs[0].text
+        text = document.sections[0].first_page_footer.paragraphs[-2].text
         self.assertTrue(text.endswith('e23038.'))
         self.assertEqual(text.count('Zoologia'), 1)
 
@@ -494,14 +507,16 @@ class TestRunningHeader(unittest.TestCase):
         """old: TestDocxSecondHeaderPipe.test_columns_split_content_width_evenly"""
         self.assertEqual(self.table.columns[0].width, self.table.columns[1].width)
 
-    def test_table_is_borderless(self):
+    def test_table_has_only_bottom_rule(self):
         """
         old: TestDocxSecondHeaderPipe.test_table_keeps_the_borderless_default_style
-        diferença intencional: o novo documento copia os estilos do
-        layout.docx e o python-docx não reporta 'Normal Table'; o que importa
-        (tabela sem estilo nem bordas próprias) é verificado no XML.
+        diferença intencional: sem estilo de tabela; a única borda é a régua
+        sob o cabeçalho (running_head.rule, padrão True), na cor page_rules.
         """
-        self.assertTrue(_is_borderless_default(self.table))
+        tbl_pr = self.table._tbl.tblPr
+        self.assertIsNone(tbl_pr.find(qn('w:tblStyle')))
+        borders = tbl_pr.find(qn('w:tblBorders'))
+        self.assertEqual([b.tag for b in borders], [qn('w:bottom')])
 
 
 # -----------------
@@ -786,6 +801,8 @@ class TestBodyColumnConfiguration(unittest.TestCase):
                 _article(body=body),
                 page_layout=self.layouts[count],
                 table_layout_overrides={'t1': page_config.SINGLE_COLUMN, 'f1': page_config.SINGLE_COLUMN},
+                # no fluxo: no pé/topo da página (padrão) o quadro não abre seção
+                customization=_INLINE_FLOATS,
             )
         return self.docs[key]
 

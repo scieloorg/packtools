@@ -1,0 +1,17 @@
+{
+    "$comment": "Amostra para visualização (tons de bege), não é paleta do pacote: Bege claro (areia): títulos em marrom escuro, faixa e cabeçalho de tabela em bege bem claro.",
+    "palette": "neutra",
+    "colors": {
+        "text": "#1F1A14",
+        "primary": "#5C4A32",
+        "secondary": "#5E5245",
+        "accent": "#8A6534",
+        "rules": "#8A7454",
+        "page_rules": "#A08A6A",
+        "band_fill": "#F4EDE1",
+        "table_header_fill": "#F7F2E9"
+    },
+    "first_page": {
+        "header_style": "band"
+    }
+}

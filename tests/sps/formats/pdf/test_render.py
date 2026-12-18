@@ -27,6 +27,7 @@ from lxml import etree
 from PIL import Image
 
 from packtools.sps.formats.pdf import assets as assets_module
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config import page as page_config
 from packtools.sps.formats.pdf.convert import convert_docx_to_pdf
 from packtools.sps.formats.pdf.assets import EMU_PER_INCH, Assets
@@ -50,9 +51,17 @@ _W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 _MATH = '<mml:math><mml:mi>x</mml:mi></mml:math>'
 
 
+# Corpo em 8 pt, o tamanho do layout.docx: os testes de render medem os
+# tamanhos do layout sem a escala da customização (padrão: 10 pt).
+_LAYOUT_SIZES = {'sizes': {'body_pt': 8}}
+
+
 def _state(base_layout=DATA['base_layout'], assets_dir=None, page=None):
     """State novo: documento com os estilos do layout base, página padrão e imagens de assets_dir."""
-    return State(new_document(base_layout), page or page_config.load_page(), Assets(assets_dir))
+    return State(
+        new_document(base_layout), page or page_config.load_page(), Assets(assets_dir),
+        customization.load(_LAYOUT_SIZES),
+    )
 
 
 def _omml():
@@ -349,11 +358,19 @@ class TestPictureInsertFailure(_WithTmp):
 
 
 class TestBodySection(unittest.TestCase):
-    """Seção do corpo com quebra contínua: capa e corpo dividem a página 1 (#1295/#1296)."""
+    """
+    Seção do corpo: em página nova (padrão, o layout mais recorrente no
+    acervo: 1ª página só com cabeçalho e resumos) ou contínua (capa e corpo
+    dividem a página 1, #1295/#1296), conforme body_start_type.
+    """
 
-    def test_body_section_uses_continuous_break(self):
+    def test_body_section_starts_on_new_page_by_default(self):
         """old: test_section.py TestGetOrCreateSecondSection.test_second_section_uses_continuous_break"""
-        self.assertEqual(_state().body_section().start_type, WD_SECTION.CONTINUOUS)
+        self.assertEqual(_state().body_section().start_type, WD_SECTION.NEW_PAGE)
+
+    def test_body_section_continuous_when_configured(self):
+        page = page_config.load_page(overrides={'body_start_type': 'continuous'})
+        self.assertEqual(_state(page=page).body_section().start_type, WD_SECTION.CONTINUOUS)
 
     def test_reuses_existing_body_section(self):
         """old: test_section.py TestGetOrCreateSecondSection.test_reuses_existing_second_section_without_adding_more"""
@@ -384,10 +401,17 @@ class TestRunningHeader(unittest.TestCase):
         self.assertIn('Acta', cells[0].text)
         self.assertTrue(cells[1].text.strip())
 
-    def test_later_sections_header_stays_linked(self):
-        """old: test_section.py TestDefaultHeaderInheritance.test_second_section_header_stays_linked_after_setup"""
+    def test_body_section_has_its_own_running_header(self):
+        """
+        old: test_section.py TestDefaultHeaderInheritance.test_second_section_header_stays_linked_after_setup
+        Corpo em página nova: o LibreOffice não mostra o cabeçalho herdado,
+        então a seção do corpo tem o seu; as seguintes continuam vinculadas.
+        """
         self.assertGreater(len(self.doc.sections), 1)
-        for index, section in enumerate(self.doc.sections[1:], 1):
+        body = self.doc.sections[1].header
+        self.assertFalse(body.is_linked_to_previous)
+        self.assertIn('Acta', body.tables[0].rows[0].cells[0].text)
+        for index, section in enumerate(self.doc.sections[2:], 2):
             with self.subTest(section=index):
                 self.assertTrue(section.header.is_linked_to_previous)
 
@@ -735,7 +759,8 @@ class TestCaptionGap(_WithTmp):
     def test_caption_above_picture_space_after(self):
         self._png('fig.png', 100, dpi=96)
         state = _state(assets_dir=self.tmp)
-        figure(state, _placed(_figure_block('fig.png', caption_first=True)))
+        state.custom = customization.load({'figures': {'caption_position': 'above'}})
+        figure(state, _placed(_figure_block('fig.png')))
         self.assertEqual(state.doc.paragraphs[0].text, 'Figure 1')
         self.assertEqual(state.doc.paragraphs[0].paragraph_format.space_after, CAPTION_GAP)
 

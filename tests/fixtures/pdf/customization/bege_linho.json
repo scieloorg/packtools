@@ -1,0 +1,17 @@
+{
+    "$comment": "Amostra para visualização (tons de bege), não é paleta do pacote: Bege médio (linho): títulos em marrom, faixa e cabeçalho de tabela em bege.",
+    "palette": "neutra",
+    "colors": {
+        "text": "#1C1814",
+        "primary": "#4F3F2C",
+        "secondary": "#5A4E42",
+        "accent": "#855F30",
+        "rules": "#7E6A4E",
+        "page_rules": "#94805F",
+        "band_fill": "#ECE2D0",
+        "table_header_fill": "#F3ECDF"
+    },
+    "first_page": {
+        "header_style": "band"
+    }
+}

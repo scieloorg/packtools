@@ -41,9 +41,12 @@ class State:
 
     def body_section(self):
         """Segunda seção (corpo); criada com o tipo de início configurado."""
-        # Herdado do old_pdf (#1295/#1296): o padrão (default_layout.json,
-        # body_start_type="continuous") é quebra de seção contínua, para o corpo
-        # começar já na página 1, logo abaixo dos resumos, e não numa página nova.
+        # O tipo vem de default_layout.json (body_start_type) ou da
+        # customização (page.body_start_type). Padrão "new_page": o corpo
+        # começa na p. 2, como em 56% dos PDFs publicados do acervo (a 1ª
+        # página fica só com cabeçalho, título, autores e resumos).
+        # "continuous" (o padrão herdado do old_pdf, #1295/#1296) faz o corpo
+        # começar na página 1, logo abaixo dos resumos.
         while len(self.doc.sections) < 2:
             self.doc.add_section(self.page["start_type"])
         return self.doc.sections[1]
@@ -145,11 +148,16 @@ def render(article, page, assets, base_layout=None, logo_spec=None, custom=None)
     # quebra de página. É fpage (e não fpage + 1) porque o campo PAGE já
     # incrementa sozinho. Sem fpage (publicação contínua, com elocation-id),
     # as folhas são numeradas na ordem natural: a primeira é 1, não 0.
+    #
+    # Com o corpo em página nova (body_start_type "new_page", o padrão), o
+    # reinício fica só na 1ª seção: repetido na do corpo, a página 2 voltaria
+    # a ser fpage. Sem ele, o LibreOffice continua a contagem da seção anterior.
     try:
         start = int(meta["fpage"])
     except ValueError:
         start = 1
-    for section in state.doc.sections:
+    restart = state.doc.sections if page["start_type"] == WD_SECTION.CONTINUOUS else state.doc.sections[:1]
+    for section in restart:
         _set_start_page(section, start)
     return state.doc
 

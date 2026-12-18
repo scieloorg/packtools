@@ -1,16 +1,42 @@
 {
     "$schema": "./customization.schema.json",
     "schema_version": 1,
+    "palette": "neutra",
     "fonts": {"text": "Noto Serif", "headings": "Noto Sans"},
-    "sizes": {"body_pt": 9, "table_cell_ratio": 0.875},
-    "colors": {
-        "primary": "#1A4D80",
-        "accent": "#1A4D80",
-        "rules": "#1A4D80",
-        "table_header_fill": "#E8EEF5"
+    "sizes": {
+        "body_pt": 10,
+        "table_cell_ratio": 0.875,
+        "article_title_pt": 17,
+        "section_title_ratio": 1.2,
+        "subsection_title_ratio": 1.1
     },
+    "colors": {
+        "text": "#000000",
+        "primary": "#000000",
+        "secondary": "#4D4D4D",
+        "accent": "#6B6B6B",
+        "rules": "#000000",
+        "page_rules": "#808080",
+        "band_fill": "#F0F0F0",
+        "table_header_fill": null
+    },
+    "first_page": {"header_style": "plain", "title_align": "left", "front_notes": "footer"},
+    "running_head": {"left": "journal_title", "right": "article_title", "rule": true},
     "spacing": {"before_table_pt": 14, "after_table_pt": 11, "caption_gap_pt": 6},
-    "tables": {"rules": "horizontal", "header_rule": true},
-    "figures": {"caption_align": "justify"},
+    "tables": {
+        "placement": "bottom",
+        "caption_position": "above",
+        "width": "auto",
+        "float_max_height_ratio": 0.6,
+        "rules": "horizontal",
+        "header_rule": true
+    },
+    "figures": {
+        "placement": "bottom",
+        "caption_position": "below",
+        "width": "auto",
+        "float_max_height_ratio": 0.6,
+        "caption_align": "justify"
+    },
     "page": {"left_margin_pt": 56.7, "right_margin_pt": 56.7}
 }

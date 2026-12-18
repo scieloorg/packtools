@@ -40,7 +40,9 @@ def pipeline_docx(xml_tree, data, lang=None):
         document_for(xml_tree, lang),
         citation_style=data.get("citation_style", "vancouver"),
     )
-    place(article["main"], page, assets, overrides=data.get("table_layout_overrides"))
+    place(
+        article["main"], page, assets, overrides=data.get("table_layout_overrides"), custom=custom
+    )
     place(article["annex"], page, assets, force=page_config.SINGLE_COLUMN)
     place(article["front"], page, assets, force=page_config.SINGLE_COLUMN)
 

@@ -8,6 +8,7 @@ tabelas, o texto e a imagem.
 
 import logging
 
+from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_ALIGN_VERTICAL
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
@@ -55,7 +56,201 @@ def render_front(state, meta, blocks, logo_spec=None):
             title_cell.paragraphs[0], meta["journal_title"], title_cell.width, doc
         )
         _add_doi(doi_cell.paragraphs[0], meta["doi"], doc, WD_ALIGN_PARAGRAPH.RIGHT)
+    _decorate_first_header(state, header)
+    notes = []
+    if state.custom["first_page"]["front_notes"] == "footer":
+        # afiliações e notas de autor (papel "affiliation") vão para o pé da
+        # 1ª página, como na maioria dos PDFs publicados; a ordem de leitura
+        # do resto da capa não muda
+        notes = [b for b in blocks if b.get("role") == "affiliation"]
+        blocks = [b for b in blocks if b.get("role") != "affiliation"]
     render_blocks(state, blocks)
+    if notes:
+        render_front_notes(state, notes, doc.sections[0].first_page_footer)
+
+
+def render_front_notes(state, blocks, footer):
+    """
+    Escreve os blocos (afiliações, notas de autor) no rodapé da 1ª página,
+    antes do "como citar", com uma régua (colors.page_rules) acima.
+
+    Os blocos são escritos no corpo, como os demais (render_blocks), e os
+    elementos são movidos para o rodapé. Links e imagens apontam para
+    relações (r:id) da parte do corpo; no rodapé, que é outra parte do
+    pacote, elas são recriadas (_move_relationships).
+    """
+    body = state.doc.element.body
+    start = len(body)
+    previous = state.previous_block
+    render_blocks(state, blocks)
+    # o 1º bloco do corpo continua separado do último da capa, não das notas
+    state.previous_block = previous
+    moved = list(body[start - 1 : len(body) - 1])
+    container = footer._element
+    placeholder = _reusable_paragraph(footer)
+    if placeholder is not None:
+        container.remove(placeholder._p)
+    for element in moved:
+        body.remove(element)
+        container.append(element)
+        _move_relationships(element, state.doc.part, footer.part)
+    first = next((e for e in moved if e.tag == qn("w:p")), None)
+    if first is not None:
+        _paragraph_border(first, "top", state.custom["colors"]["page_rules"])
+
+
+def _reusable_paragraph(container):
+    """O parágrafo vazio que o python-docx cria num cabeçalho/rodapé novo, ou None."""
+    paragraphs = container.paragraphs
+    if len(paragraphs) == 1 and not paragraphs[0].runs and not paragraphs[0].text:
+        return paragraphs[0]
+    return None
+
+
+_REL_ATTRS = (qn("r:id"), qn("r:embed"), qn("r:link"))
+
+
+def _move_relationships(element, source, target):
+    """Recria em target (parte do rodapé) as relações de source usadas em element."""
+    for node in element.iter():
+        for attr in _REL_ATTRS:
+            rid = node.get(attr)
+            if not rid or rid not in source.rels:
+                continue
+            rel = source.rels[rid]
+            if rel.is_external:
+                new = target.relate_to(rel.target_ref, rel.reltype, is_external=True)
+            else:
+                new = target.relate_to(rel.target_part, rel.reltype)
+            node.set(attr, new)
+
+
+def _decorate_first_header(state, header):
+    """
+    Cabeçalho da 1ª página conforme first_page.header_style:
+    plain: régua fina (colors.page_rules) sob ele;
+    band: faixa com fundo colors.band_fill (o contraste com o texto sobre
+    ela já foi conferido em config.customization) e a mesma régua.
+    """
+    colors = state.custom["colors"]
+    band = state.custom["first_page"]["header_style"] == "band"
+    tables = header._element.findall(qn("w:tbl"))
+    if band:
+        for p in header._element.findall(qn("w:p")):
+            _shade(p.get_or_add_pPr(), colors["band_fill"], "w:pPr")
+        for tbl in tables:
+            _band_margins(tbl)
+            for tc in tbl.iter(qn("w:tc")):
+                _shade(tc.get_or_add_tcPr(), colors["band_fill"], "w:tcPr")
+    if tables:
+        _table_border(tables[-1], "bottom", colors["page_rules"])
+    elif header._element.findall(qn("w:p")):
+        _paragraph_border(header._element.findall(qn("w:p"))[-1], "bottom", colors["page_rules"])
+
+
+# Espaço interno da faixa (twips): 4pt em cima e embaixo, 6pt dos lados
+BAND_PADDING = {"top": 80, "bottom": 80, "left": 120, "right": 120}
+RULE_SIZE = 6  # 3/4 pt, em oitavos de ponto
+
+
+def _band_margins(tbl):
+    """Margens internas das células da faixa (w:tblCellMar), para o texto não encostar na borda do fundo."""
+    tbl_pr = tbl.tblPr
+    existing = tbl_pr.find(qn("w:tblCellMar"))
+    if existing is not None:
+        tbl_pr.remove(existing)
+    margins = OxmlElement("w:tblCellMar")
+    for side in ("top", "left", "bottom", "right"):
+        margin = OxmlElement(f"w:{side}")
+        margin.set(qn("w:w"), str(BAND_PADDING[side]))
+        margin.set(qn("w:type"), "dxa")
+        margins.append(margin)
+    look = tbl_pr.find(qn("w:tblLook"))
+    if look is not None:
+        look.addprevious(margins)
+    else:
+        tbl_pr.append(margins)
+
+
+def _shade(props, color, kind):
+    """Fundo (w:shd) em w:pPr ou w:tcPr, na posição do schema."""
+    existing = props.find(qn("w:shd"))
+    if existing is not None:
+        props.remove(existing)
+    shd = OxmlElement("w:shd")
+    for key, value in (("w:val", "clear"), ("w:color", "auto"), ("w:fill", color)):
+        shd.set(qn(key), value)
+    if kind == "w:tcPr":
+        successors = (
+            "w:noWrap", "w:tcMar", "w:textDirection", "w:tcFitText", "w:vAlign",
+            "w:hideMark", "w:headers", "w:cellIns", "w:cellDel", "w:cellMerge", "w:tcPrChange",
+        )
+    else:
+        successors = (
+            "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap", "w:overflowPunct",
+            "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi", "w:adjustRightInd",
+            "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing", "w:mirrorIndents",
+            "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
+            "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr",
+            "w:sectPr", "w:pPrChange",
+        )
+    props.insert_element_before(shd, *successors)
+
+
+def _border_element(side, color):
+    border = OxmlElement(f"w:{side}")
+    for key, value in (("w:val", "single"), ("w:sz", str(RULE_SIZE)), ("w:space", "1"), ("w:color", color)):
+        border.set(qn(key), value)
+    return border
+
+
+def _table_border(tbl, side, color):
+    """Uma borda (w:tblBorders) da tabela, mantendo as outras."""
+    tbl_pr = tbl.tblPr
+    borders = tbl_pr.find(qn("w:tblBorders"))
+    if borders is None:
+        borders = OxmlElement("w:tblBorders")
+        tbl_pr.insert_element_before(
+            borders, "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption",
+            "w:tblDescription", "w:tblPrChange",
+        )
+    existing = borders.find(qn(f"w:{side}"))
+    if existing is not None:
+        borders.remove(existing)
+    # ordem do schema (CT_TblBorders): top, left, bottom, right, insideH, insideV
+    order = ("top", "left", "bottom", "right", "insideH", "insideV")
+    element = _border_element(side, color)
+    later = [borders.find(qn(f"w:{s}")) for s in order[order.index(side) + 1 :]]
+    later = [e for e in later if e is not None]
+    if later:
+        later[0].addprevious(element)
+    else:
+        borders.append(element)
+
+
+def _paragraph_border(p, side, color):
+    """Uma borda (w:pBdr) do parágrafo: régua acima (top) ou abaixo (bottom)."""
+    p_pr = p.get_or_add_pPr()
+    borders = p_pr.find(qn("w:pBdr"))
+    if borders is None:
+        borders = OxmlElement("w:pBdr")
+        p_pr.insert_element_before(
+            borders, "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap",
+            "w:overflowPunct", "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN", "w:bidi",
+            "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind", "w:contextualSpacing",
+            "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection",
+            "w:textAlignment", "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle",
+            "w:rPr", "w:sectPr", "w:pPrChange",
+        )
+    existing = borders.find(qn(f"w:{side}"))
+    if existing is not None:
+        borders.remove(existing)
+    # ordem do schema (CT_PBdr): top, left, bottom, right, between, bar
+    element = _border_element(side, color)
+    if side == "top":
+        borders.insert(0, element)
+    else:
+        borders.append(element)
 
 
 def render_headers_footers(state, meta):
@@ -76,21 +271,26 @@ def render_headers_footers(state, meta):
     # baixo do título do periódico. Aqui o título do periódico vai numa linha
     # só e em fonte pequena; o tratamento em 2 linhas da 1ª página o faria
     # ocupar 3 linhas nesta coluna mais estreita.
-    journal_cell, title_cell = _header_table(
-        state,
-        doc.sections[0].header,
-        page_layout.split_width(page_layout.content_width(state.page), 0.5),
-        v_center=False,
-    )
-    for cell, text, alignment in (
-        (journal_cell, meta["journal_title"], None),
-        (title_cell, meta["title_text"], WD_ALIGN_PARAGRAPH.RIGHT),
-    ):
-        paragraph = cell.paragraphs[0]
-        styles.apply(paragraph, doc, "header")
-        if alignment is not None:
-            paragraph.alignment = alignment
-        _add_text(paragraph, text, doc, "header_char")
+    # Textos de running_head (padrão: periódico | título do artigo); "none"
+    # deixa o lado vazio, e os dois "none", sem cabeçalho.
+    # A seção do corpo é criada antes de qualquer doc.sections[...]: ao
+    # criá-la, o python-docx passa o w:sectPr do fim do documento (o que um
+    # objeto Section já pego representava) para a seção nova, do corpo.
+    state.body_section()
+    running = state.custom["running_head"]
+    texts = running_head_texts(meta, running)
+    if any(texts):
+        containers = [doc.sections[0].header]
+        if state.page["start_type"] != WD_SECTION.CONTINUOUS:
+            # Corpo em página nova: o LibreOffice não mostra nas páginas da
+            # seção do corpo o cabeçalho herdado (vinculado) da 1ª seção; ele
+            # vai também, desvinculado, no cabeçalho da seção do corpo. O da
+            # 1ª seção continua valendo para a 2ª página da capa, se houver.
+            body_header = state.body_section().header
+            body_header.is_linked_to_previous = False
+            containers.append(body_header)
+        for container in containers:
+            _running_head(state, container, texts, running["rule"])
 
     # Rodapé da 1ª página: CITE AS + página | volume.
     # Herdado do old_pdf (#1349): a nota "como citar" do XML já é a citação
@@ -100,11 +300,8 @@ def render_headers_footers(state, meta):
     # periódico + volume: local é o último recurso, sem o ": " solto quando
     # não há volume.
     first_footer = doc.sections[0].first_page_footer
-    cite = (
-        first_footer.paragraphs[0]
-        if first_footer.paragraphs
-        else first_footer.add_paragraph()
-    )
+    # depois das notas da capa, se render_front as pôs aqui
+    cite = _reusable_paragraph(first_footer) or first_footer.add_paragraph()
     styles.apply(cite, doc, "cite_as")
     _add_text(cite, "CITE AS: ", doc, "cite_as_label_char")
     if meta["cite_as"]:
@@ -128,6 +325,42 @@ def render_headers_footers(state, meta):
     # demais páginas
     body_footer = state.body_section().footer
     _page_footer(state, body_footer.paragraphs[0], meta)
+
+
+def _running_head(state, container, texts, rule):
+    """Tabela [esquerda | direita] do cabeçalho das demais páginas, com régua opcional."""
+    doc = state.doc
+    left_cell, right_cell = _header_table(
+        state,
+        container,
+        page_layout.split_width(page_layout.content_width(state.page), 0.5),
+        v_center=False,
+    )
+    for cell, text, alignment in (
+        (left_cell, texts[0], None),
+        (right_cell, texts[1], WD_ALIGN_PARAGRAPH.RIGHT),
+    ):
+        paragraph = cell.paragraphs[0]
+        styles.apply(paragraph, doc, "header")
+        if alignment is not None:
+            paragraph.alignment = alignment
+        _add_text(paragraph, text, doc, "header_char")
+    if rule:
+        _table_border(left_cell._tc.getparent().getparent(), "bottom", state.custom["colors"]["page_rules"])
+
+
+def running_head_texts(meta, running):
+    """
+    (esquerda, direita) do cabeçalho das demais páginas, conforme
+    running_head.left/right; sem o título abreviado, vale o título do periódico.
+    """
+    values = {
+        "journal_title": meta.get("journal_title") or "",
+        "abbrev_journal_title": meta.get("abbrev_journal_title") or meta.get("journal_title") or "",
+        "article_title": meta.get("title_text") or "",
+        "none": "",
+    }
+    return values[running["left"]], values[running["right"]]
 
 
 def annex_footer(state, section, meta):

@@ -51,8 +51,13 @@ class TestLoad(unittest.TestCase):
     def test_without_customization_all_defaults(self):
         custom = customization.load()
         for group, rules in customization.SPEC.items():
+            if group == 'colors':
+                # cores: as da paleta padrão (neutra: preto e cinzas)
+                self.assertEqual(custom[group], customization.palette_colors(customization.DEFAULT_PALETTE))
+                continue
             self.assertEqual(custom[group], {k: r.default for k, r in rules.items()})
         self.assertIsNone(custom['logo'])
+        self.assertEqual(custom['palette'], 'neutra')
 
     def test_value_inside_range_is_kept(self):
         custom = customization.load({'spacing': {'before_table_pt': 18}, 'sizes': {'body_pt': 9.5}})
@@ -80,7 +85,7 @@ class TestLoad(unittest.TestCase):
     def test_bool_is_not_a_number(self):
         with self.assertLogs(LOGGER, 'WARNING'):
             custom = customization.load({'sizes': {'body_pt': True}})
-        self.assertIsNone(custom['sizes']['body_pt'])
+        self.assertEqual(custom['sizes']['body_pt'], 10)
 
     def test_unknown_option_keeps_default(self):
         with self.assertLogs(LOGGER, 'WARNING'):
@@ -123,14 +128,15 @@ class TestColors(unittest.TestCase):
     def test_invalid_color_keeps_default(self):
         with self.assertLogs(LOGGER, 'WARNING'):
             custom = customization.load({'colors': {'primary': 'navy', 'rules': '#12345'}})
-        self.assertIsNone(custom['colors']['primary'])
+        # fica a cor da paleta (neutra)
+        self.assertEqual(custom['colors']['primary'], '000000')
         self.assertEqual(custom['colors']['rules'], '000000')
 
     def test_text_color_needs_contrast_with_white(self):
         """Amarelo-claro no título não passa (PDF acessível: 4.5:1)."""
         with self.assertLogs(LOGGER, 'WARNING') as logs:
             custom = customization.load({'colors': {'primary': '#FFD700'}})
-        self.assertIsNone(custom['colors']['primary'])
+        self.assertEqual(custom['colors']['primary'], '000000')
         self.assertIn('contraste', logs.output[0])
 
     def test_rules_need_less_contrast_than_text(self):
@@ -139,7 +145,7 @@ class TestColors(unittest.TestCase):
         with self.assertLogs(LOGGER, 'WARNING'):
             custom = customization.load({'colors': {'rules': '#808080', 'accent': '#808080'}})
         self.assertEqual(custom['colors']['rules'], '808080')
-        self.assertIsNone(custom['colors']['accent'])
+        self.assertEqual(custom['colors']['accent'], '6B6B6B')
 
     def test_header_fill_must_keep_black_text_readable(self):
         custom = customization.load({'colors': {'table_header_fill': '#E6E6E6'}})
@@ -165,7 +171,9 @@ class TestSchema(unittest.TestCase):
         example = customization.SCHEMA_PATH.with_name('customization.example.json')
         with self.assertNoLogs(LOGGER, 'WARNING'):
             custom = customization.load(str(example))
-        self.assertEqual(custom['colors']['primary'], '1A4D80')
+        # o exemplo deixa explícitas as cores da paleta neutra (preto e cinzas)
+        self.assertEqual(custom['colors']['primary'], '000000')
+        self.assertEqual(custom['colors']['secondary'], '4D4D4D')
 
     def test_defaults_inside_ranges(self):
         for group, rules in customization.SPEC.items():
@@ -190,13 +198,21 @@ class TestPage(unittest.TestCase):
 
 
 class TestStyles(unittest.TestCase):
-    def test_default_keeps_layout(self):
+    def test_default_keeps_layout_fonts(self):
         plain = new_document(DATA['base_layout'])
         state = _state()
         for role in ('body', 'heading2', 'table_caption', 'affiliation'):
             before, after = styles.get(plain, role), styles.get(state.doc, role)
-            self.assertEqual((before.font.name, before.font.size, before.font.color.rgb),
-                             (after.font.name, after.font.size, after.font.color.rgb), role)
+            self.assertEqual(before.font.name, after.font.name, role)
+
+    def test_default_is_recurrent_layout(self):
+        """Padrão: corpo 10 pt, título do artigo 17 pt, texto preto e cinzas (paleta neutra)."""
+        state = _state()
+        self.assertEqual(styles.get(state.doc, 'body').font.size, Pt(10))
+        self.assertEqual(styles.get(state.doc, 'article_title').font.size, Pt(17))
+        self.assertEqual(styles.get(state.doc, 'heading2').font.size, Pt(12))
+        self.assertEqual(styles.get(state.doc, 'body').font.color.rgb, RGBColor(0, 0, 0))
+        self.assertEqual(styles.get(state.doc, 'affiliation').font.color.rgb, RGBColor(0x4D, 0x4D, 0x4D))
 
     def test_fonts_replace_each_family(self):
         state = _state({'fonts': {'text': 'Liberation Serif', 'headings': 'DejaVu Sans'}})
@@ -207,8 +223,10 @@ class TestStyles(unittest.TestCase):
     def test_body_size_scales_all_sizes(self):
         state = _state({'sizes': {'body_pt': 10}})
         self.assertEqual(styles.get(state.doc, 'body').font.size, Pt(10))
-        # 18pt × 10/8
-        self.assertEqual(styles.get(state.doc, 'article_title').font.size, Pt(22.5))
+        # título do artigo: sizes.article_title_pt (padrão 17), não a escala
+        self.assertEqual(styles.get(state.doc, 'article_title').font.size, Pt(17))
+        # seção: body × section_title_ratio (1.2)
+        self.assertEqual(styles.get(state.doc, 'heading2').font.size, Pt(12))
 
     def test_caption_ratio(self):
         state = _state({'sizes': {'body_pt': 10, 'caption_ratio': 0.9}})
@@ -218,7 +236,8 @@ class TestStyles(unittest.TestCase):
     def test_primary_color_on_titles_only(self):
         state = _state({'colors': {'primary': '#1A4D80'}})
         self.assertEqual(styles.get(state.doc, 'heading2').font.color.rgb, RGBColor(0x1A, 0x4D, 0x80))
-        self.assertIsNone(styles.get(state.doc, 'body').font.color.rgb)
+        # o corpo fica na cor de texto (preto)
+        self.assertEqual(styles.get(state.doc, 'body').font.color.rgb, RGBColor(0, 0, 0))
 
     def test_paragraph_space_and_indent(self):
         state = _state({'spacing': {'paragraph_pt': 0, 'paragraph_indent_pt': 0}})
@@ -293,8 +312,9 @@ class TestTables(unittest.TestCase):
         table = self._table({'sizes': {'body_pt': 10, 'table_cell_ratio': 0.8}})
         self.assertEqual(table.rows[1].cells[0].paragraphs[0].runs[0].font.size, Pt(8))
 
-    def test_default_cell_size_is_7pt(self):
-        self.assertEqual(self._table().rows[1].cells[0].paragraphs[0].runs[0].font.size, Pt(7))
+    def test_default_cell_size_follows_body(self):
+        # 10 pt × 0.875 = 8.75, arredondado ao meio ponto (w:sz)
+        self.assertEqual(self._table().rows[1].cells[0].paragraphs[0].runs[0].font.size, Pt(9))
 
 
 class TestCaptionsAndLinks(unittest.TestCase):
@@ -319,10 +339,21 @@ class TestCaptionsAndLinks(unittest.TestCase):
         self.assertEqual(link_run.font.color.rgb, RGBColor(0x8B, 0, 0))
         self.assertIsNone(runs['Ver '].font.color.rgb)
 
-    def test_links_keep_color_by_default(self):
+    def test_links_gray_by_default(self):
+        """
+        Paleta neutra: link cinza (#6B6B6B), 5.3:1 com o branco e 4.7:1
+        com o texto preto (> 3:1), então dispensa sublinhado (WCAG 1.4.1).
+        """
         state = _render(_state(), '<p><ext-link ext-link-type="uri" xlink:href="https://scielo.org">x</ext-link></p>')
         link_run = [r for p in state.doc.paragraphs for h in p.hyperlinks for r in h.runs][0]
-        self.assertIsNone(link_run.font.color.rgb)
+        self.assertEqual(link_run.font.color.rgb, RGBColor(0x6B, 0x6B, 0x6B))
+        self.assertFalse(link_run.font.underline)
+
+    def test_link_close_to_text_color_is_underlined(self):
+        state = _render(_state({'colors': {'accent': '#222222'}}),
+                        '<p><ext-link ext-link-type="uri" xlink:href="https://scielo.org">x</ext-link></p>')
+        link_run = [r for p in state.doc.paragraphs for h in p.hyperlinks for r in h.runs][0]
+        self.assertTrue(link_run.font.underline)
 
 
 class TestPipeline(unittest.TestCase):

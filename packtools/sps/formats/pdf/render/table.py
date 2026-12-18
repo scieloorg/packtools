@@ -50,10 +50,12 @@ def cell_size(state):
     )
 
 
-def add_caption(state, runs, role):
+def add_caption(state, runs, role, below=False):
     """
     Legenda justificada (a de figura pode ser centralizada:
-    figures.caption_align); a de tabela tem entrelinha simples e fica presa à tabela.
+    figures.caption_align); a de tabela tem entrelinha simples e, acima
+    dela, fica presa à tabela (below=True: legenda abaixo do objeto, que
+    não se prende ao que vem depois).
     """
     paragraph = state.doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
@@ -63,10 +65,10 @@ def add_caption(state, runs, role):
         # Herdado do old_pdf: SCL Table Heading não define entrelinha; sem isso a
         # legenda longa fica espaçada como o texto do corpo.
         paragraph.paragraph_format.line_spacing = 1.0
-    if styles.apply(paragraph, state.doc, role) is not None and role == "table_caption":
+    if styles.apply(paragraph, state.doc, role) is not None and role == "table_caption" and not below:
         # a legenda não fica sozinha no fim da página, separada da tabela
         paragraph.paragraph_format.keep_with_next = True
-    if role == "table_caption":
+    if role == "table_caption" and not below:
         paragraph.paragraph_format.space_after = caption_gap(state)
     # só o rótulo (já marcado bold na extração) fica em negrito
     add_runs(
@@ -86,9 +88,11 @@ def add_table(state, block):
     """
     # alvo de <xref ref-type="table">: a marca vai na legenda ou, sem ela, na 1ª célula
     mark = [{"bookmark": block["anchor"]}] if block.get("anchor") else []
-    if has_content(block["caption"]):
-        add_caption(state, mark + block["caption"], "table_caption")
-    elif mark and block["cells"]:
+    above = state.custom["tables"]["caption_position"] == "above"
+    caption = mark + block["caption"] if has_content(block["caption"]) else []
+    if caption and above:
+        add_caption(state, caption, "table_caption")
+    elif mark and block["cells"] and not caption:
         first = block["cells"][0]
         first["runs"] = mark + first["runs"]
     single = block["layout"] == SINGLE_COLUMN
@@ -96,12 +100,19 @@ def add_table(state, block):
         # Flutua só quando interrompe o corpo em colunas; em seção de coluna única
         # (anexos) fica no fluxo, podendo quebrar entre páginas. Fica no render
         # (e não no layout) porque depende do estado da seção em construção.
+        # No pé/topo da página (block["float"]), quem posiciona é o quadro
+        # (render.floats), e a tabela não flutua sozinha.
         _add_grid(
             state,
             block,
             single,
-            floating=single and state.multi_column and not state.locked,
+            floating=single and state.multi_column and not state.locked and not block.get("float"),
         )
+    if caption and not above:
+        # legenda abaixo: depois da tabela e antes das notas (num <table-wrap>
+        # com várias <table>, depois do 1º painel, que é o que tem a legenda)
+        paragraph = add_caption(state, caption, "table_caption", below=True)
+        paragraph.paragraph_format.space_before = caption_gap(state)
     for i, runs in enumerate(block["foot"]):
         paragraph = state.doc.add_paragraph()
         paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY

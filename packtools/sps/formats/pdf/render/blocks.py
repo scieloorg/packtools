@@ -9,7 +9,7 @@ from docx.text.paragraph import Paragraph
 from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config.page import SINGLE_COLUMN
 from packtools.sps.formats.pdf.extract.runs import has_content
-from packtools.sps.formats.pdf.render import accessibility, styles
+from packtools.sps.formats.pdf.render import accessibility, floats, styles
 from packtools.sps.formats.pdf.render.inline import add_runs
 from packtools.sps.formats.pdf.render.table import add_caption, add_table, caption_gap
 
@@ -61,6 +61,8 @@ COMPACT_ROLES = {
     "article_category",
     "article_title",
 }
+# Categoria, título e autores: alinhados conforme first_page.title_align.
+FRONT_TITLE_ROLES = {"article_category", "article_title", "author"}
 # Títulos de resumo: ficam a COMPACT_GAP do resumo que introduzem.
 TITLE_ROLES = {"abstract_title"}
 
@@ -103,9 +105,20 @@ def render_blocks(state, blocks):
     """
     body = state.doc.element.body
     for block in blocks:
-        state.set_full_width(block.get("layout") == SINGLE_COLUMN)
+        position = block.get("float")
+        # no pé/topo, o quadro já tem a largura toda: não abre seção de 1 coluna
+        state.set_full_width(block.get("layout") == SINGLE_COLUMN and not position)
         start = len(body)
         RENDERERS[block["type"]](state, block)
+        if position:
+            # o último filho de body é o w:sectPr; o bloco é o que veio antes dele
+            elements = list(body[start - 1 : len(body) - 1])
+            floats.frame(state, elements, position, block["type"])
+            if not block.get("deferred"):
+                # adiado (layout.placement.defer_float), já está na página certa
+                floats.anchor_earlier(body, elements)
+            # o texto seguinte continua o fluxo do bloco anterior ao quadro
+            continue
         gap = block_gap(state.previous_block, block, state.custom["spacing"])
         if gap is not None:
             _ensure_space_before(state, body, start, gap)
@@ -207,6 +220,8 @@ def paragraph(state, block):
         para.paragraph_format.line_spacing = 1.0
     elif role == "keywords":
         para.paragraph_format.space_after = KEYWORDS_SPACE_AFTER
+    if role in FRONT_TITLE_ROLES and state.custom["first_page"]["title_align"] == "center":
+        para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     if role in HEADING_LEVELS:
         accessibility.set_outline_level(para, HEADING_LEVELS[role])
     if block.get("list_level"):
@@ -255,7 +270,8 @@ def figure(state, block):
     """
     # alvo de <xref ref-type="fig">: a marca vai no parágrafo da imagem
     mark = [{"bookmark": block["anchor"]}] if block.get("anchor") else []
-    if block["caption_first"] and has_content(block["caption"]):
+    caption_first = caption_above(state, block)
+    if caption_first and has_content(block["caption"]):
         caption = add_caption(state, mark + block["caption"], block["caption_role"])
         caption.paragraph_format.space_after = caption_gap(state)
         mark = []
@@ -272,8 +288,17 @@ def figure(state, block):
             mark + [{"text": block["alt"] or block["href"] or "[Figure]"}],
             state,
         )
-    if not block["caption_first"] and has_content(block["caption"]):
+    if not caption_first and has_content(block["caption"]):
         add_caption(state, block["caption"], block["caption_role"])
+
+
+def caption_above(state, block):
+    """
+    Legenda acima da imagem? Tabela publicada como imagem (caption_role
+    table_caption) segue tables.caption_position; figura, figures.caption_position.
+    """
+    group = "tables" if block["caption_role"] == "table_caption" else "figures"
+    return state.custom[group]["caption_position"] == "above"
 
 
 def _picture(state, href, width, height, alt=None):
