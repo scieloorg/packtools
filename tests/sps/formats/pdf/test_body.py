@@ -662,7 +662,9 @@ class TableDedupTest(unittest.TestCase):
         self.assertEqual(block['layout'], SINGLE)
 
         def columns(**data):
-            return [s._sectPr.xpath('./w:cols/@w:num') for s in docx(root, **data).sections]
+            # no fluxo: no pé/topo da página (padrão) o quadro não abre seção
+            inline = {'tables': {'placement': 'inline'}}
+            return [s._sectPr.xpath('./w:cols/@w:num') for s in docx(root, customization=inline, **data).sections]
 
         # sem override: tudo na seção de 2 colunas; com: a tabela abre uma seção de 1 coluna
         self.assertEqual(columns(), [[], ['2']])

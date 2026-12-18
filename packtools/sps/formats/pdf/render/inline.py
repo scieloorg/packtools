@@ -6,6 +6,7 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.extract import formula
 from packtools.sps.formats.pdf.render import styles
 
@@ -52,9 +53,14 @@ def add_runs(paragraph, runs, state, char_role=None, size=None, bold=None, image
             ("anchor", run["anchor"]) if run.get("anchor") else None
         )
         if target:
-            accent = state.custom["colors"]["accent"]
-            if accent:
-                docx_run.font.color.rgb = RGBColor.from_string(accent)
+            colors = state.custom["colors"]
+            if colors["accent"]:
+                docx_run.font.color.rgb = RGBColor.from_string(colors["accent"])
+            # ACESSIBILIDADE (WCAG 1.4.1): link da mesma cor do texto (ex. a
+            # paleta neutra, tudo preto) só se distingue sublinhado. Ver
+            # config.customization.links_underlined; não remover.
+            if colors["accent"] and colors["text"] and customization.links_underlined(colors):
+                docx_run.underline = True
             if link is None or link[0] != target:
                 link = (target, _hyperlink(paragraph, docx_run, *target))
             link[1].append(docx_run._r)
