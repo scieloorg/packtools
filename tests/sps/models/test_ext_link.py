@@ -1,14 +1,14 @@
 """
 Unit tests for ext-link model data extraction.
 
-Tests the ExtLink and ArticleExtLinks classes to ensure proper extraction
+Tests ArticleExtLinks to ensure proper extraction
 of ext-link elements from XML documents, including attributes and parent context.
 """
 from unittest import TestCase
 from io import BytesIO
 
 from lxml import etree
-from packtools.sps.models.ext_link import ExtLink, ArticleExtLinks
+from packtools.sps.models.ext_link import ArticleExtLinks
 
 
 def create_xml_tree(xml_content):
@@ -35,7 +35,7 @@ class TestExtLinkBasic(TestCase):
 
     def test_ext_link_extraction(self):
         """Test extraction of basic ext-link with all attributes."""
-        ext_link_model = ExtLink(self.xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(self.xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -62,7 +62,7 @@ class TestExtLinkBasic(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -85,7 +85,7 @@ class TestExtLinkMissingAttributes(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -103,7 +103,7 @@ class TestExtLinkMissingAttributes(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -121,7 +121,7 @@ class TestExtLinkMissingAttributes(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -146,7 +146,7 @@ class TestExtLinkMultiple(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 3)
@@ -236,9 +236,7 @@ class TestExtLinkInSubArticles(TestCase):
     def test_ext_links_deeply_nested_sub_articles(self):
         """Test ext-link extraction from sub-articles nested more than two levels deep.
 
-        Regression test for the recursive traversal fix: the previous implementation
-        used two nested for-loops, silently missing ext-links beyond the second level.
-        The fix uses _collect_ext_links() which recurses through fulltexts at any depth.
+        Regression test: ext-links beyond the second level must not be missed.
         """
         xml = (
             '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="en">'
@@ -319,7 +317,7 @@ class TestExtLinkTextContent(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -338,7 +336,7 @@ class TestExtLinkTextContent(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -356,7 +354,7 @@ class TestExtLinkNoExtLinks(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 0)
@@ -395,7 +393,7 @@ class TestExtLinkDifferentTypes(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 5)
@@ -425,7 +423,7 @@ class TestExtLinkInFrontAndBack(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -444,7 +442,7 @@ class TestExtLinkInFrontAndBack(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 1)
@@ -464,7 +462,7 @@ class TestExtLinkInFrontAndBack(TestCase):
             '</article>'
         )
         xml_tree = create_xml_tree(xml)
-        ext_link_model = ExtLink(xml_tree.getroot())
+        ext_link_model = ArticleExtLinks(xml_tree.getroot())
         items = list(ext_link_model.ext_links)
 
         self.assertEqual(len(items), 3)
