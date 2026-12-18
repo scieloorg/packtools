@@ -87,12 +87,10 @@ class TestVisualResourceBase(unittest.TestCase):
     def test_accessibility_data(self):
         """Verifica se os dados de acessibilidade são extraídos corretamente."""
         resource_1 = VisualResourceBase(self.media_1)
-        self.assertIsNone(
-            resource_1.accessibility.alt_text
-        )  # Sem <alt-text>, deve ser None
+        self.assertNotIn("alt_text", resource_1.accessibility.data)  # Sem <alt-text>
 
         resource_2 = VisualResourceBase(self.media_2)
-        self.assertIsNone(resource_2.accessibility.alt_text)
+        self.assertNotIn("alt_text", resource_2.accessibility.data)
 
     def test_data_output(self):
         self.maxDiff = None
