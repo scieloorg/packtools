@@ -148,7 +148,7 @@ def create_author(item, citation):
         </citation>
     """
     try:
-        main_author = item.get("main_author")
+        main_author = (item.get("all_authors") or [None])[0]
         el = ET.Element("author")
         el.text = " ".join([main_author.get("surname"), main_author.get("given-names")])
         citation.append(el)
