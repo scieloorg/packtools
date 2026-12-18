@@ -1,6 +1,7 @@
 from unittest import TestCase
 from lxml import etree
-from packtools.sps.models.fn import XMLFns
+from packtools.sps.models.article_and_subarticles import Fulltext
+from packtools.sps.models.fn import fn_data, fn_group_notes
 
 
 class FnGroupsTest(TestCase):
@@ -40,10 +41,9 @@ class FnGroupsTest(TestCase):
 
     def setUp(self):
         self.xml_tree = etree.fromstring(self.XML)
-        self.fns = XMLFns(self.xml_tree)
 
     def test_article_fn_groups_notes(self):
-        obtained = list(self.fns.article_fn_groups_notes())
+        obtained = list(fn_group_notes(Fulltext(self.xml_tree)))
 
         # Verifica estrutura básica
         for fn_data in obtained:
@@ -72,7 +72,7 @@ class FnGroupsTest(TestCase):
         self.assertEqual(obtained[1]["fn_text"], "**Artigo foi apresentado na XVIII Conferência Internacional de Biblioteconomia 2014")
 
     def test_sub_article_fn_groups_notes(self):
-        obtained = list(self.fns.sub_article_fn_groups_notes())
+        obtained = list(fn_group_notes(Fulltext(self.xml_tree.find("sub-article"))))
 
         # Verifica estrutura básica
         for fn_data in obtained:
@@ -99,3 +99,31 @@ class FnGroupsTest(TestCase):
         self.assertEqual(obtained[1]["fn_id"], "fn04")
         self.assertEqual(obtained[1]["fn_type"], "presented-at")
         self.assertEqual(obtained[1]["fn_text"], "**The article was presented at the XVIII International Conference on Library Science 2014")
+
+
+class FnDataTest(TestCase):
+    def test_fn_data(self):
+        node = etree.fromstring(
+            '<fn id="f1" fn-type="conflict"><label>*</label><title>Conflict</title>'
+            '<bold>Important</bold><p>This is a footnote.</p></fn>'
+        )
+        self.assertEqual(
+            fn_data(node),
+            {
+                "fn_id": "f1",
+                "fn_type": "conflict",
+                "fn_label": "*",
+                "fn_text": "*ConflictImportantThis is a footnote.",
+                "fn_bold": "Important",
+                "fn_title": "Conflict",
+            },
+        )
+
+    def test_fn_groups_in_front_body_and_back(self):
+        xml = etree.fromstring(
+            '<article><front><fn-group><fn id="f1"/></fn-group></front>'
+            '<back><fn-group><fn id="f2"/></fn-group></back></article>'
+        )
+        items = list(fn_group_notes(Fulltext(xml)))
+        self.assertEqual([i["fn_id"] for i in items], ["f1", "f2"])
+        self.assertEqual({i["fn_parent"] for i in items}, {"fn-group"})

@@ -1,6 +1,5 @@
-from packtools.sps.models.basenotes import Fn
 from packtools.sps.models.article_and_subarticles import Fulltext
-from packtools.sps.models.fn import FulltextFnGroups
+from packtools.sps.models.fn import fn_data, fn_group_notes
 
 
 class XMLFns:
@@ -8,18 +7,18 @@ class XMLFns:
         self.xml_tree = xml_tree
 
     def article_fn_groups_notes(self):
-        yield from FulltextFnGroups(self.xml_tree.find(".")).items
+        yield from fn_group_notes(Fulltext(self.xml_tree.find(".")))
 
     def sub_article_fn_groups_notes(self):
         for sub_article in self.xml_tree.xpath(".//sub-article"):
-            yield from FulltextFnGroups(sub_article).items
+            yield from fn_group_notes(Fulltext(sub_article))
 
     @property
     def fn_edited_by(self):
         article = self.xml_tree.find(".")
         parent = Fulltext(article).attribs_parent_prefixed
         return [
-            {**parent, **Fn(node).data}
+            {**parent, **fn_data(node)}
             for node in article.xpath(
                 "front/article-meta/author-notes/fn[@fn-type='edited-by']"
             )

@@ -1,4 +1,10 @@
-from packtools.sps.models.author_notes import FulltextAuthorNotes
+from packtools.sps.models.article_and_subarticles import Fulltext
+from packtools.sps.models.author_notes import author_notes_fns, corresp_data
+
+
+def _author_notes(node):
+    fulltext = Fulltext(node)
+    return {"corresp_data": list(corresp_data(fulltext)), "fns": list(author_notes_fns(fulltext))}
 
 
 class XMLAuthorNotes:
@@ -6,10 +12,8 @@ class XMLAuthorNotes:
         self.xml_tree = xml_tree
 
     def article_author_notes(self):
-        group = FulltextAuthorNotes(self.xml_tree.find("."))
-        return {"corresp_data": list(group.corresp_data), "fns": list(group.items)}
+        return _author_notes(self.xml_tree.find("."))
 
     def sub_article_author_notes(self):
         for sub_article in self.xml_tree.xpath(".//sub-article"):
-            group = FulltextAuthorNotes(sub_article)
-            yield {"corresp_data": list(group.corresp_data), "fns": list(group.items)}
+            yield _author_notes(sub_article)
