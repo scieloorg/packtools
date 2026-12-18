@@ -145,7 +145,7 @@ class ArticleTocSectionsTest(TestCase):
             with self.subTest(i):
                 self.assertDictEqual(obtained[i], item)
 
-    def test_article_section_dict(self):
+    def test_sections_by_lang(self):
         self.maxDiff = None
         self.xmltree = etree.fromstring(
             """
@@ -213,7 +213,7 @@ class ArticleTocSectionsTest(TestCase):
             ]
         }
 
-        obtained = self.article_toc_sections.sections_dict
+        obtained = self.article_toc_sections.sections_by_lang
 
         self.assertDictEqual(obtained, expected)
 
@@ -431,7 +431,7 @@ class ArticleTocSectionsTest(TestCase):
             with self.subTest(i):
                 self.assertDictEqual(obtained[i], item)
 
-    def test_article_section_with_subsection_dict(self):
+    def test_sections_by_lang_with_subsection(self):
         self.maxDiff = None
         self.xmltree = etree.fromstring(
             """
@@ -502,7 +502,7 @@ class ArticleTocSectionsTest(TestCase):
                 }
             ]
         }
-        obtained = self.article_toc_sections.sections_dict
+        obtained = self.article_toc_sections.sections_by_lang
 
         self.assertEqual(len(obtained), 2)
 
@@ -511,3 +511,42 @@ class ArticleTocSectionsTest(TestCase):
             for i, item in enumerate(sections_list):
                 with self.subTest(lang):
                     self.assertDictEqual(expected[lang][i], item)
+
+
+class ArticleTocSectionsContractTest(TestCase):
+    """core: v2 ArticleTocSections(xmltree=).sections → section;
+    scms: article_toc_sections.ArticleTocSections(xmltree) .article_section e
+    .sub_article_section (listas) → text, lang."""
+
+    XML = """
+        <article article-type="research-article" xml:lang="en">
+        <front><article-meta><article-categories>
+            <subj-group subj-group-type="heading"><subject>Health<xref ref-type="fn" rid="f1">*</xref></subject>
+                <subj-group><subject>Sub</subject></subj-group>
+            </subj-group>
+        </article-categories></article-meta></front>
+        <sub-article article-type="translation" id="s1" xml:lang="pt"><front-stub>
+            <article-categories><subj-group subj-group-type="heading"><subject>Saúde</subject></subj-group></article-categories>
+        </front-stub></sub-article>
+        <sub-article article-type="translation" id="s2" xml:lang="es"><front-stub/></sub-article>
+        </article>
+    """
+
+    def test_v2_sections(self):
+        sections = ArticleTocSections(xmltree=etree.fromstring(self.XML)).sections
+        self.assertEqual(
+            [("en", "Health", ["Sub"]), ("pt", "Saúde", []), ("es", None, None)],
+            [(i["parent_lang"], i.get("section"), i.get("subsections")) for i in sections],
+        )
+
+    def test_old_article_section_and_sub_article_section(self):
+        from packtools.sps.models.article_toc_sections import ArticleTocSections as Old
+
+        toc = Old(etree.ElementTree(etree.fromstring(self.XML)))
+        items = toc.article_section
+        self.assertEqual([{"lang": "en", "text": "Health"}], items)
+        items.extend(toc.sub_article_section)
+        self.assertEqual(
+            [("en", "Health", None), ("pt", "Saúde", None), ("es", None, None)],
+            [(i.get("lang"), i.get("text"), i.get("code")) for i in items],
+        )
