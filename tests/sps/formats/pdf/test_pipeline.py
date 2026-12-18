@@ -112,7 +112,13 @@ class InternalLinksTest(unittest.TestCase):
                     pipeline_docx(root, dict(DATA)).save(path)
                     with zipfile.ZipFile(path) as package:
                         body = etree.fromstring(package.read('word/document.xml'))
-                marks = {b.get(w + 'name') for b in body.iter(w + 'bookmarkStart')}
+                        # afiliações e notas de autor ficam no rodapé da 1ª página
+                        # (first_page.front_notes "footer"), com seus marcadores
+                        parts = [
+                            etree.fromstring(package.read(n)) for n in package.namelist()
+                            if n.startswith('word/footer') and n.endswith('.xml')
+                        ]
+                marks = {b.get(w + 'name') for part in [body, *parts] for b in part.iter(w + 'bookmarkStart')}
                 links = [h.get(w + 'anchor') for h in body.iter(w + 'hyperlink') if h.get(w + 'anchor')]
                 # um link por <xref> com @rid
                 self.assertEqual(len(links), len(root.xpath('//xref[@rid]')))
@@ -126,7 +132,10 @@ class RenderTest(unittest.TestCase):
 
     def test_layout_styles_are_used(self):
         used = {p.style.name for p in self.doc.paragraphs if p.style is not None}
-        for style in ('SCL Article Title', 'SCL Author', 'SCL Affiliation', 'SCL Abstract Title',
+        footer = {p.style.name for p in self.doc.sections[0].first_page_footer.paragraphs if p.style is not None}
+        # afiliação: no rodapé da 1ª página (first_page.front_notes "footer")
+        self.assertIn('SCL Affiliation', footer)
+        for style in ('SCL Article Title', 'SCL Author', 'SCL Abstract Title',
                       'SCL Paragraph Abstract', 'SCL Paragraph Keywords', 'SCL Section Title',
                       'SCL Paragraph', 'SCL Paragraph Reference', 'SCL Table Heading', 'SCL Figure Caption'):
             self.assertIn(style, used)
@@ -135,10 +144,12 @@ class RenderTest(unittest.TestCase):
         first = self.doc.sections[0]
         self.assertIn('Acta', first.first_page_header.tables[0].cell(0, 0).text)
         self.assertIn('10.1590/1809-4392202202951', first.first_page_header.tables[0].cell(0, 1).text)
-        self.assertTrue(first.first_page_footer.paragraphs[0].text.startswith('CITE AS: '))
-        self.assertIn('VOL. 53 (4) 2023: 271-280', first.first_page_footer.paragraphs[1].text)
-        for section in self.doc.sections:
-            self.assertEqual(section._sectPr.xpath('./w:pgNumType/@w:start'), ['271'])
+        self.assertTrue(first.first_page_footer.paragraphs[-2].text.startswith('CITE AS: '))
+        self.assertIn('VOL. 53 (4) 2023: 271-280', first.first_page_footer.paragraphs[-1].text)
+        # corpo em página nova: só a 1ª seção reinicia a numeração
+        self.assertEqual(first._sectPr.xpath('./w:pgNumType/@w:start'), ['271'])
+        for section in self.doc.sections[1:]:
+            self.assertEqual(section._sectPr.xpath('./w:pgNumType/@w:start'), [])
 
     def test_body_in_two_columns_and_annex_in_one(self):
         columns = [s._sectPr.xpath('./w:cols/@w:num') for s in self.doc.sections]

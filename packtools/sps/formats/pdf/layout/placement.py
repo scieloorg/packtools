@@ -17,22 +17,35 @@ layout por conta própria. A troca de seção (abrir/fechar a seção de
 coluna única) continua no render, porque depende do estado do documento
 em construção (``render.document.State``), não do bloco.
 
+Uma terceira decisão, só no corpo e só com a customização (``custom``):
+
+3. **Posição**: no pé (``"bottom"``) ou no topo (``"top"``) da página em
+   que o elemento é citado, na largura toda, ou no fluxo (``None``).
+   ``tables.placement`` e ``figures.placement``; um elemento mais alto que
+   ``float_max_height_ratio`` da altura útil fica no fluxo (``float_height``
+   estima a altura).
+
 Contrato com o render (chaves que ``place`` acrescenta):
 
-    tabela  {"layout", "width", "column_widths"}
-    figura  {"layout", "width", "height"}   (height None = imagem ilegível)
-    fórmula {"layout", "width"}             (largura onde o render a centraliza)
+    tabela  {"layout", "width", "column_widths", "float"}
+    figura  {"layout", "width", "height", "float"}   (height None = imagem ilegível)
+    fórmula {"layout", "width"}                      (largura onde o render a centraliza)
+
+"float": "top", "bottom" ou None (no fluxo). Nos painéis de um mesmo
+<table-wrap>, o mesmo valor em todos.
 
 Nenhuma função aqui usa python-docx: são testáveis só com dicts.
 """
 
 from packtools.sps.formats.pdf.config.page import DOUBLE_COLUMN, SINGLE_COLUMN
+from packtools.sps.formats.pdf.extract.runs import runs_text
 from packtools.sps.formats.pdf.extract.table import max_cell_length
 from packtools.sps.formats.pdf.layout.page import (
     EMU_PER_POINT,
     block_width,
     column_width,
     content_height,
+    content_width,
     fit_image,
 )
 
@@ -269,7 +282,7 @@ def column_widths(weights, word_widths, width):
 # -----------------
 
 
-def place(blocks, page, assets, overrides=None, force=None):
+def place(blocks, page, assets, overrides=None, force=None, custom=None):
     """
     Decide o layout e as medidas finais de tabelas, figuras e fórmulas em
     bloco e os anota nos blocos.
@@ -288,6 +301,11 @@ def place(blocks, page, assets, overrides=None, force=None):
     force : str, opcional
         Um layout para todos os elementos (capa e anexos, que já são de
         coluna única).
+    custom : dict, opcional
+        Customização validada (config.customization.load). Só no corpo:
+        ``tables``/``figures`` dão a largura (``width`` "full" = largura
+        toda) e a posição (``placement``). Sem ela (capa, anexos), tudo
+        fica no fluxo, na largura calculada.
 
     Retorna
     -------
@@ -310,20 +328,211 @@ def place(blocks, page, assets, overrides=None, force=None):
             continue
         if block["type"] not in ("table", "figure") or id(block) in measured:
             continue
+        group = _options(custom, block)
         layout = force or overrides.get(block.get("id"))
         if layout not in (SINGLE_COLUMN, DOUBLE_COLUMN):
-            layout = (
-                table_layout(_panels(blocks, index))
-                if block["type"] == "table"
-                else figure_layout(block, page, assets)
-            )
+            if group and group["width"] == "full":
+                layout = SINGLE_COLUMN
+            elif block["type"] == "table":
+                layout = table_layout(_panels(blocks, index))
+            else:
+                layout = figure_layout(block, page, assets)
         if block["type"] == "table":
-            for panel in _panels(blocks, index):
+            panels = _panels(blocks, index)
+            for panel in panels:
                 _measure_table(panel, layout, page, assets)
                 measured.add(id(panel))
+            position = None if force else float_position(panels, page, custom)
+            for panel in panels:
+                panel["float"] = position
         else:
             _measure_figure(block, layout, page, assets)
+            block["float"] = None if force else float_position([block], page, custom)
+    if custom and not force:
+        avoid_float_collisions(blocks, page, custom)
     return blocks
+
+
+def _options(custom, block):
+    """Grupo da customização do elemento (tables/figures), ou None sem customização."""
+    if not custom:
+        return None
+    return custom["tables" if block["type"] == "table" else "figures"]
+
+
+# -----------------
+# 3. Posição: pé ou topo da página, ou no fluxo
+# -----------------
+
+# Estimativas de altura (pt), sem medir a fonte: largura média de um
+# caractere em em e entrelinha em múltiplos da fonte. Erram para mais, de
+# propósito: na dúvida, o elemento fica no fluxo.
+CHAR_WIDTH_EM = 0.5
+LINE_HEIGHT = 1.25
+# Corpo quando a customização não diz (SCL Paragraph do layout.docx).
+FALLBACK_BODY_PT = 8
+CELL_PADDING_PT = 2
+
+
+def float_position(blocks, page, custom):
+    """
+    Posição de uma tabela (todos os painéis) ou figura: o ``placement`` da
+    customização ("top"/"bottom"), ou None (no fluxo) se for "inline", se
+    não houver customização, se a altura não puder ser estimada ou se ela
+    passar de ``float_max_height_ratio`` da altura útil.
+
+    No pé ou no topo, o elemento ocupa um quadro na largura toda (o
+    render centraliza nele a tabela ou a imagem): o texto em colunas
+    continua acima ou abaixo dele.
+    """
+    group = _options(custom, blocks[0])
+    if not group or group["placement"] == "inline":
+        return None
+    height = float_height(blocks, page, custom)
+    limit = content_height(page) / EMU_PER_POINT * group["float_max_height_ratio"]
+    if height is None or height > limit:
+        return None
+    return group["placement"]
+
+
+OTHER_POSITION = {"bottom": "top", "top": "bottom"}
+# Fração da capacidade de texto de uma página (colunas × altura útil) usada
+# para dizer que dois elementos estão "na mesma página": menos que 1, porque
+# os próprios quadros tomam espaço.
+PAGE_TEXT_FACTOR = 0.8
+# Fração da altura útil que os quadros de uma página podem ocupar juntos.
+FLOATS_PAGE_SHARE = 0.75
+
+
+def avoid_float_collisions(blocks, page, custom):
+    """
+    Evita quadros que não cabem juntos na mesma página.
+
+    Sem saber a paginação (é o LibreOffice quem pagina), estima-se a altura
+    do texto entre um elemento e o seguinte: se ela não enche uma página,
+    os dois podem cair na mesma. Então:
+
+    - dois quadros na mesma posição (dois no pé) se sobrepõem: o segundo
+      vai para a outra posição (pé -> topo);
+    - se as duas posições já estão tomadas, ou se as alturas somadas
+      passam de FLOATS_PAGE_SHARE da altura útil, o LibreOffice leva o
+      parágrafo âncora para a página seguinte e deixa o resto da página em
+      branco. O segundo é adiado (``defer_float``): vai para depois do
+      texto que, estimado, enche a página, e fica na página seguinte.
+
+    O adiamento não passa de um título de seção, para não mudar a seção em
+    que a tabela/figura está na árvore de tags (acessibilidade: a
+    ordem de leitura e a estrutura acompanham a ordem do documento).
+    """
+    body = custom["sizes"]["body_pt"] or FALLBACK_BODY_PT
+    column = column_width(page) / EMU_PER_POINT
+    capacity = content_height(page) / EMU_PER_POINT * page["column_count"] * PAGE_TEXT_FACTOR
+    share = content_height(page) / EMU_PER_POINT * FLOATS_PAGE_SHARE
+    used, heights = set(), 0.0
+    text = capacity  # antes do 1º elemento, nada ocupa a página
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
+        index += 1
+        if block["type"] in ("paragraph", "heading"):
+            text += _block_text_height(block, column, body)
+            continue
+        if block["type"] not in ("table", "figure") or block.get("panel"):
+            continue
+        if text >= capacity:
+            used, heights, text = set(), 0.0, 0.0
+        position = block.get("float")
+        if position is None:
+            continue
+        group = _panels(blocks, index - 1) if block["type"] == "table" else [block]
+        height = float_height(group, page, custom) or 0.0
+        if position in used:
+            position = OTHER_POSITION[position]
+        if position in used or (used and heights + height > share):
+            if defer_float(blocks, index - 1, len(group), capacity - text, column, body):
+                # reprocessado na nova posição, já na página seguinte
+                index -= 1
+                continue
+            position = None
+        if position:
+            used.add(position)
+            heights += height
+        for panel in group:
+            panel["float"] = position
+
+
+def defer_float(blocks, index, count, remaining, column, body):
+    """
+    Move os ``count`` blocos a partir de ``index`` (o quadro e seus
+    painéis) para depois dos parágrafos que somam ``remaining`` de altura
+    de texto (o resto estimado da página). Retorna False, sem mover nada,
+    se antes disso houver um título, outro quadro ou o fim do texto.
+    """
+    group = blocks[index : index + count]
+    position = index + count
+    filled = 0.0
+    while filled < remaining:
+        if position >= len(blocks) or blocks[position]["type"] != "paragraph":
+            return False
+        filled += _block_text_height(blocks[position], column, body)
+        position += 1
+    del blocks[index : index + count]
+    position -= count
+    blocks[position:position] = group
+    for panel in group:
+        panel["deferred"] = True
+    return True
+
+
+def _block_text_height(block, column, body):
+    """Altura estimada (pt) de um parágrafo ou título no corpo em colunas."""
+    return _text_height(runs_text(block["runs"]), column, body)
+
+
+def float_height(blocks, page, custom):
+    """
+    Altura estimada (pt) do elemento no quadro: legenda, objeto e notas.
+
+    Tabela: cada linha tem a altura da célula com mais linhas de texto
+    (texto ÷ largura da coluna). Figura: a altura anotada (None se a
+    imagem não pôde ser lida, e então não há estimativa).
+    """
+    body = custom["sizes"]["body_pt"] or FALLBACK_BODY_PT
+    small = body * custom["sizes"]["table_cell_ratio"]
+    frame = content_width(page) / EMU_PER_POINT
+    total = 0.0
+    for block in blocks:
+        total += _text_height(runs_text(block["caption"]), frame, body)
+        if block["type"] == "figure":
+            if block.get("height") is None:
+                return None
+            total += block["height"] / EMU_PER_POINT
+            continue
+        total += _rows_height(block, small)
+        total += sum(_text_height(runs_text(runs), frame, small) for runs in block["foot"])
+    return total
+
+
+def _text_height(text, width_pt, size):
+    """Altura (pt) de um texto corrido em width_pt, na fonte size (0 sem texto)."""
+    if not text.strip():
+        return 0.0
+    per_line = max(1, int(width_pt / (size * CHAR_WIDTH_EM)))
+    lines = -(-len(text) // per_line)
+    return lines * size * LINE_HEIGHT
+
+
+def _rows_height(block, size):
+    """Soma das alturas estimadas das linhas da tabela (pt)."""
+    widths = [w / EMU_PER_POINT for w in block["column_widths"]]
+    rows = [size * LINE_HEIGHT + CELL_PADDING_PT] * max(1, block["nrows"])
+    for cell in block["cells"]:
+        if cell["rowspan"] > 1:
+            continue
+        width = sum(widths[cell["col"] : cell["col"] + cell["colspan"]]) or 1
+        height = _text_height(runs_text(cell["runs"]), width, size) + CELL_PADDING_PT
+        rows[cell["row"]] = max(rows[cell["row"]], height)
+    return sum(rows)
 
 
 def _measure_formula(block, layout, page):

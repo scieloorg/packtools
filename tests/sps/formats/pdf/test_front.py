@@ -444,7 +444,7 @@ class MetaTest(unittest.TestCase):
             '<journal-title-group><journal-title>Arquivo Brasileiro de Medicina Veterinária e Zootecnia'
             '</journal-title></journal-title-group>',
         )
-        header = docx(root).sections[0].first_page_header
+        header = docx(root, customization={'sizes': {'body_pt': 8}}).sections[0].first_page_header
         self.assertEqual(all_text(header)[0], 'Arquivo Brasileiro de Medicina\nVeterinária e Zootecnia')
         self.assertIsNone(header.tables[0].rows[0].cells[0].paragraphs[0].runs[0].font.size)
 

@@ -1,0 +1,17 @@
+{
+    "$comment": "Amostra para visualização (tons de bege), não é paleta do pacote: Bege escuro (cáqui): títulos em marrom bem escuro, faixa em cáqui claro.",
+    "palette": "neutra",
+    "colors": {
+        "text": "#1A1712",
+        "primary": "#433624",
+        "secondary": "#534838",
+        "accent": "#80602F",
+        "rules": "#6F5D42",
+        "page_rules": "#857152",
+        "band_fill": "#E2D5BC",
+        "table_header_fill": "#EDE4D2"
+    },
+    "first_page": {
+        "header_style": "band"
+    }
+}

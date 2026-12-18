@@ -6,8 +6,9 @@ from docx import Document
 from docx.enum.section import WD_SECTION
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.layout import page as page_layout
-from packtools.sps.formats.pdf.render import accessibility
+from packtools.sps.formats.pdf.render import accessibility, customize
 from packtools.sps.formats.pdf.render import front as front_render
 from packtools.sps.formats.pdf.render.blocks import render_blocks
 from packtools.sps.formats.pdf.render.styles import copy_styles
@@ -18,9 +19,14 @@ logger = logging.getLogger(__name__)
 class State:
     """Documento em construção e o que os handlers precisam saber sobre ele."""
 
-    def __init__(self, doc, page, assets):
-        """doc: Document em construção; page: atributos de página; assets: resolvedor de imagens."""
+    def __init__(self, doc, page, assets, custom=None):
+        """
+        doc: Document em construção; page: atributos de página; assets:
+        resolvedor de imagens; custom: customização validada
+        (config.customization.load; None = padrão).
+        """
         self.doc = doc
+        self.custom = custom or customization.load()
         self.page = page
         self.assets = assets
         self.multi_column = page["column_count"] > 1
@@ -30,12 +36,17 @@ class State:
         self.locked = False
         # nomes das marcas já inseridas (alvos de <xref>); a mesma marca não se repete
         self.bookmarks = set()
+        # último bloco escrito por render_blocks (para o espaço até o seguinte)
+        self.previous_block = None
 
     def body_section(self):
         """Segunda seção (corpo); criada com o tipo de início configurado."""
-        # Herdado do old_pdf (#1295/#1296): o padrão (default_layout.json,
-        # body_start_type="continuous") é quebra de seção contínua, para o corpo
-        # começar já na página 1, logo abaixo dos resumos, e não numa página nova.
+        # O tipo vem de default_layout.json (body_start_type) ou da
+        # customização (page.body_start_type). Padrão "new_page": o corpo
+        # começa na p. 2, como em 56% dos PDFs publicados do acervo (a 1ª
+        # página fica só com cabeçalho, título, autores e resumos).
+        # "continuous" (o padrão herdado do old_pdf, #1295/#1296) faz o corpo
+        # começar na página 1, logo abaixo dos resumos.
         while len(self.doc.sections) < 2:
             self.doc.add_section(self.page["start_type"])
         return self.doc.sections[1]
@@ -96,13 +107,14 @@ def new_document(base_layout=None):
     return doc
 
 
-def render(article, page, assets, base_layout=None, logo_spec=None):
+def render(article, page, assets, base_layout=None, logo_spec=None, custom=None):
     """
     Escreve o artigo extraído: capa (coluna única), cabeçalhos e rodapés,
     corpo em colunas, anexos em seção própria e, por fim, atributos de
     página e numeração inicial em todas as seções.
     """
-    state = State(new_document(base_layout), page, assets)
+    state = State(new_document(base_layout), page, assets, custom)
+    customize.apply_to_styles(state.doc, state.custom)
     meta = article["meta"]
     accessibility.set_document_properties(state.doc, meta)
 
@@ -136,11 +148,16 @@ def render(article, page, assets, base_layout=None, logo_spec=None):
     # quebra de página. É fpage (e não fpage + 1) porque o campo PAGE já
     # incrementa sozinho. Sem fpage (publicação contínua, com elocation-id),
     # as folhas são numeradas na ordem natural: a primeira é 1, não 0.
+    #
+    # Com o corpo em página nova (body_start_type "new_page", o padrão), o
+    # reinício fica só na 1ª seção: repetido na do corpo, a página 2 voltaria
+    # a ser fpage. Sem ele, o LibreOffice continua a contagem da seção anterior.
     try:
         start = int(meta["fpage"])
     except ValueError:
         start = 1
-    for section in state.doc.sections:
+    restart = state.doc.sections if page["start_type"] == WD_SECTION.CONTINUOUS else state.doc.sections[:1]
+    for section in restart:
         _set_start_page(section, start)
     return state.doc
 

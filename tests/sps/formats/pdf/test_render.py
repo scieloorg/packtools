@@ -27,6 +27,7 @@ from lxml import etree
 from PIL import Image
 
 from packtools.sps.formats.pdf import assets as assets_module
+from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config import page as page_config
 from packtools.sps.formats.pdf.convert import convert_docx_to_pdf
 from packtools.sps.formats.pdf.assets import EMU_PER_INCH, Assets
@@ -34,10 +35,13 @@ from packtools.sps.formats.pdf.layout import page as page_layout
 from packtools.sps.formats.pdf.layout.placement import EMPTY_COLUMN_WIDTH, figure_layout, place
 from packtools.sps.formats.pdf.render import blocks as blocks_module
 from packtools.sps.formats.pdf.render import document as document_module
+from packtools.sps.formats.pdf.render.blocks import (
+    BLOCK_GAP, BODY_GAP, COMPACT_GAP, FRAMED_AFTER, FRAMED_BEFORE, SECTION_GAP, block_gap,
+)
 from packtools.sps.formats.pdf.render.blocks import _picture, figure, formula, paragraph, render_blocks
 from packtools.sps.formats.pdf.render.document import State, new_document
 from packtools.sps.formats.pdf.render.inline import add_runs
-from packtools.sps.formats.pdf.render.table import FOOT_FONT_SIZE, add_caption, add_table
+from packtools.sps.formats.pdf.render.table import CAPTION_GAP, FOOT_FIRST_SPACE, FOOT_FONT_SIZE, FOOT_SPACE, add_caption, add_table
 from packtools.sps.utils import xml_utils
 
 from tests.sps.formats.pdf.helpers import DATA, FIXTURES_DIR, NS, docx, extract, xml
@@ -47,9 +51,17 @@ _W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 _MATH = '<mml:math><mml:mi>x</mml:mi></mml:math>'
 
 
+# Corpo em 8 pt, o tamanho do layout.docx: os testes de render medem os
+# tamanhos do layout sem a escala da customização (padrão: 10 pt).
+_LAYOUT_SIZES = {'sizes': {'body_pt': 8}}
+
+
 def _state(base_layout=DATA['base_layout'], assets_dir=None, page=None):
     """State novo: documento com os estilos do layout base, página padrão e imagens de assets_dir."""
-    return State(new_document(base_layout), page or page_config.load_page(), Assets(assets_dir))
+    return State(
+        new_document(base_layout), page or page_config.load_page(), Assets(assets_dir),
+        customization.load(_LAYOUT_SIZES),
+    )
 
 
 def _omml():
@@ -346,11 +358,19 @@ class TestPictureInsertFailure(_WithTmp):
 
 
 class TestBodySection(unittest.TestCase):
-    """Seção do corpo com quebra contínua: capa e corpo dividem a página 1 (#1295/#1296)."""
+    """
+    Seção do corpo: em página nova (padrão, o layout mais recorrente no
+    acervo: 1ª página só com cabeçalho e resumos) ou contínua (capa e corpo
+    dividem a página 1, #1295/#1296), conforme body_start_type.
+    """
 
-    def test_body_section_uses_continuous_break(self):
+    def test_body_section_starts_on_new_page_by_default(self):
         """old: test_section.py TestGetOrCreateSecondSection.test_second_section_uses_continuous_break"""
-        self.assertEqual(_state().body_section().start_type, WD_SECTION.CONTINUOUS)
+        self.assertEqual(_state().body_section().start_type, WD_SECTION.NEW_PAGE)
+
+    def test_body_section_continuous_when_configured(self):
+        page = page_config.load_page(overrides={'body_start_type': 'continuous'})
+        self.assertEqual(_state(page=page).body_section().start_type, WD_SECTION.CONTINUOUS)
 
     def test_reuses_existing_body_section(self):
         """old: test_section.py TestGetOrCreateSecondSection.test_reuses_existing_second_section_without_adding_more"""
@@ -381,10 +401,17 @@ class TestRunningHeader(unittest.TestCase):
         self.assertIn('Acta', cells[0].text)
         self.assertTrue(cells[1].text.strip())
 
-    def test_later_sections_header_stays_linked(self):
-        """old: test_section.py TestDefaultHeaderInheritance.test_second_section_header_stays_linked_after_setup"""
+    def test_body_section_has_its_own_running_header(self):
+        """
+        old: test_section.py TestDefaultHeaderInheritance.test_second_section_header_stays_linked_after_setup
+        Corpo em página nova: o LibreOffice não mostra o cabeçalho herdado,
+        então a seção do corpo tem o seu; as seguintes continuam vinculadas.
+        """
         self.assertGreater(len(self.doc.sections), 1)
-        for index, section in enumerate(self.doc.sections[1:], 1):
+        body = self.doc.sections[1].header
+        self.assertFalse(body.is_linked_to_previous)
+        self.assertIn('Acta', body.tables[0].rows[0].cells[0].text)
+        for index, section in enumerate(self.doc.sections[2:], 2):
             with self.subTest(section=index):
                 self.assertTrue(section.header.is_linked_to_previous)
 
@@ -539,6 +566,236 @@ class TestTableFootImage(_WithTmp):
         foot = [p for p in state.doc.paragraphs if p._p.findall('.//' + qn('w:drawing'))]
         self.assertEqual(len(foot), 1)
         self.assertIn('Source: Authors.', [p.text for p in state.doc.paragraphs])
+
+
+class TestTableFootSpacing(unittest.TestCase):
+    """Notas da tabela não herdam o Normal (10pt depois, entrelinha 1,15): ficavam muito afastadas."""
+
+    def test_foot_notes_are_compact(self):
+        state = _state()
+        add_table(state, _placed(_table_block(foot=['Source: Authors.', '* p < 0.05.'])))
+        first, second = state.doc.paragraphs[-2:]
+        self.assertEqual(first.paragraph_format.space_before, FOOT_FIRST_SPACE)
+        self.assertEqual(second.paragraph_format.space_before, FOOT_SPACE)
+        for p in (first, second):
+            self.assertEqual(p.paragraph_format.space_after, Pt(0))
+            self.assertEqual(p.paragraph_format.line_spacing, 1.0)
+
+
+def _texts_with_space_before(state):
+    """Texto do parágrafo -> space_before definido nele (None: vale o do estilo)."""
+    return {p.text: p.paragraph_format.space_before for p in state.doc.paragraphs if p.text}
+
+
+def _p(role='body', text='x'):
+    return {'type': 'paragraph', 'role': role, 'runs': [{'text': text}]}
+
+
+def _h(level, text='H'):
+    return {'type': 'heading', 'level': level, 'runs': [{'text': text}]}
+
+
+class TestBlockGapRule(unittest.TestCase):
+    """block_gap: espaço mínimo entre cada bloco e o anterior."""
+
+    def test_first_block_has_no_rule(self):
+        self.assertIsNone(block_gap(None, _p()))
+
+    def test_body_paragraphs(self):
+        self.assertEqual(block_gap(_p(), _p()), BODY_GAP)
+
+    def test_table_and_figure_before_and_after(self):
+        """Medianas dos PDFs publicados: 14pt antes; 11pt depois da tabela, 16pt depois da figura."""
+        self.assertEqual(FRAMED_BEFORE, Pt(14))
+        self.assertEqual(FRAMED_AFTER, {'table': Pt(11), 'figure': Pt(16)})
+        for kind in ('table', 'figure'):
+            framed = {'type': kind}
+            self.assertEqual(block_gap(_p(), framed), FRAMED_BEFORE)
+            self.assertEqual(block_gap(framed, _p()), FRAMED_AFTER[kind])
+            self.assertEqual(block_gap(_h(2), framed), FRAMED_BEFORE)
+            self.assertEqual(block_gap(framed, _p('reference')), FRAMED_AFTER[kind])
+
+    def test_heading_before(self):
+        self.assertEqual(block_gap(_p(), _h(2)), SECTION_GAP)
+        self.assertEqual(block_gap(_p(), _h(3)), BLOCK_GAP)
+        self.assertEqual(block_gap({'type': 'table'}, _h(2)), SECTION_GAP)
+        # depois de figura vale o maior: 16pt
+        self.assertEqual(block_gap({'type': 'figure'}, _h(2)), FRAMED_AFTER['figure'])
+
+    def test_title_stays_close_to_what_it_introduces(self):
+        """Título de seção -> texto: 5.65pt (mediana medida 5,7pt); título de resumo: 2.85pt."""
+        self.assertEqual(block_gap(_h(2), _p()), BODY_GAP)
+        self.assertEqual(block_gap(_h(2), _h(3)), BODY_GAP)
+        self.assertEqual(block_gap(_p('abstract_title'), _p('abstract')), COMPACT_GAP)
+
+    def test_compact_roles(self):
+        for role in ('reference', 'author', 'affiliation', 'abstract', 'article_title'):
+            self.assertEqual(block_gap(_p(role), _p(role)), COMPACT_GAP, role)
+
+
+class TestBlockGapInDocument(unittest.TestCase):
+    """O espaço de block_gap chega ao DOCX só onde o estilo não o dá."""
+
+    def _spaces(self, blocks):
+        state = _state()
+        render_blocks(state, blocks)
+        return _texts_with_space_before(state)
+
+    def test_abstract_paragraphs_are_separated(self):
+        """SCL Paragraph Abstract não tem espaço: os parágrafos do resumo estruturado colavam."""
+        spaces = self._spaces([_p('abstract', 'Objetivo: a.'), _p('abstract', 'Método: b.')])
+        self.assertEqual(spaces['Método: b.'], COMPACT_GAP)
+
+    def test_text_after_section_title_is_separated(self):
+        """SCL Section Title não tem espaço depois: o texto colava no título."""
+        spaces = self._spaces([_h(2, 'INTRODUÇÃO'), _p(text='Texto.')])
+        self.assertEqual(spaces['Texto.'], BODY_GAP)
+
+    def test_section_title_stands_out_from_text_above(self):
+        spaces = self._spaces([_p(text='Texto.'), _h(2, 'MÉTODO')])
+        self.assertEqual(spaces['MÉTODO'], SECTION_GAP)
+
+    def test_style_space_is_not_repeated(self):
+        """Entre parágrafos do corpo, o 'depois' do SCL Paragraph já dá BODY_GAP: nada é escrito."""
+        spaces = self._spaces([_p(text='Um.'), _p(text='Dois.')])
+        self.assertIsNone(spaces['Dois.'])
+
+    def test_titles_keep_with_next(self):
+        """Título não fica sozinho no fim da coluna, longe do texto que introduz."""
+        state = _state()
+        render_blocks(state, [_h(2, 'INTRODUÇÃO'), _h(3, 'Sub'), _p('abstract_title', 'RESUMO'), _p(text='x')])
+        keep = {p.text: p.paragraph_format.keep_with_next for p in state.doc.paragraphs}
+        self.assertEqual(keep, {'INTRODUÇÃO': True, 'Sub': True, 'RESUMO': True, 'x': None})
+
+    def test_previous_block_carries_across_calls(self):
+        """O 1º bloco do corpo fica separado do último da capa (render_blocks chamado duas vezes)."""
+        state = _state()
+        render_blocks(state, [_p('keywords', 'Palavras-chave: x')])
+        render_blocks(state, [_h(2, 'INTRODUÇÃO')])
+        self.assertEqual(_texts_with_space_before(state)['INTRODUÇÃO'], SECTION_GAP)
+
+
+class TestBlockGap(unittest.TestCase):
+    """Tabelas e figuras ficam separadas do texto antes e depois (o texto seguinte colava na tabela)."""
+
+    _TABLE = ('<table-wrap id="t1"><label>Table 1</label><caption><title>T</title></caption>'
+              '<table><tbody><tr><td>Data1</td></tr></tbody></table>{foot}</table-wrap>')
+
+    def _render(self, body):
+        state = _state()
+        render_blocks(state, place(_sec(body), state.page, state.assets))
+        return _texts_with_space_before(state)
+
+    def test_text_after_table_gets_gap(self):
+        spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}<p>Depois.</p>')
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['table'])
+
+    def test_caption_gets_gap_from_text_above(self):
+        spaces = self._render(f'<p>Antes.</p>{self._TABLE.format(foot="")}')
+        self.assertEqual(spaces['Table 1. T'], FRAMED_BEFORE)
+        self.assertIsNone(spaces['Antes.'])
+
+    def test_text_after_table_foot_gets_gap(self):
+        foot = '<table-wrap-foot><fn id="fn1"><p>Fonte: autores.</p></fn></table-wrap-foot>'
+        spaces = self._render(f'{self._TABLE.format(foot=foot)}<p>Depois.</p>')
+        self.assertEqual(spaces['Fonte: autores.'], FOOT_FIRST_SPACE)
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['table'])
+
+    def test_caption_of_table_after_table_gets_gap(self):
+        second = self._TABLE.format(foot='').replace('t1', 't2').replace('Table 1', 'Table 2')
+        spaces = self._render(self._TABLE.format(foot='') + second)
+        self.assertEqual(spaces['Table 2. T'], FRAMED_BEFORE)
+
+    def test_text_between_paragraphs_is_unchanged(self):
+        spaces = self._render('<p>Um.</p><p>Dois.</p>')
+        self.assertIsNone(spaces['Dois.'])
+
+    def test_heading_after_table_gets_gap(self):
+        """SCL Subsection Title tem 5.65pt antes, menos que o espaço depois da tabela: vale o maior."""
+        state = _state()
+        render_blocks(state, [
+            _placed(_table_block()),
+            {'type': 'heading', 'level': 3, 'runs': [{'text': 'Sub'}]},
+        ])
+        self.assertEqual(state.doc.paragraphs[-1].paragraph_format.space_before, FRAMED_AFTER['table'])
+
+    def test_larger_style_space_is_kept(self):
+        """Espaço antes já maior que BLOCK_GAP fica como está."""
+        state = _state()
+        render_blocks(state, [_placed(_table_block())])
+        start = len(state.doc.element.body)
+        p = state.doc.add_paragraph('x')
+        p.paragraph_format.space_before = Pt(12)
+        blocks_module._ensure_space_before(state, state.doc.element.body, start, BLOCK_GAP)
+        self.assertEqual(p.paragraph_format.space_before, Pt(12))
+
+    def test_figure_is_separated_from_text(self):
+        state = _state()
+        render_blocks(state, [
+            {'type': 'paragraph', 'role': 'body', 'runs': [{'text': 'Antes.'}]},
+            _placed(_figure_block('missing.png')),
+            {'type': 'paragraph', 'role': 'body', 'runs': [{'text': 'Depois.'}]},
+        ])
+        spaces = _texts_with_space_before(state)
+        self.assertEqual(spaces['missing.png'], FRAMED_BEFORE)
+        self.assertEqual(spaces['Depois.'], FRAMED_AFTER['figure'])
+
+
+class TestCaptionGap(_WithTmp):
+    """Legenda a 6pt do objeto (mediana medida): a de tabela colava nela; a de figura ficava a 10pt (Normal)."""
+
+    def test_table_caption_space_after(self):
+        state = _state()
+        add_table(state, _placed(_table_block()))
+        self.assertEqual(state.doc.paragraphs[0].paragraph_format.space_after, CAPTION_GAP)
+
+    def test_picture_space_after(self):
+        self._png('fig.png', 100, dpi=96)
+        state = _state(assets_dir=self.tmp)
+        figure(state, _placed(_figure_block('fig.png')))
+        picture = [p for p in state.doc.paragraphs if p._p.findall('.//' + qn('w:drawing'))][0]
+        self.assertEqual(picture.paragraph_format.space_after, CAPTION_GAP)
+
+    def test_caption_above_picture_space_after(self):
+        self._png('fig.png', 100, dpi=96)
+        state = _state(assets_dir=self.tmp)
+        state.custom = customization.load({'figures': {'caption_position': 'above'}})
+        figure(state, _placed(_figure_block('fig.png')))
+        self.assertEqual(state.doc.paragraphs[0].text, 'Figure 1')
+        self.assertEqual(state.doc.paragraphs[0].paragraph_format.space_after, CAPTION_GAP)
+
+
+class TestTableHeaderRule(unittest.TestCase):
+    """Régua sob o cabeçalho (como em 86% das tabelas só com réguas horizontais nos PDFs publicados)."""
+
+    def _bottom(self, cell):
+        return cell._element.find(f"{qn('w:tcPr')}/{qn('w:tcBorders')}/{qn('w:bottom')}")
+
+    def _render(self, xml_table):
+        state = _state()
+        render_blocks(state, place(_sec(xml_table), state.page, state.assets))
+        return state.doc.tables[0]
+
+    def test_rule_under_header_row(self):
+        table = self._render(_table_xml(['A', 'B'], ['1', '2']))
+        for cell in table.rows[0].cells:
+            self.assertEqual(self._bottom(cell).get(qn('w:val')), 'single')
+        for cell in table.rows[1].cells:
+            self.assertIsNone(self._bottom(cell))
+
+    def test_no_rule_without_header(self):
+        table = self._render(_table_xml(None, ['1', '2']))
+        self.assertIsNone(self._bottom(table.rows[0].cells[0]))
+
+    def test_tcborders_in_schema_order(self):
+        """tcBorders antes de tcMar e vAlign (ordem de CT_TcPr), para o Word abrir o arquivo."""
+        table = self._render(_table_xml(['A'], ['1']))
+        tags = [c.tag for c in table.rows[0].cells[0]._element.find(qn('w:tcPr'))]
+        border = tags.index(qn('w:tcBorders'))
+        for later in ('w:tcMar', 'w:vAlign'):
+            if qn(later) in tags:
+                self.assertLess(border, tags.index(qn(later)))
+
 
 _TH = '<th>{}</th>'
 _TD = '<td>{}</td>'

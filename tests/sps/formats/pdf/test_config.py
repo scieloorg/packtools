@@ -34,7 +34,8 @@ class TestLoadPage(unittest.TestCase):
         self._assert_close(self.attrs['page_height'], Cm(29.7))
         self.assertEqual(self.attrs['orientation'], WD_ORIENT.PORTRAIT)
         self.assertEqual(self.attrs['different_first_page_header_footer'], True)
-        self.assertEqual(self.attrs['start_type'], WD_SECTION.CONTINUOUS)
+        # diferença intencional: corpo em página nova (layout mais recorrente no acervo)
+        self.assertEqual(self.attrs['start_type'], WD_SECTION.NEW_PAGE)
         self.assertEqual(self.attrs['column_count'], 2)
 
     def test_column_spacing_twips_matches_legacy_constant(self):
