@@ -8,9 +8,11 @@ cabeçalho das demais páginas.
 import logging
 import unittest
 
+from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 
+from packtools.sps.formats.pdf.assets import Assets
 from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.config import page as page_config
 from packtools.sps.formats.pdf.layout.placement import place
@@ -134,6 +136,48 @@ class TestFloatPosition(unittest.TestCase):
         second = _TABLE.replace('t1', 't2').replace('tn1', 'tn2')
         tables = [b for b in self._blocks(None, _PARA + _TABLE + second + _PARA) if b['type'] == 'table']
         self.assertEqual([t['float'] for t in tables], ['bottom', 'top'])
+
+
+class TestFloatsAndSectionSwitches(unittest.TestCase):
+    """
+    Quadro numa página com quebra de seção contínua faz o LibreOffice perder
+    o quadro e o texto em volta, sem aviso (revisão do PR #1687). Com
+    quadros, a seção larga do fluxo abre em página nova.
+    """
+
+    def _blocks(self, body, overrides=None):
+        page = page_config.load_page()
+        return place(
+            extract(xml(f'<sec {NS}>{body}</sec>')), page, Assets(), overrides=overrides,
+            custom=customization.load(),
+        )
+
+    def test_figure_without_image_stays_in_column(self):
+        fig = '<fig id="f1"><label>Figura 1</label><caption><title>F</title></caption><graphic xlink:href="nao_existe.png"/></fig>'
+        (figure,) = [b for b in self._blocks(_PARA + fig + _PARA) if b['type'] == 'figure']
+        self.assertEqual(figure['layout'], page_config.DOUBLE_COLUMN)
+        self.assertIsNone(figure['float'])
+
+    def _section_starts(self, custom):
+        body = f'<sec><title>S</title>{_PARA}{_TABLE}{_PARA}</sec>'
+        document = docx(
+            article_xml(_FRONT, body=body), customization=custom,
+            table_layout_overrides={'t1': page_config.SINGLE_COLUMN},
+        )
+        return [s.start_type for s in document.sections[2:]]
+
+    def test_wide_section_starts_on_new_page_with_frames(self):
+        # t1 forçada larga e no fluxo; o resto pode ir para quadros
+        custom = {'tables': {'placement': 'inline'}}
+        starts = self._section_starts(custom)
+        self.assertTrue(starts)
+        self.assertEqual(set(starts), {WD_SECTION.NEW_PAGE})
+
+    def test_wide_section_continuous_without_frames(self):
+        custom = {'tables': {'placement': 'inline'}, 'figures': {'placement': 'inline'}}
+        starts = self._section_starts(custom)
+        self.assertTrue(starts)
+        self.assertEqual(set(starts), {WD_SECTION.CONTINUOUS})
 
 
 class TestFloatRender(unittest.TestCase):

@@ -330,7 +330,8 @@ def place(blocks, page, assets, overrides=None, force=None, custom=None):
             continue
         group = _options(custom, block)
         layout = force or overrides.get(block.get("id"))
-        if layout not in (SINGLE_COLUMN, DOUBLE_COLUMN):
+        chosen = layout in (SINGLE_COLUMN, DOUBLE_COLUMN)
+        if not chosen:
             if group and group["width"] == "full":
                 layout = SINGLE_COLUMN
             elif block["type"] == "table":
@@ -347,6 +348,11 @@ def place(blocks, page, assets, overrides=None, force=None, custom=None):
                 panel["float"] = position
         else:
             _measure_figure(block, layout, page, assets)
+            if block["height"] is None and layout == SINGLE_COLUMN and not chosen:
+                # Imagem ilegível: no PDF sai só o nome do arquivo, que cabe
+                # na coluna. Na largura toda, abriria à toa uma seção de 1
+                # coluna (em página nova: render.document.State.set_full_width).
+                _measure_figure(block, DOUBLE_COLUMN, page, assets)
             block["float"] = None if force else float_position([block], page, custom)
     if custom and not force:
         avoid_float_collisions(blocks, page, custom)

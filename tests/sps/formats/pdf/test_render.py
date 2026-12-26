@@ -277,12 +277,16 @@ class TestPictureSize(_WithTmp):
         shape = state.doc.inline_shapes[0]
         self.assertEqual((shape.width, shape.height), (block['width'], block['height']))
 
-    def test_unreadable_image_gets_ceiling_width_and_no_height(self):
-        """Sem tamanho natural: largura toda e altura a cargo do python-docx."""
+    def test_unreadable_image_gets_column_width_and_no_height(self):
+        """
+        Sem tamanho natural: largura da coluna (no PDF sai só o nome do
+        arquivo; na largura toda, abriria à toa uma seção de 1 coluna em
+        página nova) e altura a cargo do python-docx.
+        """
         page = page_config.load_page()
         block = _placed(_figure_block('/no/such/file.png'), page)
-        self.assertEqual(block['layout'], page_config.SINGLE_COLUMN)
-        self.assertEqual((block['width'], block['height']), (page_layout.content_width(page), None))
+        self.assertEqual(block['layout'], page_config.DOUBLE_COLUMN)
+        self.assertEqual((block['width'], block['height']), (page_layout.column_width(page), None))
 
     def test_missing_file_prints_alt_text(self):
         """

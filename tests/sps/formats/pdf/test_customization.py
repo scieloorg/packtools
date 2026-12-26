@@ -334,6 +334,28 @@ class TestTables(unittest.TestCase):
         bottom = table.rows[0].cells[0]._element.find(f"{qn('w:tcPr')}/{qn('w:tcBorders')}/{qn('w:bottom')}")
         self.assertEqual(bottom.get(qn('w:color')), '1A4D80')
 
+    def test_th_in_body_does_not_extend_header(self):
+        """
+        <th> no corpo (cabeçalho de linha): régua e fundo só na 1ª linha,
+        a do <thead> (revisão do #1686: régua no meio, fundo na tabela toda).
+        """
+        body = (
+            '<table-wrap id="t1"><label>Table 1</label><caption><title>T</title></caption><table>'
+            '<thead><tr><th>A</th><th>B</th></tr></thead>'
+            '<tbody><tr><th>x</th><td>1</td></tr><tr><th>y</th><td>2</td></tr></tbody></table></table-wrap>'
+        )
+        state = _render(_state({'colors': {'table_header_fill': '#E6E6E6'}}), body)
+        table = state.doc.tables[0]
+
+        def cell_pr(row, tag):
+            return table.rows[row].cells[1]._element.find(f"{qn('w:tcPr')}/{qn(tag)}")
+
+        self.assertIsNotNone(cell_pr(0, 'w:shd'))
+        self.assertIsNotNone(cell_pr(0, 'w:tcBorders'))
+        for row in (1, 2):
+            self.assertIsNone(cell_pr(row, 'w:shd'), row)
+            self.assertIsNone(cell_pr(row, 'w:tcBorders'), row)
+
     def test_without_header_rule(self):
         table = self._table({'tables': {'header_rule': False}})
         self.assertIsNone(table.rows[0].cells[0]._element.find(f"{qn('w:tcPr')}/{qn('w:tcBorders')}"))

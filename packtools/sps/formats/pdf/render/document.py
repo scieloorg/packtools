@@ -52,18 +52,36 @@ class State:
         return self.doc.sections[1]
 
     def set_full_width(self, full_width):
-        """Abre/fecha uma seção contínua de coluna única para tabela/figura largas."""
+        """Abre/fecha uma seção de coluna única para tabela/figura largas (ver _full_width_break)."""
         # Herdado do old_pdf: no DOCX um elemento não pode ser mais largo que a
         # coluna; para uma tabela/figura ocupar a largura da página, abre-se uma
         # seção contínua de 1 coluna e, depois dela, volta-se às colunas do corpo.
         if self.locked or not self.multi_column or full_width == self.full_width:
             return
-        section = self.doc.add_section(WD_SECTION.CONTINUOUS)
+        section = self.doc.add_section(self._full_width_break())
         if full_width:
             set_columns(section, 1, 0)
         else:
             set_columns(section, self.page["column_count"], self.page["column_spacing"])
         self.full_width = full_width
+
+    def _full_width_break(self):
+        """
+        Tipo da quebra das seções de 1 coluna (e da que volta às colunas).
+
+        Contínua, se nenhuma tabela/figura vai para quadro no pé/topo da
+        página (placement "inline" nas duas). Com quadros, página nova: um
+        quadro (w:framePr) numa página que tem quebra de seção contínua faz
+        o LibreOffice perder o quadro e o texto em volta, sem erro nem aviso
+        (revisão do PR #1687: tabelas, figuras e parágrafos sumindo em 5 de
+        312 artigos). Em página nova, quadros e quebras não dividem página.
+        Custo: o espaço em branco antes e depois do elemento largo no fluxo
+        (alto demais para o quadro ou forçado por table_layout_overrides).
+        Não troque por CONTINUOUS sem refazer essa verificação.
+        """
+        if all(self.custom[group]["placement"] == "inline" for group in ("tables", "figures")):
+            return WD_SECTION.CONTINUOUS
+        return WD_SECTION.NEW_PAGE
 
     def add_inline_image(self, run, href, ceiling=None, alt=None):
         """
