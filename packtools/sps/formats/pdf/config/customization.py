@@ -244,6 +244,18 @@ SPEC = {
     },
 }
 
+# Espaços de tabela e figura da segunda tentativa de conversão (ver
+# pdf.generate): com os padrões (14/11/14/16pt), o LibreOffice trava em
+# alguns artigos com tabela flutuante (#1402), e com estes (os anteriores
+# ao #1686) a conversão sai. Substituem os da customização só nessa
+# tentativa; ficam dentro das faixas de SPEC.
+COMPACT_SPACING = {
+    "before_table_pt": 8.5,
+    "after_table_pt": 8.5,
+    "before_figure_pt": 8.5,
+    "after_figure_pt": 11,
+}
+
 # "logo" segue as regras de layout.logo.normalize_logo_spec (que já valida
 # tamanhos e posição); aqui só se aceita o dict e o repassa.
 LOGO_KEY = "logo"
