@@ -30,7 +30,7 @@ from packtools.sps.formats.pubmed.references import (
 )
 
 DOCTYPE = (
-    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
+    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 3.0//EN" '
     '"https://dtd.nlm.nih.gov/ncbi/pubmed/in/PubMed.dtd">'
 )
 
