@@ -1,4 +1,6 @@
 """<ReferenceList>: título da ref-list e uma <Reference> por <ref> do article."""
+import re
+
 from lxml import etree as ET
 
 from packtools.sps.models.references import XMLReferences
@@ -15,12 +17,25 @@ ID_TYPES = {
     "pmcid": "pmcid",
 }
 
+# DOI no link da referência (https://doi.org/10...., http://dx.doi.org/10....)
+DOI_URL = re.compile(r"doi\.org/(10\.[^\s]+)")
+
+
+def get_citation_ids(ref):
+    """pub-id da referência e, sem pub-id doi, o DOI do ext-link (doi.org)."""
+    ids = dict(ref.get("citation_ids") or {})
+    if "doi" not in ids:
+        match = DOI_URL.search(ref.get("ext_link_uri") or "")
+        if match:
+            ids["doi"] = match.group(1)
+    return ids
+
 
 def add_reference(reference_list, ref):
     reference = ET.SubElement(reference_list, "Reference")
     ET.SubElement(reference, "Citation").text = ref.get("mixed_citation")
     id_list = None
-    for pub_id_type, value in (ref.get("citation_ids") or {}).items():
+    for pub_id_type, value in get_citation_ids(ref).items():
         if pub_id_type in ID_TYPES:
             if id_list is None:
                 id_list = ET.SubElement(reference, "ArticleIdList")
