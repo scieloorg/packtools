@@ -1,7 +1,7 @@
 import re
 
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
-from packtools.sps.validation.models.article_toc_sections import ArticleTocSections
+from packtools.sps.models.v2.article_toc_sections import ArticleTocSections
 from packtools.sps.models.article_ids import ArticleIds
 from packtools.sps.validation.exceptions import (
     ValidationArticleAndSubArticlesLanguageCodeException,
@@ -131,7 +131,7 @@ class ArticleTypeValidation:
     def __init__(self, xmltree, params):
         self.xmltree = xmltree
         self.articles = ArticleAndSubArticles(self.xmltree)
-        self.subject_english_version = ArticleTocSections(self.xmltree).sections_dict.get("en")
+        self.subject_english_version = ArticleTocSections(self.xmltree).sections_by_lang.get("en")
 
         self.params = self._get_default_params()
         self.params.update(params or {})
