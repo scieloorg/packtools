@@ -80,7 +80,8 @@ class RequiredJournalDataTest(unittest.TestCase):
         for tag in ("publisher-name", "abbrev-journal-title", "issn", "pub-date"):
             with self.subTest(tag=tag):
                 with self.assertRaises(MissingRequiredElementError) as raised:
-                    self.generate_without(tag)
+                    # journal-id: o título também pode vir do nlm-ta
+                    self.generate_without(tag, "journal-id")
                 self.assertEqual([f"<{tag}>"], raised.exception.missing)
 
     def test_all_missing_elements_are_reported_at_once(self):
