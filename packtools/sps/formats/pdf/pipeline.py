@@ -33,8 +33,13 @@ def pipeline_docx(xml_tree, data, lang=None):
             faixas (ver config.customization; esquema em
             config/customization.schema.json). journal_logo, se informado,
             prevalece sobre o "logo" da customização.
+        compact_spacing: True troca os espaços de tabela e figura pelos de
+            customization.COMPACT_SPACING (usado por pdf.generate na
+            segunda tentativa, quando a conversão estoura o tempo)
     """
     custom = customization.load(data.get("customization"))
+    if data.get("compact_spacing"):
+        custom["spacing"].update(customization.COMPACT_SPACING)
     page = page_config.load_page(
         data.get("page_layout"), customization.page_overrides(custom)
     )
