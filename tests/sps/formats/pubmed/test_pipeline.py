@@ -41,6 +41,30 @@ class PipelinePubmedTest(unittest.TestCase):
         self.assertIn("<ArticleSet><Article><Journal>", output)
 
 
+class VernacularTitleTest(unittest.TestCase):
+    def article(self, lang):
+        xml_tree = ET.fromstring(
+            f'<article article-type="research-article" xml:lang="{lang}"><front>'
+            "<journal-meta><journal-title-group>"
+            '<abbrev-journal-title abbrev-type="publisher">Rev</abbrev-journal-title>'
+            '</journal-title-group><issn pub-type="epub">1234-5678</issn>'
+            "<publisher><publisher-name>Editora</publisher-name></publisher></journal-meta>"
+            '<article-meta><pub-date date-type="pub"><year>2023</year></pub-date>'
+            "<title-group><article-title>Título</article-title>"
+            '<trans-title-group xml:lang="en"><trans-title>Title</trans-title></trans-title-group>'
+            "</title-group></article-meta></front></article>"
+        )
+        return ET.fromstring(pipeline_pubmed(xml_tree).encode("utf-8")).find("Article")
+
+    def test_main_language_is_not_english(self):
+        article = self.article("pt")
+        self.assertEqual("Title", article.findtext("ArticleTitle"))
+        self.assertEqual("Título", article.findtext("VernacularTitle"))
+
+    def test_main_language_is_english(self):
+        self.assertIsNone(self.article("en").find("VernacularTitle"))
+
+
 class RequiredJournalDataTest(unittest.TestCase):
     def tearDown(self):
         i18n.set_locale("en")
