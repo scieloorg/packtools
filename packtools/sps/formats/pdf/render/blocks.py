@@ -110,39 +110,8 @@ def render_blocks(state, blocks):
         gap = block_gap(state.previous_block, block, state.custom["spacing"])
         if gap is not None:
             _ensure_space_before(state, body, start, gap)
-        _keep_title_with(state, block)
-        if _is_title(block):
-            state.previous_title = _first_paragraph(body, start)
         state.previous_block = block
     state.set_full_width(False)
-
-
-def _is_title(block):
-    return block["type"] == "heading" or block.get("role") in TITLE_ROLES
-
-
-def _keep_title_with(state, block):
-    """
-    "Manter com o próximo" no título anterior, para que ele não fique
-    sozinho no fim da coluna (os estilos SCL de título não o definem), mas
-    só quando o que vem depois é texto: com tabela ou figura logo depois, o
-    LibreOffice pode travar na conversão (tabela flutuante, ver #1402).
-    """
-    title, state.previous_title = state.previous_title, None
-    if title is not None and block["type"] not in FRAMED:
-        Paragraph(title, None).paragraph_format.keep_with_next = True
-
-
-def _first_paragraph(body, start):
-    """
-    1º w:p escrito a partir da posição ``start`` (o parágrafo do título).
-    Como em _ensure_space_before: o último filho de body é o w:sectPr
-    final, e os novos elementos entram antes dele.
-    """
-    for element in body[max(start - 1, 0):]:
-        if element.tag == qn("w:p") and not _only_section_break(element):
-            return element
-    return None
 
 
 def _ensure_space_before(state, body, start, space):
@@ -217,6 +186,10 @@ def heading(state, block):
     role = "heading2" if block["level"] <= 2 else "heading3"
     paragraph = _paragraph(state, role, f"Heading {min(block['level'], 9)}")
     accessibility.set_outline_level(paragraph, block["level"])
+    # Sem "manter com o próximo": o título pode ficar sozinho no fim da
+    # coluna, mas com a opção o LibreOffice travava na conversão de artigos
+    # com tabela flutuante, mesmo só nos títulos seguidos de texto
+    # (revisão do #1686; família do #1402).
     add_runs(paragraph, block["runs"], state)
     _set_language(paragraph, block)
 
