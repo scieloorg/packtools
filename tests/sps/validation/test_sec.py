@@ -768,7 +768,7 @@ class TestSecModel(unittest.TestCase):
         secs = list(ArticleSecs(tree).all_secs)
         self.assertEqual(len(secs), 3)
 
-    def test_first_level_body_secs(self):
+    def test_body_sec_types_only_first_level(self):
         xml = """
         <article article-type="research-article">
             <body>
@@ -779,7 +779,7 @@ class TestSecModel(unittest.TestCase):
                 <sec sec-type="methods">
                     <title>Methods</title>
                     <p>Content.</p>
-                    <sec>
+                    <sec sec-type="cases">
                         <title>Subsection</title>
                         <p>Sub content.</p>
                     </sec>
@@ -788,8 +788,7 @@ class TestSecModel(unittest.TestCase):
         </article>
         """
         tree = etree.fromstring(xml.encode())
-        first_level = list(ArticleSecs(tree).first_level_body_secs)
-        self.assertEqual(len(first_level), 2)
+        self.assertEqual(ArticleSecs(tree).body_sec_types, ["intro", "methods"])
 
     def test_body_sec_types(self):
         xml = """
