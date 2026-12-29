@@ -13,6 +13,11 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "Generated-By: Babel 2.18.0\n"
 
+#: packtools/sps/formats/pubmed/journal.py
+#, python-brace-format
+msgid "The PubMed file was not generated because the article XML is missing required information: {elements}. Add it to the XML and try again."
+msgstr "O arquivo PubMed não foi gerado porque faltam informações obrigatórias no XML do artigo: {elements}. Inclua-as no XML e tente novamente."
+
 #: packtools/sps/validation/accessibility_data.py:106
 #, python-brace-format
 msgid "<alt-text> is incorrectly located inside <{parent_tag}>. According to SPS 1.9/1.10, <alt-text> must be inside one of these elements: {expected_elements}. Move the <alt-text> element inside the appropriate <graphic> or <media> element."

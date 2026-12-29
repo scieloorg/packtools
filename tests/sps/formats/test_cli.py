@@ -3,6 +3,7 @@ import re
 import tempfile
 from unittest import TestCase
 
+from packtools.sps import i18n
 from packtools.sps.formats import cli, crossref, pubmed
 from packtools.sps.utils import xml_utils
 
@@ -23,6 +24,7 @@ class CliTest(TestCase):
 
     def tearDown(self):
         self.tmp.cleanup()
+        i18n.set_locale("en")
 
     def read(self):
         with open(self.out, encoding="utf-8") as fp:
@@ -40,6 +42,16 @@ class CliTest(TestCase):
     def test_pubmed(self):
         cli.main(["pubmed", "-i", XML, "--xml_pubmed", self.out])
         self.assertEqual(pubmed.pipeline_pubmed(xml_utils.get_xml_tree(XML)), self.read())
+
+    def test_pubmed_without_required_data_exits_with_message(self):
+        xml_tree = xml_utils.get_xml_tree(XML)
+        for node in xml_tree.findall(".//issn"):
+            node.getparent().remove(node)
+        path = os.path.join(self.tmp.name, "sem_issn.xml")
+        xml_tree.getroottree().write(path, encoding="utf-8")
+        with self.assertRaisesRegex(SystemExit, "<issn>"):
+            cli.main(["pubmed", "-i", path, "-o", self.out])
+        self.assertFalse(os.path.exists(self.out))
 
     def test_requires_format(self):
         with self.assertRaises(SystemExit):
