@@ -3,7 +3,8 @@ import unittest
 
 from lxml import etree as ET
 
-from packtools.sps.formats.pubmed import pipeline_pubmed
+from packtools.sps import i18n
+from packtools.sps.formats.pubmed import MissingRequiredElementError, pipeline_pubmed
 
 SAMPLE = os.path.join(
     os.path.dirname(__file__), "..", "..", "..", "samples", "0034-8910-rsp-48-2-0249.xml"
@@ -38,3 +39,38 @@ class PipelinePubmedTest(unittest.TestCase):
     def test_without_pretty_print(self):
         output = pipeline_pubmed(ET.parse(SAMPLE), pretty_print=False)
         self.assertIn("<ArticleSet><Article><Journal>", output)
+
+
+class RequiredJournalDataTest(unittest.TestCase):
+    def tearDown(self):
+        i18n.set_locale("en")
+
+    def generate_without(self, *tags):
+        xml_tree = ET.parse(SAMPLE)
+        for tag in tags:
+            for node in xml_tree.findall(f".//front//{tag}"):
+                node.getparent().remove(node)
+        return pipeline_pubmed(xml_tree)
+
+    def test_each_missing_element(self):
+        for tag in ("publisher-name", "abbrev-journal-title", "issn", "pub-date"):
+            with self.subTest(tag=tag):
+                with self.assertRaises(MissingRequiredElementError) as raised:
+                    self.generate_without(tag)
+                self.assertEqual([f"<{tag}>"], raised.exception.missing)
+
+    def test_all_missing_elements_are_reported_at_once(self):
+        with self.assertRaises(MissingRequiredElementError) as raised:
+            self.generate_without("publisher", "issn")
+        self.assertEqual(["<publisher-name>", "<issn>"], raised.exception.missing)
+        self.assertIn("<publisher-name>, <issn>", str(raised.exception))
+
+    def test_message_is_translated(self):
+        for lang, expected in (
+            ("pt_BR", "O arquivo PubMed não foi gerado"),
+            ("es", "El archivo PubMed no se generó"),
+        ):
+            with self.subTest(lang=lang):
+                i18n.set_locale(lang)
+                with self.assertRaisesRegex(MissingRequiredElementError, f"^{expected}.*<issn>"):
+                    self.generate_without("issn")
