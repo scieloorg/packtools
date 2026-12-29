@@ -2,10 +2,9 @@ import argparse
 import logging
 import os
 
-from packtools.sps.formats.pdf import convert
+from packtools.sps.formats.pdf import convert, generate
 from packtools.sps.formats.pdf.config import customization
 from packtools.sps.formats.pdf.layout import logo as logo_layout
-from packtools.sps.formats.pdf.pipeline import pipeline_docx_by_language
 from packtools.sps.utils import xml_utils
 
 
@@ -133,14 +132,15 @@ def main():
     f_name, _ = os.path.splitext(os.path.basename(pdf_path))
 
     # um PDF por idioma do texto, como o htmlgenerator: o principal com o nome
-    # pedido, cada tradução com o idioma no nome (artigo.en.pdf)
-    for index, (lang, document) in enumerate(pipeline_docx_by_language(xml_tree, data)):
-        name = f_name if index == 0 else f"{f_name}.{lang}"
-        docx_path = os.path.join(dir_name, f"{name}.docx")
-        document.save(docx_path)
-        print(f'DOCX generated at {docx_path}')
-        convert.convert_docx_to_pdf(docx_path, arguments.libreoffice_binary, arguments.libreoffice_timeout)
-        print(f'PDF generated at {os.path.join(dir_name, name + ".pdf")}')
+    # pedido, cada tradução com o idioma no nome (artigo.en.pdf); conversão
+    # que trava é refeita com espaços compactos (ver pdf.generate)
+    for result in generate.generate_pdfs(
+        xml_tree, data, dir_name, f_name,
+        arguments.libreoffice_binary, arguments.libreoffice_timeout,
+    ):
+        print(f'DOCX generated at {result["docx"]}')
+        note = " (compact table/figure spacing)" if result["compact_spacing"] else ""
+        print(f'PDF generated at {result["pdf"]}{note}')
 
 
 if __name__ == "__main__":
