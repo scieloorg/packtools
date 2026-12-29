@@ -38,9 +38,6 @@ class State:
         self.bookmarks = set()
         # último bloco escrito por render_blocks (para o espaço até o seguinte)
         self.previous_block = None
-        # w:p do último título escrito, à espera do bloco seguinte para
-        # decidir o "manter com o próximo" (ver blocks._keep_title_with)
-        self.previous_title = None
 
     def body_section(self):
         """Segunda seção (corpo); criada com o tipo de início configurado."""
