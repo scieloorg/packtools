@@ -13,7 +13,7 @@ from packtools.sps.formats.pubmed.article import (
 )
 from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
 from packtools.sps.formats.pubmed.history import add_history
-from packtools.sps.formats.pubmed.journal import add_journal
+from packtools.sps.formats.pubmed.journal import add_journal, check_journal
 from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
 from packtools.sps.formats.pubmed.references import (
     xml_pubmed_citations,
@@ -26,12 +26,13 @@ from packtools.sps.models.dates import ArticleDates
 from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
 
 DOCTYPE = (
-    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
+    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 3.0//EN" '
     '"https://dtd.nlm.nih.gov/ncbi/pubmed/in/PubMed.dtd">'
 )
 
 
 def pipeline_pubmed(xml_tree, pretty_print=True):
+    """Levanta MissingRequiredElementError se falta dado obrigatório de <Journal>."""
     # models usados por mais de uma parte: um só por geração
     issue = ArticleMetaIssue(xml_tree)
     dates = ArticleDates(xml_tree)
@@ -41,6 +42,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     article_set = ET.Element("ArticleSet")
     xml_pubmed = ET.SubElement(article_set, "Article")
     add_journal(xml_pubmed, xml_tree, issue, dates)
+    check_journal(xml_pubmed)
     titles = ArticleTitles(xml_tree).article_title_dict
     add_article_title(xml_pubmed, titles)
     if main.main_lang != "en":
