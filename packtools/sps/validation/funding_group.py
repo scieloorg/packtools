@@ -40,12 +40,11 @@ class FundingGroupValidation:
         dict
             Validation results for each funding source and award ID.
         """
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         award_ids = None
         found_award_ids = set()
@@ -163,7 +162,6 @@ class FundingGroupValidation:
         if not funding_groups:
             return
 
-        funding_data = self.funding.data
 
         # Collect document-level reference texts (fn elements, ack, etc.)
         # and normalise whitespace to prevent C7 (raw concatenated whitespace
@@ -194,8 +192,8 @@ class FundingGroupValidation:
             parent = {
                 "parent": parent_tag,
                 "parent_id": parent_id,
-                "parent_article_type": funding_data.get("article_type"),
-                "parent_lang": funding_data.get("article_lang"),
+                "parent_article_type": self.funding.article_type,
+                "parent_lang": self.funding.article_lang,
             }
 
             fs_nodes = fg_node.xpath("funding-statement")
@@ -289,7 +287,6 @@ class FundingGroupValidation:
             Validation result for funding-group uniqueness.
         """
         article_metas = self.xml_tree.xpath(".//article-meta")
-        funding_data = self.funding.data
 
         for article_meta in article_metas:
             funding_groups = article_meta.xpath("./funding-group")
@@ -308,8 +305,8 @@ class FundingGroupValidation:
             parent = {
                 "parent": parent_tag,
                 "parent_id": parent_id,
-                "parent_article_type": funding_data.get("article_type"),
-                "parent_lang": funding_data.get("article_lang"),
+                "parent_article_type": self.funding.article_type,
+                "parent_lang": self.funding.article_lang,
             }
 
             is_valid = count <= 1
@@ -359,12 +356,11 @@ class FundingGroupValidation:
             # No funding-group means no validation needed
             return
         
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         
         # Validate each funding-group individually
@@ -428,12 +424,11 @@ class FundingGroupValidation:
         dict
             Validation results for each award-group.
         """
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         
         for item in self.funding.award_groups:
@@ -479,12 +474,11 @@ class FundingGroupValidation:
         labels = self.xml_tree.xpath(".//funding-group//label")
         count = len(labels)
         
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         
         is_valid = count == 0
@@ -535,12 +529,11 @@ class FundingGroupValidation:
         titles = self.xml_tree.xpath(".//funding-group//title")
         count = len(titles)
         
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         
         is_valid = count == 0
@@ -591,12 +584,11 @@ class FundingGroupValidation:
         dict
             Validation results for each award-group.
         """
-        funding_data = self.funding.data
         parent = {
             "parent": "article",
             "parent_id": None,
-            "parent_article_type": funding_data.get("article_type"),
-            "parent_lang": funding_data.get("article_lang"),
+            "parent_article_type": self.funding.article_type,
+            "parent_lang": self.funding.article_lang,
         }
         
         for item in self.funding.award_groups:
