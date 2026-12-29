@@ -53,8 +53,11 @@ def xml_pubmed_citations(xml_pubmed, xml_tree):
             </Reference>
      </ReferenceList>
     """
-    refs = references.XMLReferences(xml_tree).main_references
+    refs = list(references.XMLReferences(xml_tree).main_references)
     xml = xml_pubmed.find("./ReferenceList")
+    if refs and xml is None:
+        # ref-list sem <title>: xml_pubmed_title_reference_list não criou ReferenceList
+        xml = ET.SubElement(xml_pubmed, "ReferenceList")
     for ref in refs:
         ref_el = ET.Element("Reference")
         citation = ET.Element("Citation")

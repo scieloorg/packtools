@@ -1847,5 +1847,43 @@ class PubmedCitationsNestedRefListTest(unittest.TestCase):
         )
 
 
+class PubmedAuthorWithoutAffTest(unittest.TestCase):
+    def test_author_without_aff(self):
+        xml_tree = ET.fromstring(
+            '<article xml:lang="en"><front><article-meta><contrib-group>'
+            '<contrib contrib-type="author"><name><surname>Silva</surname>'
+            '<given-names>Ana</given-names></name></contrib>'
+            '</contrib-group></article-meta></front></article>'
+        )
+        xml_pubmed = ET.Element("Article")
+
+        xml_pubmed_author_list(xml_pubmed, xml_tree)
+
+        self.assertEqual(
+            '<Article><AuthorList><Author><FirstName>Ana</FirstName>'
+            '<LastName>Silva</LastName></Author></AuthorList></Article>',
+            ET.tostring(xml_pubmed, encoding="unicode"),
+        )
+
+
+class PubmedRefListWithoutTitleTest(unittest.TestCase):
+    def test_citations_without_ref_list_title(self):
+        xml_tree = ET.fromstring(
+            '<article xml:lang="en"><back><ref-list>'
+            '<ref id="B1"><mixed-citation>B1. Ref.</mixed-citation></ref>'
+            '</ref-list></back></article>'
+        )
+        xml_pubmed = ET.Element("Article")
+
+        xml_pubmed_title_reference_list(xml_pubmed, xml_tree)
+        xml_pubmed_citations(xml_pubmed, xml_tree)
+
+        self.assertEqual(
+            '<Article><ReferenceList><Reference><Citation>B1. Ref.</Citation>'
+            '</Reference></ReferenceList></Article>',
+            ET.tostring(xml_pubmed, encoding="unicode"),
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
