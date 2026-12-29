@@ -641,34 +641,18 @@ class TestBlockGapInDocument(unittest.TestCase):
         spaces = self._spaces([_p(text='Um.'), _p(text='Dois.')])
         self.assertIsNone(spaces['Dois.'])
 
-    def test_titles_keep_with_next(self):
-        """Título não fica sozinho no fim da coluna, longe do texto que introduz."""
-        state = _state()
-        render_blocks(state, [_h(2, 'INTRODUÇÃO'), _h(3, 'Sub'), _p('abstract_title', 'RESUMO'), _p(text='x')])
-        keep = {p.text: p.paragraph_format.keep_with_next for p in state.doc.paragraphs}
-        self.assertEqual(keep, {'INTRODUÇÃO': True, 'Sub': True, 'RESUMO': True, 'x': None})
-
-    def test_title_before_table_or_figure_does_not_keep_with_next(self):
+    def test_titles_do_not_keep_with_next(self):
         """
-        Com tabela ou figura logo depois, o título fica sem "manter com o
-        próximo": com tabela flutuante, o LibreOffice travava na conversão
-        (revisão do #1686; mesma família do #1402).
+        Títulos sem "manter com o próximo": com a opção, o LibreOffice
+        travava na conversão de artigos com tabela flutuante, mesmo só nos
+        títulos seguidos de texto (revisão do #1686; família do #1402).
         """
         state = _state()
-        blocks = place(_sec(f'<sec><title>Resultados</title>{TestBlockGap._TABLE.format(foot="")}</sec>'
-                            '<sec><title>Figura</title><fig id="f1"><label>Figure 1</label>'
-                            '<graphic xlink:href="x.png"/></fig></sec>'), state.page, state.assets)
-        render_blocks(state, blocks)
-        keep = {p.text: p.paragraph_format.keep_with_next for p in state.doc.paragraphs}
-        self.assertIsNone(keep['Resultados'])
-        self.assertIsNone(keep['Figura'])
-
-    def test_title_keeps_with_text_across_calls(self):
-        """O título escrito numa chamada se prende ao texto da chamada seguinte."""
-        state = _state()
-        render_blocks(state, [_h(2, 'INTRODUÇÃO')])
-        render_blocks(state, [_p(text='Texto.')])
-        self.assertTrue(state.doc.paragraphs[0].paragraph_format.keep_with_next)
+        render_blocks(state, [_h(2, 'INTRODUÇÃO'), _h(3, 'Sub'), _p('abstract_title', 'RESUMO'), _p(text='x'),
+                              *place(_sec(TestBlockGap._TABLE.format(foot='')), state.page, state.assets)])
+        keep = {p.text: p.paragraph_format.keep_with_next for p in state.doc.paragraphs if p.text in
+                ('INTRODUÇÃO', 'Sub', 'RESUMO', 'x')}
+        self.assertEqual(keep, {'INTRODUÇÃO': None, 'Sub': None, 'RESUMO': None, 'x': None})
 
     def test_previous_block_carries_across_calls(self):
         """O 1º bloco do corpo fica separado do último da capa (render_blocks chamado duas vezes)."""
