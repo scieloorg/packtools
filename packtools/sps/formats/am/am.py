@@ -294,7 +294,7 @@ def get_dates(xml_tree):
     accepted_date_v113 = format_date(dt.history_dates_dict.get("accepted"), ["day", "month", "year"], "/")
     accepted_date_v114 = format_date(dt.history_dates_dict.get("accepted"), ["year", "month", "day"])
     collection_year = normalize_date_from_parts(dt.collection_date)
-    epub_date = format_date(dt.epub_date, ["year", "month", "day"])
+    epub_date = format_date(dt.article_date, ["year", "month", "day"])
     try:
         pub_date = dt.pub_dates[0].get("display")
     except (IndexError, AttributeError):

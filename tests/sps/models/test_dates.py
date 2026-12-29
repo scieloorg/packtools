@@ -81,10 +81,8 @@ class TestDate(unittest.TestCase):
             "day": "15",
             "season": None,
             "type": "pub",
-            "publication_format": None,
             "display": "2024-01-15",
             "is_complete": True,
-            "parts": {"year": "2024", "season": None, "month": "01", "day": "15"},
         }
         self.assertEqual(date_obj.data, expected_data)
 
@@ -96,22 +94,15 @@ class TestDate(unittest.TestCase):
             "day": None,
             "season": None,
             "type": "pub",
-            "publication_format": None,
             "display": "2024-01",
             "is_complete": False,
-            "parts": {"year": "2024", "season": None, "month": "01", "day": None},
         }
         self.assertEqual(partial_date_obj.data, expected_partial_data)
 
-    def test_str_representation(self):
-        date_obj = Date(self.basic_date_node)
-        self.assertEqual(str(date_obj), "2024-01-15")
-
-        season_date_obj = Date(self.season_date_node)
-        self.assertEqual(str(season_date_obj), "Spring/2024")
-
-        partial_date_obj = Date(self.partial_date_node)
-        self.assertEqual(str(partial_date_obj), "2024-01")
+    def test_display(self):
+        self.assertEqual(Date(self.basic_date_node).display, "2024-01-15")
+        self.assertEqual(Date(self.season_date_node).display, "Spring/2024")
+        self.assertEqual(Date(self.partial_date_node).display, "2024-01")
 
     def test_get_date_complete(self):
         """Testa get_date com data completa"""
@@ -153,32 +144,32 @@ class TestDate(unittest.TestCase):
         self.assertTrue(result["estimated"])
         self.assertEqual(result["date"], date(2024, 12, 1))
 
-    def test_get_estimated_date_complete(self):
-        """Testa get_estimated_date com data completa"""
+    def test_get_date_complete(self):
+        """Testa get_date com data completa"""
         date_obj = Date(self.basic_date_node)
-        result = date_obj.get_estimated_date()
+        result = date_obj.get_date()["date"]
         
         self.assertEqual(result, date(2024, 1, 15))
 
-    def test_get_estimated_date_missing_day(self):
-        """Testa get_estimated_date sem dia"""
+    def test_get_date_missing_day(self):
+        """Testa get_date sem dia"""
         date_obj = Date(self.partial_date_node)
-        result = date_obj.get_estimated_date(default_day=10)
+        result = date_obj.get_date(default_day=10)["date"]
         
         self.assertEqual(result, date(2024, 1, 10))
 
-    def test_get_estimated_date_missing_month_and_day(self):
-        """Testa get_estimated_date sem mês e dia"""
+    def test_get_date_missing_month_and_day(self):
+        """Testa get_date sem mês e dia"""
         node = etree.fromstring("<pub-date><year>2024</year></pub-date>")
         date_obj = Date(node)
-        result = date_obj.get_estimated_date(default_day=25, default_month=8)
+        result = date_obj.get_date(default_day=25, default_month=8)["date"]
         
         self.assertEqual(result, date(2024, 8, 25))
 
-    def test_get_estimated_date_invalid(self):
-        """Testa get_estimated_date com data inválida"""
+    def test_get_date_invalid(self):
+        """Testa get_date com data inválida"""
         date_obj = Date(self.invalid_date_node)
-        result = date_obj.get_estimated_date()
+        result = date_obj.get_date()["date"]
         
         self.assertIsNone(result)
 
@@ -254,29 +245,20 @@ class TestArticleDates(unittest.TestCase):
         self.xmltree = etree.fromstring(self.article_xml)
         self.article_dates = ArticleDates(self.xmltree)
 
-    def test_attribute_delegation(self):
-        # Verifica se a propriedade "data" e "history_dates_dict" estão disponíveis via delegação
-        self.assertIsNotNone(self.article_dates.data)
-        self.assertIsNotNone(self.article_dates.history_dates_dict)
+    def test_article_dates_is_root_fulltext_dates(self):
+        self.assertIsInstance(self.article_dates, FulltextDates)
+        self.assertEqual("article", self.article_dates.tag)
+        self.assertEqual(["received"], list(self.article_dates.history_dates_dict))
         with self.assertRaises(AttributeError):
             _ = self.article_dates.nonexistent_attribute
 
-    def test_fulltext_dates_iteration(self):
-        dates = list(self.article_dates.fulltext_dates)
-        self.assertEqual(len(dates), 3)  # Artigo principal + tradução + artigo suplementar
-
-        # Testa datas do artigo principal
-        main_dates = dates[0]
-        self.assertIsNotNone(main_dates.epub_date)
-        self.assertIsNotNone(main_dates.collection_date)
-
-        # Testa datas da tradução
-        translation_dates = dates[1]
-        self.assertIsNotNone(translation_dates.epub_date)
-
-        # Testa datas do artigo suplementar
-        suppl_dates = dates[2]
-        self.assertIsNotNone(suppl_dates.epub_date)
+    def test_sub_article_dates(self):
+        nodes = self.xmltree.xpath(". | .//sub-article")
+        self.assertEqual(
+            ["15", "01", "01"],
+            [FulltextDates(node).article_date["day"] for node in nodes],
+        )
+        self.assertIsNone(FulltextDates(nodes[1]).collection_date)
 
 
 class TestFulltextDates(unittest.TestCase):
@@ -349,81 +331,30 @@ class TestFulltextDates(unittest.TestCase):
         self.xmltree = etree.fromstring(self.article_xml)
         self.fulltext_dates = FulltextDates(self.xmltree.find("."))
 
-    def test_translations_property(self):
-        translations = self.fulltext_dates.data["translations"]
-        self.assertEqual(len(translations), 2)
-        self.assertIn("en", translations)
-        self.assertIn("es", translations)
+    def test_sub_articles(self):
+        sub_articles = [FulltextDates(node) for node in self.fulltext_dates.sub_articles]
+        self.assertEqual(
+            [("en", "translation", "02"), ("es", "translation", "02"), ("s01pt", "reviewer-report", "03")],
+            [(item.id, item.article_type, item.article_date["month"]) for item in sub_articles],
+        )
+        self.assertEqual("research-article", sub_articles[0].original_article_type)
+        self.assertEqual({}, sub_articles[0].history_dates_dict)
+        self.assertEqual(["received"], list(sub_articles[2].history_dates_dict))
 
-        en_dates = translations["en"]
-        self.assertEqual(en_dates["article_date"]["year"], "2024")
-        self.assertEqual(en_dates["article_date"]["month"], "02")
-        self.assertEqual(en_dates["article_date"]["day"], "01")
+    def test_history_dates(self):
+        history = self.fulltext_dates.history_dates_dict
+        self.assertEqual(["received", "accepted"], list(history))
+        self.assertEqual(("2023", "12", "01"), tuple(history["received"][k] for k in ("year", "month", "day")))
+        self.assertEqual(("2024", "01", "10"), tuple(history["accepted"][k] for k in ("year", "month", "day")))
+        self.assertEqual(list(history.values()), self.fulltext_dates.history_dates)
+        self.assertEqual(["received", "accepted"], self.fulltext_dates.date_types_ordered_by_date)
 
-        parent_data = en_dates["parent"]
-        self.assertEqual(parent_data["parent_lang"], "en")
-        self.assertEqual(parent_data["parent_article_type"], "translation")
-        self.assertEqual(parent_data["parent_id"], "en")
-
-    def test_not_translations_property(self):
-        not_translations = self.fulltext_dates.data["not_translations"]
-        self.assertEqual(len(not_translations), 1)
-        self.assertIn("s01pt", not_translations)
-
-        report_dates = not_translations["s01pt"]
-        self.assertEqual(report_dates["article_date"]["year"], "2024")
-        self.assertEqual(report_dates["article_date"]["month"], "03")
-        self.assertEqual(report_dates["article_date"]["day"], "01")
-
-        parent_data = report_dates["parent"]
-        self.assertEqual(parent_data["parent_article_type"], "reviewer-report")
-        self.assertEqual(parent_data["parent_id"], "s01pt")
-        self.assertEqual(parent_data["parent_lang"], "pt")
-
-        history = self.fulltext_dates.data["history_dates_by_event"]
-        self.assertIn("received", history)
-        self.assertEqual(history["received"]["year"], "2023")
-        self.assertEqual(history["received"]["month"], "12")
-        self.assertEqual(history["received"]["day"], "01")
-        self.assertIn("accepted", history)
-        self.assertEqual(history["accepted"]["year"], "2024")
-        self.assertEqual(history["accepted"]["month"], "01")
-        self.assertEqual(history["accepted"]["day"], "10")
-
-    def test_data_property(self):
-        data = self.fulltext_dates.data
-        self.assertIn("parent", data)
-        self.assertIn("pub", data)
-        self.assertIn("article_date", data)
-        self.assertIn("collection_date", data)
-        self.assertIn("history_dates", data)
-        self.assertIn("translations", data)
-        self.assertIn("not_translations", data)
-
-        parent = data["parent"]
-        self.assertEqual(parent["parent_lang"], "pt")
-        self.assertEqual(parent["parent_article_type"], "research-article")
-
-        translations = data["translations"]
-        self.assertEqual(len(translations), 2)
-        self.assertIn("en", translations)
-        self.assertIn("es", translations)
-
-        not_translations = data["not_translations"]
-        self.assertEqual(len(not_translations), 1)
-        self.assertIn("s01pt", not_translations)
-
-    def test_items_property(self):
-        items = list(self.fulltext_dates.items)
-        self.assertEqual(len(items), 4)  # Artigo principal + 2 traduções + 1 artigo suplementar
-        main_item = items[0]
-        self.assertIn("pub", main_item)
-        self.assertIn("article_date", main_item)
-        self.assertIn("collection_date", main_item)
-        self.assertIn("history_dates", main_item)
-        parent = main_item["parent"]
-        self.assertEqual(parent["parent_lang"], "pt")
-        self.assertEqual(parent["parent_article_type"], "research-article")
+    def test_pub_dates(self):
+        self.assertEqual(
+            [("collection", "2024-03"), ("pub", "2024-01-15")],
+            [(item["type"], item["display"]) for item in self.fulltext_dates.pub_dates],
+        )
+        self.assertEqual(["pub", "collection"], [item.type for item in self.fulltext_dates.pub_date_models])
 
     def test_get_peer_reviewed_stats_complete(self):
         """Testa get_peer_reviewed_stats com todas as datas"""
@@ -592,7 +523,7 @@ class TestGetDays(unittest.TestCase):
 
 
 class TestPreprintDate(unittest.TestCase):
-    """Testes para a propriedade preprint_date"""
+    """Testes para a data de preprint (history_date_models)"""
     
     def test_preprint_date_exists(self):
         """Testa quando preprint_date existe no XML"""
@@ -619,7 +550,7 @@ class TestPreprintDate(unittest.TestCase):
         xmltree = etree.fromstring(xml_with_preprint)
         fulltext = FulltextDates(xmltree.find("."))
         
-        preprint = fulltext.preprint_date
+        preprint = next((d for d in fulltext.history_date_models if d.type == "preprint"), None)
         self.assertIsNotNone(preprint)
         self.assertIsInstance(preprint, Date)
         self.assertEqual(preprint.year, "2023")
@@ -647,7 +578,7 @@ class TestPreprintDate(unittest.TestCase):
         xmltree = etree.fromstring(xml_without_preprint)
         fulltext = FulltextDates(xmltree.find("."))
         
-        preprint = fulltext.preprint_date
+        preprint = next((d for d in fulltext.history_date_models if d.type == "preprint"), None)
         self.assertIsNone(preprint)
     
     def test_preprint_date_partial(self):
@@ -669,14 +600,14 @@ class TestPreprintDate(unittest.TestCase):
         xmltree = etree.fromstring(xml_with_partial_preprint)
         fulltext = FulltextDates(xmltree.find("."))
         
-        preprint = fulltext.preprint_date
+        preprint = next((d for d in fulltext.history_date_models if d.type == "preprint"), None)
         self.assertIsNotNone(preprint)
         self.assertEqual(preprint.year, "2023")
         self.assertEqual(preprint.month, "10")
         self.assertIsNone(preprint.day)
         
         # Testa estimativa de data
-        estimated = preprint.get_estimated_date()
+        estimated = preprint.get_date()["date"]
         self.assertEqual(estimated, date(2023, 10, 15))  # usa default_day=15
     
     def test_multiple_preprint_dates(self):
@@ -704,12 +635,14 @@ class TestPreprintDate(unittest.TestCase):
         xmltree = etree.fromstring(xml_with_multiple_preprints)
         fulltext = FulltextDates(xmltree.find("."))
         
-        preprint = fulltext.preprint_date
+        preprint = next((d for d in fulltext.history_date_models if d.type == "preprint"), None)
         self.assertIsNotNone(preprint)
         # Deve pegar a primeira ocorrência
         self.assertEqual(preprint.year, "2023")
         self.assertEqual(preprint.month, "08")
         self.assertEqual(preprint.day, "20")
+        # get_peer_reviewed_stats também usa a primeira
+        self.assertEqual(date(2023, 8, 20), fulltext.get_peer_reviewed_stats()["preprint_date"])
 
 
 class TestGetPeerReviewedStatsWithPreprint(unittest.TestCase):
@@ -963,3 +896,63 @@ class TestGetPeerReviewedStatsWithPreprint(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class TestArticleDatesAppContract(unittest.TestCase):
+    """O que core e scms-upload usam de ArticleDates."""
+
+    def setUp(self):
+        self.xmltree = etree.fromstring(
+            """<article article-type="research-article" xml:lang="en"><front><article-meta>
+            <pub-date date-type="pub"><day>20</day><month>03</month><year>2024</year></pub-date>
+            <pub-date date-type="collection"><year>2024</year></pub-date>
+            <history>
+                <date date-type="preprint"><day>01</day><month>09</month><year>2023</year></date>
+                <date date-type="received"><day>01</day><month>10</month><year>2023</year></date>
+                <date date-type="accepted"><month>02</month><year>2024</year></date>
+            </history>
+            </article-meta></front></article>"""
+        )
+
+    def test_get_peer_reviewed_stats_serialized_whole_dict(self):
+        stats = ArticleDates(xmltree=self.xmltree).get_peer_reviewed_stats(serialize_dates=True)
+        self.assertEqual(
+            {
+                "preprint_date": "2023-09-01",
+                "received_date": "2023-10-01",
+                "accepted_date": "2024-02-15",
+                "published_date": "2024-03-20",
+                "days_from_preprint_to_received": 30,
+                "estimated_days_from_preprint_to_received": None,
+                "days_from_received_to_accepted": 137,
+                "estimated_days_from_received_to_accepted": True,
+                "days_from_accepted_to_published": 34,
+                "estimated_days_from_accepted_to_published": True,
+                "days_from_preprint_to_published": 201,
+                "estimated_days_from_preprint_to_published": None,
+                "days_from_received_to_published": 171,
+                "estimated_days_from_received_to_published": None,
+            },
+            stats,
+        )
+
+    def test_get_peer_reviewed_stats_without_dates(self):
+        stats = ArticleDates(xmltree=etree.fromstring("<article/>")).get_peer_reviewed_stats(
+            serialize_dates=True
+        )
+        self.assertEqual(14, len(stats))
+        self.assertEqual({None}, set(stats.values()))
+
+    def test_article_date_and_collection_date(self):
+        dates = ArticleDates(self.xmltree)
+        self.assertEqual(
+            ("20", "03", "2024"), tuple(dates.article_date.get(k) for k in ("day", "month", "year"))
+        )
+        self.assertEqual(
+            (None, None, "2024"), tuple(dates.collection_date.get(k) for k in ("day", "month", "year"))
+        )
+        self.assertEqual("2024", dates.collection_date["year"])
+
+    def test_article_date_and_collection_date_absent(self):
+        dates = ArticleDates(etree.fromstring("<article><front><article-meta/></front></article>"))
+        self.assertIsNone(dates.article_date)
+        self.assertIsNone(dates.collection_date)
