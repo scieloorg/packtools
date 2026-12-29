@@ -1,4 +1,4 @@
-from packtools.sps.models.v2.article_xref import Xref, Element
+from packtools.sps.models.v2.article_xref import element_data, xref_data
 from packtools.sps.models.article_and_subarticles import Fulltext
 
 
@@ -24,9 +24,7 @@ class XMLCrossReference:
             fulltext = Fulltext(node)
             depth = len(node.xpath("ancestor-or-self::sub-article"))
             for item in node.xpath(xpath, depth=depth):
-                elem = Element(item)
-                data = fulltext.attribs_parent_prefixed
-                data.update(elem.data)
+                data = {**fulltext.attribs_parent_prefixed, **element_data(item)}
                 e_id = item.get("id")
                 elems.setdefault(e_id, [])
                 elems[e_id].append(data)
@@ -35,23 +33,13 @@ class XMLCrossReference:
     def xrefs_by_rid(self):
         response = {}
         for xref_node in self.xml_tree.xpath(".//xref"):
-            xref_data = Xref(xref_node).data
-            rid = xref_data.get("rid")
-            response.setdefault(rid, [])
-            response[rid].append(xref_data)
+            data = xref_data(xref_node)
+            response.setdefault(data["rid"], []).append(data)
         return response
 
     def all_xrefs(self):
         """Returns a list of data dicts for all <xref> elements in the document."""
-        result = []
-        for xref_node in self.xml_tree.xpath(".//xref"):
-            xref = Xref(xref_node)
-            data = xref.data
-            data["xml"] = xref.xml
-            content = (data.get("content") or "").strip()
-            data["has_text_content"] = bool(content)
-            result.append(data)
-        return result
+        return [xref_data(node) for node in self.xml_tree.xpath(".//xref")]
 
     def all_ids(self):
         """Returns a set of all @id attribute values in the document."""
