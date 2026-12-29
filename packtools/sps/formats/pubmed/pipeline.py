@@ -14,7 +14,7 @@ from packtools.sps.formats.pubmed.article import (
 )
 from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
 from packtools.sps.formats.pubmed.history import xml_pubmed_history
-from packtools.sps.formats.pubmed.journal import add_journal
+from packtools.sps.formats.pubmed.journal import add_journal, check_journal
 from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
 from packtools.sps.formats.pubmed.references import (
     xml_pubmed_citations,
@@ -30,6 +30,7 @@ DOCTYPE = (
 
 
 def pipeline_pubmed(xml_tree, pretty_print=True):
+    """Levanta MissingRequiredElementError se falta dado obrigatório de <Journal>."""
     # models usados por mais de uma parte: um só por geração
     issue = ArticleMetaIssue(xml_tree)
     dates = ArticleDates(xml_tree)
@@ -37,6 +38,7 @@ def pipeline_pubmed(xml_tree, pretty_print=True):
     article_set = ET.Element("ArticleSet")
     xml_pubmed = ET.SubElement(article_set, "Article")
     add_journal(xml_pubmed, xml_tree, issue, dates)
+    check_journal(xml_pubmed)
     xml_pubmed_article_title_pipe(xml_pubmed, xml_tree)
     xml_pubmed_first_page_pipe(xml_pubmed, xml_tree)
     xml_pubmed_elocation_pipe(xml_pubmed, xml_tree)
