@@ -11,6 +11,7 @@ from packtools.sps.formats.pubmed.article import (
 )
 from packtools.sps.formats.pubmed.authors import xml_pubmed_author_list
 from packtools.sps.formats.pubmed.history import xml_pubmed_history
+from packtools.sps.formats.pubmed.journal import MissingRequiredElementError
 from packtools.sps.formats.pubmed.object_list import xml_pubmed_object_list
 from packtools.sps.formats.pubmed.pipeline import pipeline_pubmed
 from packtools.sps.formats.pubmed.references import (
