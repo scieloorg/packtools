@@ -9,7 +9,9 @@ Utilitário de terminal: gera um formato a partir de um XML SciELO (SPS).
 Instalado o packtools, o mesmo comando está disponível como `sps_formats`.
 """
 import argparse
+import sys
 
+from packtools.sps import i18n
 from packtools.sps.formats import crossref, pmc, pubmed
 from packtools.sps.utils import xml_utils
 
@@ -59,7 +61,12 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     xml_tree = xml_utils.get_xml_tree(args.path_to_read)
-    content = args.generate(xml_tree, args)
+    # os textos deste utilitário são em português
+    i18n.set_locale("pt_BR")
+    try:
+        content = args.generate(xml_tree, args)
+    except pubmed.MissingRequiredElementError as error:
+        sys.exit(str(error))
     with open(args.path_to_write, "w", encoding="utf-8") as fp:
         fp.write(content)
     print(f"Arquivo criado em: {args.path_to_write}")
