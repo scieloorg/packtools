@@ -80,3 +80,20 @@ class AddAbstractsTest(unittest.TestCase):
             "<Article><Abstract>To analyze. A study.</Abstract></Article>",
             run("<abstract><sec><p>To analyze.</p></sec><sec><p>A study.</p></sec></abstract>"),
         )
+
+    def test_trans_abstract_without_lang_is_skipped(self):
+        self.assertEqual(
+            f'<Article>{ABSTRACT_XML}<OtherAbstract Language="es">Texto.</OtherAbstract></Article>',
+            run(ABSTRACT + "<trans-abstract><p>Sem idioma.</p></trans-abstract>" + SIMPLE_TRANS_ABSTRACT),
+        )
+
+    def test_typed_trans_abstract_is_skipped(self):
+        self.assertEqual(
+            f'<Article>{ABSTRACT_XML}<OtherAbstract Language="es">Texto.</OtherAbstract></Article>',
+            run(
+                ABSTRACT
+                + '<trans-abstract xml:lang="es" abstract-type="key-points"><p>Destaques.</p></trans-abstract>'
+                + '<trans-abstract xml:lang="es" abstract-type="graphical"><p>Gráfico.</p></trans-abstract>'
+                + SIMPLE_TRANS_ABSTRACT
+            ),
+        )
