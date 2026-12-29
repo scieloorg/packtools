@@ -1,76 +1,98 @@
 import unittest
+
 from lxml import etree
-from packtools.sps.models.accessibility_data import AccessibilityData, Transcript, XMLAccessibilityData
+
+from packtools.sps.models.accessibility_data import (
+    AccessibilityData,
+    transcript,
+    transcripts,
+)
+
+XML = """
+<body xmlns:xlink="http://www.w3.org/1999/xlink">
+  <fig id="f1">
+    <label>Figura 1</label>
+    <caption><title>Título</title></caption>
+    <graphic xlink:href="a.jpg">
+      <alt-text>Texto alternativo</alt-text>
+      <long-desc content-type="machine-generated">Descrição longa</long-desc>
+    </graphic>
+  </fig>
+  <media mimetype="video" mime-subtype="mp4" xlink:href="v.mp4">
+    <alt-text content-type="machine-generated">Vídeo</alt-text>
+    <xref ref-type="sec" rid="TR1"/>
+  </media>
+  <sec sec-type="transcript" id="TR1">
+    <speech><speaker>Gabriel</speaker><p>Olá, este é um vídeo.</p></speech>
+    <speech><speaker>Denise</speaker><p>Sim.</p></speech>
+  </sec>
+</body>
+"""
 
 
 class TestAccessibilityData(unittest.TestCase):
-
     def setUp(self):
-        """Cria um XML de teste antes de cada teste."""
-        xml_content = """
-        <body>
-            <media xmlns:xlink="http://www.w3.org/1999/xlink" mimetype="video" mime-subtype="mp4" xlink:href="1234-5678.mp4">
-                <alt-text content-type="machine-generated">Breve descrição do vídeo</alt-text>
-                <long-desc content-type="machine-generated">Descrição detalhada do vídeo contendo mais de 120 caracteres. Isso garante que a extração esteja correta e seja útil para acessibilidade.</long-desc>
-                <xref ref-type="sec" rid="TR1"/>
-            </media>
-            <sec sec-type="transcript" id="TR1">
-                <speech>
-                    <speaker>Gabriel</speaker>
-                    <p>Olá, este é um vídeo demonstrativo.</p>
-                </speech>
-                <speech>
-                    <speaker>Denise</speaker>
-                    <p>Sim, estamos explicando como funciona.</p>
-                </speech>
-            </sec>
-        </body>
-        """
-        self.xml_node = etree.fromstring(xml_content)
-        self.xml_data = list(XMLAccessibilityData(self.xml_node).data)
+        self.root = etree.fromstring(XML)
+        self.graphic = self.root.find(".//graphic")
+        self.media = self.root.find(".//media")
 
-    def test_alt_text(self):
-        """Testa a extração do <alt-text>."""
-        self.assertEqual(self.xml_data[0]["alt_text"], "Breve descrição do vídeo")
-        self.assertEqual(self.xml_data[0]["alt_text_xml"], '<alt-text content-type="machine-generated">Breve descrição do vídeo</alt-text>')
-
-    def test_long_desc(self):
-        """Testa a extração do <long-desc>."""
-        expected_text = (
-            "Descrição detalhada do vídeo contendo mais de 120 caracteres. "
-            "Isso garante que a extração esteja correta e seja útil para acessibilidade."
-        )
-        self.assertEqual(self.xml_data[0]["long_desc"], expected_text)
+    def test_graphic_data(self):
         self.assertEqual(
-            self.xml_data[0]["long_desc_xml"],
-            '<long-desc content-type="machine-generated">Descrição detalhada do vídeo contendo mais de 120 '
-            'caracteres. Isso garante que a extração esteja correta e seja útil para acessibilidade.</long-desc>')
+            AccessibilityData(self.graphic).data,
+            {
+                "tag": "graphic",
+                "xref_sec_rid": None,
+                "long_desc_count": 1,
+                "long_desc": "Descrição longa",
+                "long_desc_content_type": "machine-generated",
+                "long_desc_xml": '<long-desc content-type="machine-generated">Descrição longa</long-desc>',
+                "alt_text": "Texto alternativo",
+                "alt_text_content_type": None,
+                "alt_text_xml": "<alt-text>Texto alternativo</alt-text>",
+                "parent_tag": "fig",
+                "parent_label": "Figura 1",
+                "parent_caption_title": "Título",
+            },
+        )
 
-    def test_transcript(self):
-        """Testa a extração da transcrição <sec sec-type="transcript">."""
-        transcript = self.xml_data[0]["transcript"]
-        self.assertIsNotNone(transcript)
-        self.assertIn("Gabriel", transcript)
-        self.assertIn("Denise", transcript)
+    def test_media_with_transcript(self):
+        model = AccessibilityData(self.media)
+        self.assertEqual(model.xref_sec_rid, "TR1")
+        model.transcript = transcripts(self.root)[model.xref_sec_rid]
+        data = model.data
+        self.assertEqual(data["tag"], "media")
+        self.assertEqual(data["mimetype"], "video")
+        self.assertEqual(data["mime_subtype"], "mp4")
+        self.assertEqual(data["long_desc_count"], 0)
+        self.assertNotIn("long_desc", data)
+        self.assertEqual(
+            data["alt_text_xml"],
+            '<alt-text content-type="machine-generated">Vídeo</alt-text>',
+        )
+        self.assertEqual(data["transcript"], "Gabriel Olá, este é um vídeo. Denise Sim.")
+        self.assertEqual(
+            data["speakers"],
+            [
+                {"speaker": "Gabriel", "speech": "Olá, este é um vídeo."},
+                {"speaker": "Denise", "speech": "Sim."},
+            ],
+        )
 
-    def test_get_content_type(self):
-        """Testa a obtenção do atributo @content-type."""
-        self.assertEqual(self.xml_data[0]["long_desc_content_type"], "machine-generated")
-        self.assertEqual(self.xml_data[0]["alt_text_content_type"], "machine-generated")
+    def test_without_parent(self):
+        data = AccessibilityData(etree.fromstring("<graphic/>")).data
+        self.assertEqual(data, {"tag": "graphic", "xref_sec_rid": None, "long_desc_count": 0})
 
-    def test_get_speaker_data(self):
-        """Testa a extração de diálogos com <speaker> e <speech>."""
-        expected_data = [
-            {"speaker": "Gabriel", "speech": "Olá, este é um vídeo demonstrativo."},
-            {"speaker": "Denise", "speech": "Sim, estamos explicando como funciona."},
-        ]
-        self.assertEqual(list(self.xml_data[0]["speakers"]), expected_data)
+    def test_empty_transcript(self):
+        node = etree.fromstring('<sec sec-type="transcript" id="T"> </sec>')
+        self.assertEqual(transcript(node), {"transcript": None, "speakers": []})
 
-    def test_extract_data(self):
-        """Testa a extração completa dos dados de acessibilidade."""
-        extracted = self.xml_data[0]
-        self.assertEqual(extracted["tag"], "sec")
-        self.assertEqual(extracted["transcript_id"], "TR1")
+    def test_xml_accessibility_data_keeps_media_tag(self):
+        # a transcrição não sobrescreve mais "tag" (antes virava "sec")
+        from packtools.sps.validation.models.accessibility_data import XMLAccessibilityData
+
+        items = list(XMLAccessibilityData(self.root).data)
+        self.assertEqual([i["tag"] for i in items], ["graphic", "media"])
+        self.assertEqual(items[1]["transcript"], "Gabriel Olá, este é um vídeo. Denise Sim.")
 
 
 if __name__ == "__main__":

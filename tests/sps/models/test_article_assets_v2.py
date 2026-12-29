@@ -82,36 +82,6 @@ class ArticleAssetsFiggroupTest(TestCase):
             with self.subTest(i):
                 self.assertEqual(expected, items[i].data)
 
-    def test_article_assets_grouped_by_id(self):
-        expected_items = {
-            "f1": [
-                {
-                    'id': 'f1',
-                    'is_supplementary_material': False,
-                    'number': None,
-                    'tag': 'fig-group',
-                    'type': 'original',
-                        'xlink_href': 'original.tif'
-                },
-                {
-                    'id': 'f1',
-                    'is_supplementary_material': False,
-                    'number': None,
-                    'tag': 'fig-group',
-                    'type': 'optimised',
-                    'xlink_href': 'otimizado.png'
-                },
-                {
-                    'id': 'f1',
-                    'is_supplementary_material': False,
-                    'number': None,
-                    'tag': 'fig-group',
-                    'type': 'thumbnail',
-                    'xlink_href': 'mini.jpg'
-                },
-            ]
-        }
-        self.assertEqual(expected_items, self.article_assets.grouped_by_id)
 
 
 class ArticleAssetsTest(TestCase):
@@ -189,3 +159,48 @@ class ArticleAssetsTest(TestCase):
             with self.subTest(i):
                 self.assertEqual(expected["xlink_href"], items[i].xlink_href)
                 self.assertEqual(expected["canonical_name"], new_name)
+
+
+class ArticleAssetsContractTest(TestCase):
+    """O que o scms-upload usa: items (xlink_href, is_supplementary_material,
+    name_canonical, id) e replace_names, que altera a árvore."""
+
+    def setUp(self):
+        self.xmltree = get_xmltree(
+            """
+            <fig id="f1"><graphic xlink:href="a.tif"/></fig>
+            <supplementary-material id="s1"><media xlink:href="s.pdf"/></supplementary-material>
+            <app-group><app id="app1"><graphic xlink:href="ap.jpg"/></app></app-group>
+            <disp-formula id="e1"><graphic xlink:href="e.svg" content-type="svg"/></disp-formula>
+            <p><inline-graphic xlink:href="i.gif"/></p>
+            """,
+            """<fig id="f2"><graphic xlink:href="b.png"/></fig>""",
+        )
+
+    def test_items(self):
+        obtained = [
+            (a.xlink_href, a.id, a.is_supplementary_material, a.name_canonical("pkg"))
+            for a in ArticleAssets(self.xmltree).items
+        ]
+        self.assertEqual(
+            [
+                ("a.tif", "f1", False, "pkg-gf1.tif"),
+                ("s.pdf", "s1", True, "pkg-gs1.pdf"),
+                ("ap.jpg", "app1", False, "pkg-sapp1.jpg"),
+                ("e.svg", "e1", False, "pkg-ee1-svg.svg"),
+                ("i.gif", None, False, "pkg-g1.gif"),
+                ("b.png", "f2", False, "pkg-gf2en.png"),
+            ],
+            obtained,
+        )
+
+    def test_replace_names(self):
+        not_found = ArticleAssets(self.xmltree).replace_names(
+            {"a.tif": "x.tif", "b.png": "y.png"}
+        )
+        self.assertEqual(["s.pdf", "ap.jpg", "e.svg", "i.gif"], not_found)
+        self.assertEqual(
+            ["x.tif", "s.pdf", "ap.jpg", "e.svg", "i.gif", "y.png"],
+            [a.xlink_href for a in ArticleAssets(self.xmltree).items],
+        )
+        self.assertEqual([], self.xmltree.xpath(".//*[@visited]"))

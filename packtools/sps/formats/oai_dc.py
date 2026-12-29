@@ -293,7 +293,7 @@ def xml_oai_dc_description(xml_oai_dc, xml_tree):
         </dc:description>
     """
     try:
-        abstracts = article_abstract.Abstract(xml_tree).get_abstracts(style="inline")
+        abstracts = article_abstract.get_abstracts(xml_tree, style="inline")
 
         for abstract in abstracts:
             el = ET.Element("{http://purl.org/dc/elements/1.1/}description")

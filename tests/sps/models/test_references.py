@@ -163,11 +163,6 @@ class XMLReferencesTest(TestCase):
         self.assertEqual("person", self.one_author_ref.get("author_type"))
         self.assertEqual("institutional", self.collab_ref.get("author_type"))
 
-    def test_ref_list_index(self):
-        self.assertEqual(0, self.many_authors_ref.get("ref-list-index"))
-        self.assertEqual(0, self.one_author_ref.get("ref-list-index"))
-        self.assertEqual(0, self.collab_ref.get("ref-list-index"))
-
     # Testes para o conteúdo de mixed-citation
     def test_mixed_citation(self):
         self.assertTrue(self.many_authors_ref.get("mixed_citation").startswith("1. Tran B, Falster MO"))
@@ -196,21 +191,21 @@ class XMLReferencesTest(TestCase):
         )
 
     # Testes para dados de autores
-    def test_main_author(self):
+    def test_first_author(self):
         # Teste para autor principal em referência com múltiplos autores
-        main_author = self.many_authors_ref.get("main_author")
+        main_author = self.many_authors_ref.get("all_authors")[0]
         self.assertEqual("Tran", main_author.get("surname"))
         self.assertEqual("B", main_author.get("given-names"))
         self.assertEqual("The Honorable", main_author.get("prefix"))
         self.assertEqual("III", main_author.get("suffix"))
 
         # Teste para autor principal em referência com um autor
-        main_author = self.one_author_ref.get("main_author")
+        main_author = self.one_author_ref.get("all_authors")[0]
         self.assertEqual("BARTHES", main_author.get("surname"))
         self.assertEqual("Roland", main_author.get("given-names"))
 
         # Teste para autor institucional
-        main_author = self.collab_ref.get("main_author")
+        main_author = self.collab_ref.get("all_authors")[0]
         self.assertEqual(["Brasil"], main_author.get("collab"))
 
     def test_all_authors(self):
@@ -557,11 +552,6 @@ class XMLReferencesTest(TestCase):
         self.assertEqual(1, len(main_refs))
         self.assertEqual("Main Source", main_refs[0].get("source"))
         
-        # Testar referências de subarticles
-        subarticle_refs = references.subarticle_references
-        # Subarticle de abstract deve estar incluído, mas não o de translation
-        self.assertEqual(1, len(subarticle_refs))
-        
         # Testar property items
         all_items = list(references.items)
         # Deve incluir referências do main article e do subarticle que não é translation
@@ -610,7 +600,6 @@ class NestedRefListTest(TestCase):
         )
         refs = self._refs(xml)
         self.assertEqual(["B1", "B2"], [r["ref_id"] for r in refs])
-        self.assertEqual([1, 1], [r["ref-list-index"] for r in refs])
 
     def test_refs_in_ref_list_and_in_nested_ref_list(self):
         xml = (
@@ -625,7 +614,6 @@ class NestedRefListTest(TestCase):
         )
         refs = self._refs(xml)
         self.assertEqual(["B1", "B2", "B3", "B4"], [r["ref_id"] for r in refs])
-        self.assertEqual([0, 1, 2, 3], [r["ref-list-index"] for r in refs])
 
     def test_refs_in_nested_ref_list_of_sub_article(self):
         xml = (
@@ -675,8 +663,54 @@ class ReferenceCheckMarksWhitespaceTest(TestCase):
         """
         self.ref = list(XMLReferences(etree.fromstring(xml)).main_references)[0]
 
-    def test_marked_text_with_line_breaks_is_matched(self):
-        self.assertEqual([], self.ref["unmatched"])
-
     def test_no_text_left_unmarked(self):
         self.assertEqual([], self.ref["filtered_not_marked"])
+
+
+class XMLReferencesItemsTest(TestCase):
+    """items: article, sub-articles que não são tradução e responses."""
+
+    def setUp(self):
+        xml = """
+            <article article-type="research-article" xml:lang="en">
+                <front><article-meta>
+                    <pub-date date-type="pub"><year>2023</year></pub-date>
+                    <pub-date date-type="collection"><year>2024</year></pub-date>
+                </article-meta></front>
+                <back><ref-list><ref id="B1"><mixed-citation>B1</mixed-citation></ref></ref-list></back>
+                <sub-article article-type="translation" id="s1" xml:lang="pt">
+                    <back><ref-list><ref id="T1"><mixed-citation>T1</mixed-citation></ref></ref-list></back>
+                </sub-article>
+                <sub-article article-type="reviewer-report" id="s2" xml:lang="en">
+                    <front-stub><pub-date date-type="pub"><year>2022</year></pub-date></front-stub>
+                    <back><ref-list><ref id="R1"><mixed-citation>R1</mixed-citation></ref></ref-list></back>
+                </sub-article>
+                <response response-type="reply" id="r1" xml:lang="en">
+                    <back><ref-list><ref id="P1"><mixed-citation>P1</mixed-citation></ref></ref-list></back>
+                </response>
+            </article>
+        """
+        self.refs = XMLReferences(etree.fromstring(xml))
+
+    def test_main_references(self):
+        self.assertEqual(["B1"], [r["ref_id"] for r in self.refs.main_references])
+
+    def test_items(self):
+        items = list(self.refs.items)
+        self.assertEqual(["B1", "R1", "P1"], [r["ref_id"] for r in items])
+        self.assertEqual(
+            [("article", None), ("sub-article", "s2"), ("response", "r1")],
+            [(r["parent"], r["parent_id"]) for r in items],
+        )
+
+    def test_citing_pub_year(self):
+        # collection tem prioridade; sem collection, usa a data de publicação
+        self.assertEqual(
+            ["2024", "2022", None], [r["citing_pub_year"] for r in self.refs.items]
+        )
+
+    def test_removed_keys(self):
+        ref = next(self.refs.items)
+        for key in ("main_author", "collab", "count_persons", "ref-list-index",
+                    "marked", "not_marked", "unmatched"):
+            self.assertNotIn(key, ref)

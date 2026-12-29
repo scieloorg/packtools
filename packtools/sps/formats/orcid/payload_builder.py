@@ -1,22 +1,22 @@
-from packtools.sps.models.article_contribs import Contrib
+from packtools.sps.models.article_contribs import contrib_data
 from packtools.sps.models.article_titles import ArticleTitles
 from packtools.sps.models.journal_meta import Title
-from packtools.sps.models.dates import XMLDates
+from packtools.sps.models.dates import ArticleDates
 from packtools.sps.models.article_doi_with_lang import DoiWithLang
-from packtools.sps.models.aff import Affiliation
+from packtools.sps.models.v2.aff import XMLAffiliations
 from packtools.sps.models.article_and_subarticles import ArticleAndSubArticles
 
 
 class Author:
     def __init__(self, author_node, affs):
-        self.author_obj = Contrib(author_node)
-        self.name = self.author_obj.contrib_full_name
-        self.orcid = self.author_obj.contrib_ids.get("orcid")
+        self.author_obj = contrib_data(author_node)
+        self.name = self.author_obj.get("contrib_full_name")
+        self.orcid = self.author_obj.get("contrib_ids", {}).get("orcid")
         self.affs = affs
 
     @property
     def email(self):
-        for item in list(self.author_obj.contrib_xref):
+        for item in self.author_obj.get("contrib_xref", []):
             if rid := item.get("rid"):
                 if email := self.affs.get(rid, {}).get("email"):
                     return email
@@ -38,7 +38,7 @@ class Authors:
 
     @property
     def affs(self):
-        return Affiliation(self.xml_tree).affiliation_by_id
+        return XMLAffiliations(self.xml_tree).by_ids
 
     @property
     def data(self):
@@ -57,8 +57,8 @@ class Work:
 
     @property
     def pub_date(self):
-        dates = XMLDates(self.xml_tree)
-        pub_date_data = dates.epub_date or dates.collection_date
+        dates = ArticleDates(self.xml_tree)
+        pub_date_data = dates.article_date or dates.collection_date
 
         if not pub_date_data or not pub_date_data.get("year"):
             return None

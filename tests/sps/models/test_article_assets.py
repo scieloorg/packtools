@@ -1,7 +1,6 @@
 from unittest import TestCase, skip
 
-from packtools.sps.models.article_assets import (ArticleAssets,
-                                                 SupplementaryMaterials)
+from packtools.sps.models.article_assets import ArticleAssets
 from packtools.sps.utils import xml_utils
 
 
@@ -1106,7 +1105,7 @@ class ArticleAssetsTest(TestCase):
         ]
 
         aa = ArticleAssets(xmltree).article_assets
-        obtained = [(i._category_name_code, i.id, i.name) for i in aa]
+        obtained = [(i.category, i.id, i.name) for i in aa]
 
         self.assertListEqual(expected, obtained)
 
@@ -1233,78 +1232,44 @@ class ArticleAssetsTest(TestCase):
         self.assertDictEqual(expected, obtained)
 
 
-class SupplementaryMaterialsTest(TestCase):
-    def _get_xmltree(self, xml):
-        return xml_utils.get_xml_tree(xml)
+class ArticleAssetsContractTest(TestCase):
+    """O que spsvalidator e scms-upload usam: ArticleAssets(root),
+    .article_assets (name, id, type, name_canonical), .replace_names, .xmltree."""
 
-    def test_inline_supplementary_material(self):
-        data = """<article xmlns:xlink="http://www.w3.org/1999/xlink" >
-<back>
-    <fn-group>
-      <fn fn-type="supplementary-material">
-        <p>
-          <bold>Supplementary Information</bold>
-        </p>
-        <p>Supplementary information (chromatograms from chiral GC analysis) is available free of charge at <ext-link ext-link-type="uri" xlink:href="http://jbcs.sbq.org.br">http://jbcs.sbq.org.br</ext-link> as <inline-supplementary-material xlink:href="https://minio.scielo.br/documentstore/1678-4790/LgRcS7ZYYQ5wSDKw8wKytSp/818bf2b94169513756c9f4734c24d9bc774a3795.pdf" mimetype="application" mime-subtype="pdf">PDF</inline-supplementary-material> file.</p>
-      </fn>
-    </fn-group></back></article>
+    def setUp(self):
+        from lxml import etree
+        self.root = etree.fromstring(
+            """<article xmlns:xlink="http://www.w3.org/1999/xlink">
+            <body>
+              <fig id="f1"><alternatives>
+                <graphic xlink:href="a.tif"/>
+                <graphic xlink:href="a.png" specific-use="scielo-web"/>
+                <graphic xlink:href="a.jpg" specific-use="scielo-web" content-type="scielo-267x140"/>
+              </alternatives></fig>
+              <p><inline-graphic xlink:href="i.gif"/></p>
+            </body>
+            <sub-article article-type="translation" xml:lang="en" id="s1">
+              <body><fig id="f2"><graphic xlink:href="b.png"/></fig></body>
+            </sub-article>
+            </article>"""
+        )
 
-        """
-        xmltree = xml_utils.get_xml_tree(data)
+    def test_article_assets(self):
+        aa = ArticleAssets(self.root)
+        self.assertIs(self.root, aa.xmltree)
+        self.assertEqual(
+            [
+                ("a.tif", "f1", "original", "pkg-g01.tif"),
+                ("a.png", "f1", "optimised", "pkg-g01.png"),
+                ("a.jpg", "f1", "thumbnail", "pkg-g01-scielo-267x140.jpg"),
+                ("b.png", "f2", "original", "pkg-g02-en.png"),
+                ("i.gif", "", "original", "pkg-g-n00.gif"),
+            ],
+            [(a.name, a.id, a.type, a.name_canonical("pkg")) for a in aa.article_assets],
+        )
 
-        expected = [
-            (
-                "",
-                "https://minio.scielo.br/documentstore/1678-4790/LgRcS7ZYYQ5wSDKw8wKytSp/818bf2b94169513756c9f4734c24d9bc774a3795.pdf",
-            ),
-        ]
-
-        for i, item in enumerate(SupplementaryMaterials(xmltree).items):
-            with self.subTest(i):
-                self.assertEqual(item.id, expected[i][0])
-                self.assertEqual(item.name, expected[i][1])
-
-    def test_supplementary_material(self):
-        data = """<article xmlns:xlink="http://www.w3.org/1999/xlink" >
-<back>
-<app-group>
-<app id="app01">
-<title>Material suplementar</title>
-<p>O seguinte material suplementar está disponível online:</p>
-<p>
-<supplementary-material id="suppl01" mime-subtype="pdf" mimetype="application" xlink:href="c834.pdf">
-<label>Apêndice A –</label>
-<caption>
-<title>
-A relação entre energia e frequência de um
-<italic>quantum</italic>
-obtida por Einstein em 1905
-</title>
-</caption>
-</supplementary-material>
-</p>
-</app>
-<app id="app02">
-<p>
-<supplementary-material id="suppl02" mime-subtype="pdf" mimetype="application" xlink:href="0b97.pdf">
-<label>Apêndice B –</label>
-<caption>
-<title>Equivalência entre o Princípio de Maupertuis (mecânica do ponto material) e de Fermat (Ótica) no contexto não-relativístico.</title>
-</caption>
-</supplementary-material>
-</p>
-</app>
-</app-group></back></article>
-
-        """
-        xmltree = xml_utils.get_xml_tree(data)
-
-        expected = [
-            ("suppl01", "c834.pdf"),
-            ("suppl02", "0b97.pdf"),
-        ]
-
-        for i, item in enumerate(SupplementaryMaterials(xmltree).items):
-            with self.subTest(i):
-                self.assertEqual(item.id, expected[i][0])
-                self.assertEqual(item.name, expected[i][1])
+    def test_replace_names_mutates_tree(self):
+        not_found = ArticleAssets(self.root).replace_names({"a.tif": "assets/a.tif", "i.gif": "assets/i.gif"})
+        self.assertEqual(["a.png", "a.jpg", "b.png"], not_found)
+        hrefs = [n.get("{http://www.w3.org/1999/xlink}href") for n in self.root.xpath(".//*[@xlink:href]", namespaces={"xlink": "http://www.w3.org/1999/xlink"})]
+        self.assertEqual(["assets/a.tif", "a.png", "a.jpg", "assets/i.gif", "b.png"], hrefs)

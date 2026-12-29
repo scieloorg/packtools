@@ -1,6 +1,7 @@
 from unittest import TestCase
 from lxml import etree
-from packtools.sps.models.author_notes import XMLAuthorNotes
+from packtools.sps.models.article_and_subarticles import Fulltext
+from packtools.sps.models import author_notes
 
 
 class AuthorNotesTest(TestCase):
@@ -48,14 +49,11 @@ class AuthorNotesTest(TestCase):
 
     def setUp(self):
         self.xml_tree = etree.fromstring(self.XML)
-        self.author_notes = XMLAuthorNotes(self.xml_tree)
 
     def test_article_author_notes(self):
         # Verifica estrutura básica do retorno
-        data = self.author_notes.article_author_notes()
-
-        self.assertIn("corresp_data", data)
-        self.assertIn("fns", data)
+        fulltext = Fulltext(self.xml_tree)
+        data = {"corresp_data": author_notes.corresp_data(fulltext), "fns": author_notes.author_notes_fns(fulltext)}
 
         # Verifica conteúdo de corresp_data
         corresp_data = list(data["corresp_data"])
@@ -98,12 +96,8 @@ class AuthorNotesTest(TestCase):
 
     def test_sub_article_author_notes(self):
         # Verifica estrutura básica do retorno
-        sub_articles = list(self.author_notes.sub_article_author_notes())
-        self.assertEqual(len(sub_articles), 1)
-
-        sub_article = sub_articles[0]
-        self.assertIn("corresp_data", sub_article)
-        self.assertIn("fns", sub_article)
+        fulltext = Fulltext(self.xml_tree.find("sub-article"))
+        sub_article = {"corresp_data": author_notes.corresp_data(fulltext), "fns": author_notes.author_notes_fns(fulltext)}
 
         # Verifica conteúdo de corresp_data no sub-artigo
         corresp_data = list(sub_article["corresp_data"])
@@ -119,6 +113,8 @@ class AuthorNotesTest(TestCase):
         self.assertEqual(corresp["corresp_label"], "*")
         self.assertEqual(corresp["corresp_title"], "Corresponding Author")
         self.assertEqual(corresp["corresp_bold"], "Jane Doe")
+        self.assertEqual(corresp["parent"], "sub-article")
+        self.assertEqual(corresp["parent_lang"], "en")
 
         # Verifica conteúdo de fns no sub-artigo
         fns = list(sub_article["fns"])
@@ -133,6 +129,7 @@ class AuthorNotesTest(TestCase):
         self.assertEqual(fn1["fn_id"], "fn2")
         self.assertEqual(fn1["fn_label"], "2")
         self.assertEqual(fn1["fn_text"], "2This author is the principal investigator.")
+        self.assertEqual(fn1["fn_parent"], "author-notes")
 
         # Verifica segundo fn
         fn2 = fns[1]
