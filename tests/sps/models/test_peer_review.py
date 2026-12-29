@@ -75,7 +75,10 @@ class TestPeerReviewArticle(BasePeerReviewTestCase):
         """Test contribs property"""
         contribs = self.peer_review.contribs
         self.assertEqual(len(contribs), 1)
-        self.assertEqual(contribs[0].node.get("contrib-type"), "author")
+        data = contribs[0].data
+        self.assertEqual(data["contrib_type"], "author")
+        self.assertIsNotNone(data["anonymous"])
+        self.assertEqual(data["contrib_role"][0]["specific-use"], "reviewer")
 
     def test_history(self):
         """Test history property"""

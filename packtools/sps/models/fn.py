@@ -1,47 +1,24 @@
-from packtools.sps.models.basenotes import BaseNoteGroup, BaseNoteGroups, Fn
-from packtools.sps.models.article_and_subarticles import Fulltext
+"""<fn> agrupados em <fn-group> ou em <author-notes>."""
+from packtools.sps.utils.xml_utils import process_subtags
 
 
-class FnGroup(BaseNoteGroup):
-
-    @property
-    def label(self):
-        return self.fn_parent_node.findtext("label")
-
-    @property
-    def title(self):
-        return self.fn_parent_node.findtext("title")
-
-    @property
-    def data(self):
-        return {
-            "label": self.label,
-            "title": self.title,
-            "fns": list(self.items),
-        }
-
-
-class FulltextFnGroups(BaseNoteGroups):
-    def __init__(self, node):
-        super().__init__(node, "fn-group", FnGroup)
-
-
-import warnings as _warnings
-
-
-def __getattr__(name):
-    _moved = {
-        "XMLFns": "packtools.sps.validation.models.fn",
-        "ArticleFns": "packtools.sps.validation.models.fn",
+def fn_data(node):
+    return {
+        "fn_id": node.get("id"),
+        "fn_type": node.get("fn-type"),
+        "fn_label": node.findtext("label"),
+        "fn_text": process_subtags(node),
+        "fn_bold": node.findtext("bold"),
+        "fn_title": node.findtext("title"),
     }
-    if name in _moved:
-        import importlib
-        _warnings.warn(
-            f"{name} has moved to {_moved[name]}. "
-            f"Importing from packtools.sps.models.fn is deprecated.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        mod = importlib.import_module(_moved[name])
-        return getattr(mod, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def notes(fulltext, group_tag):
+    """<fn> de cada <group_tag> do texto (Fulltext), com o contexto do pai."""
+    for group in fulltext.content_nodes(group_tag):
+        for node in group.xpath(".//fn"):
+            yield {**fn_data(node), "fn_parent": group.tag, **fulltext.attribs_parent_prefixed}
+
+
+def fn_group_notes(fulltext):
+    return notes(fulltext, "fn-group")

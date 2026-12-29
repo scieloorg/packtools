@@ -1,104 +1,59 @@
 import unittest
-from lxml.etree import Element, SubElement, QName
+
+from lxml import etree
+
 from packtools.sps.models.app_group import App, XmlAppGroup
 
-
-XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
+XML = (
+    '<article xmlns:xlink="http://www.w3.org/1999/xlink" article-type="research-article" xml:lang="pt">'
+    "<back><app-group>"
+    '<app id="app1"><label>Apêndice 1</label><graphic xlink:href="a.jpg"/></app>'
+    '<app id="app2"><label>Apêndice 2</label><caption><title>Vídeo</title></caption>'
+    '<media mimetype="video" mime-subtype="mp4" xlink:href="v.mp4"><label>Vídeo 1</label></media></app>'
+    "</app-group></back>"
+    '<sub-article article-type="translation" id="t1" xml:lang="en">'
+    '<back><app-group><app id="app3"><label>Appendix 1</label></app></app-group></back>'
+    "</sub-article>"
+    "</article>"
+)
 
 
 class AppTest(unittest.TestCase):
     def setUp(self):
-        """Configuração inicial dos elementos XML para cada teste."""
+        self.xmltree = etree.fromstring(XML)
 
-        self.app_group = Element("app-group", nsmap={"xlink": XLINK_NAMESPACE})
-
-        # Criando primeiro <app> com <graphic>
-        self.app1 = SubElement(self.app_group, "app", {"id": "app1"})
-        SubElement(self.app1, "label").text = "Appendix 1"
-        SubElement(self.app1, "graphic", {QName(XLINK_NAMESPACE, "href"): "image1.jpg"})
-
-        # Criando segundo <app> com <media>
-        self.app2 = SubElement(self.app_group, "app", {"id": "app2"})
-        SubElement(self.app2, "label").text = "Appendix 2"
-        media = SubElement(
-            self.app2,
-            "media",
-            {
-                "mimetype": "video",
-                "mime-subtype": "mp4",
-                QName(XLINK_NAMESPACE, "href"): "video1.mp4",
-            },
+    def test_app_with_graphic(self):
+        data = App(self.xmltree.find(".//app")).data
+        self.assertEqual(
+            {k: data[k] for k in ("label", "caption", "attrib", "id", "media")},
+            {"label": "Apêndice 1", "caption": None, "attrib": None, "id": "app1", "media": []},
         )
-        SubElement(media, "label").text = "Video 1"
-        caption = SubElement(media, "caption")
-        SubElement(caption, "title").text = "Video 1"
+        self.assertEqual(
+            [(g["tag"], g["xlink_href"], g["parent_tag"], g["parent_label"]) for g in data["graphics"]],
+            [("graphic", "a.jpg", "app", "Apêndice 1")],
+        )
 
-        self.app = App(self.app_group.xpath(".//app")[0])
+    def test_app_with_media(self):
+        data = App(self.xmltree.xpath(".//app")[1]).data
+        self.assertEqual((data["id"], data["caption"], data["graphics"]), ("app2", "Vídeo", []))
+        self.assertEqual(
+            [(m["tag"], m["mimetype"], m["label"], m["parent_caption_title"]) for m in data["media"]],
+            [("media", "video", "Vídeo 1", "Vídeo")],
+        )
 
-    def test_app_id(self):
-        self.assertEqual(self.app.id, "app1")
-
-    def test_app_label(self):
-        self.assertEqual(self.app.label, "Appendix 1")
-
-    def test_data(self):
-        expected = {
-            "attrib": None,
-            "caption": None,
-            "graphics": [
-                {
-                    "id": None,
-                    "long_desc_count": 0,
-                    "parent_caption_title": None,
-                    "parent_label": "Appendix 1",
-                    "parent_tag": "app",
-                    "tag": "graphic",
-                    "xlink_href": "image1.jpg",
-                    "xml": '<graphic xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="image1.jpg"/>',
-                    "xref_sec_rid": None,
-                }
+    def test_xml_app_group(self):
+        items = list(XmlAppGroup(self.xmltree).data)
+        self.assertEqual(
+            [(i["id"], i["label"], i["parent"], i["parent_id"], i["parent_lang"]) for i in items],
+            [
+                ("app1", "Apêndice 1", "article", None, "pt"),
+                ("app2", "Apêndice 2", "article", None, "pt"),
+                ("app3", "Appendix 1", "sub-article", "t1", "en"),
             ],
-            "id": "app1",
-            "label": "Appendix 1",
-            "media": [],
-        }
-        obtained = self.app.data
-        self.assertDictEqual(expected, obtained)
-
-
-class AppGroupTest(unittest.TestCase):
-    def setUp(self):
-        """Criação do XML em memória para testes de AppGroup."""
-
-        self.xml_tree = Element("article", nsmap={"xlink": XLINK_NAMESPACE})
-        self.back = SubElement(self.xml_tree, "back")
-        self.app_group = SubElement(self.back, "app-group")
-
-        # Criando primeiro <app> com <graphic>
-        self.app1 = SubElement(self.app_group, "app", {"id": "app1"})
-        SubElement(self.app1, "label").text = "Appendix 1"
-        SubElement(self.app1, "graphic", {QName(XLINK_NAMESPACE, "href"): "image1.jpg"})
-
-        # Criando segundo <app> com <media>
-        self.app2 = SubElement(self.app_group, "app", {"id": "app2"})
-        SubElement(self.app2, "label").text = "Appendix 2"
-        media = SubElement(
-            self.app2,
-            "media",
-            {
-                "mimetype": "video",
-                "mime-subtype": "mp4",
-                QName(XLINK_NAMESPACE, "href"): "video1.mp4",
-            },
         )
-        SubElement(media, "label").text = "Video 1"
-        caption = SubElement(media, "caption")
-        SubElement(caption, "title").text = "Video 1"
 
-    def test_data(self):
-        self.maxDiff = None
-        obtained = list(XmlAppGroup(self.xml_tree).data)
-        self.assertEqual(len(obtained), 2)
+    def test_without_back(self):
+        self.assertEqual(list(XmlAppGroup(etree.fromstring("<article/>")).data), [])
 
 
 if __name__ == "__main__":

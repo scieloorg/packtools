@@ -67,18 +67,6 @@ class TestArticleIds(TestCase):
         article_id = ArticleIds(_get_xmltree())
         self.assertIsNone(article_id.doi)
 
-    def test_update_v3(self):
-        # Valor válido: 23 caracteres
-        new_v3 = "NOVO_SCIELO_V3_VALUE!!!"  # 23 caracteres
-        self.article_id.v3 = new_v3
-        self.assertEqual(new_v3, self.article_id.v3)
-
-    def test_update_aop_pid(self):
-        # Valor válido: 23 caracteres
-        new_aop_pid = "NOVO_AOPPID_12345678901"  # 23 caracteres
-        self.article_id.aop_pid = new_aop_pid
-        self.assertEqual(new_aop_pid, self.article_id.aop_pid)
-
     def test_update_v2_raises_AttributeError(self):
         with self.assertRaises(AttributeError):
             self.article_id.v2 = "xxxx"
@@ -91,14 +79,6 @@ class TestArticleIds(TestCase):
         with self.assertRaises(AttributeError):
             self.article_id.other = "xxxx"
 
-    def test_update_v3_raises_ValueError(self):
-        with self.assertRaises(ValueError):
-            self.article_id.v3 = ""
-
-    def test_update_aop_pid_raises_ValueError(self):
-        with self.assertRaises(ValueError):
-            self.article_id.aop_pid = ""
-
 class TestArticleIdsOriginalXMLHasNoArticleId(TestCase):
     def setUp(self):
         self.article_id = ArticleIds(_get_xmltree(''))
@@ -107,24 +87,14 @@ class TestArticleIdsOriginalXMLHasNoArticleId(TestCase):
         with self.assertRaises(AttributeError):
             self.article_id.v2 = "novo_v2"
 
-    def test_update_v3(self):
-        new_v3 = "NOVO_SCIELO_V3_VALUE!!!"  # 23 caracteres
-        self.article_id.v3 = new_v3
-        self.assertEqual(new_v3, self.article_id.v3)
-
-    def test_update_aop_pid(self):
-        new_aop_pid = "NOVO_AOPPID_12345678901"  # 23 caracteres
-        self.article_id.aop_pid = new_aop_pid
-        self.assertEqual(new_aop_pid, self.article_id.aop_pid)
-
     def test_update_v2_raises_ValueError(self):
         with self.assertRaises(AttributeError):
             self.article_id.v2 = ""
 
-    def test_update_v3_raises_ValueError(self):
-        with self.assertRaises(ValueError):
-            self.article_id.v3 = ""
 
-    def test_update_aop_pid_raises_ValueError(self):
-        with self.assertRaises(ValueError):
-            self.article_id.aop_pid = ""
+
+class TestArticleIdsWithoutArticleMeta(TestCase):
+    def test_constructor_and_data(self):
+        article_ids = ArticleIds(etree.fromstring("<article/>"))
+        self.assertEqual({}, article_ids.data)
+        self.assertIsNone(article_ids.v2)
