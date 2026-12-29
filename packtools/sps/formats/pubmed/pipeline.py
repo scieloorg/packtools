@@ -24,7 +24,7 @@ from packtools.sps.models.dates import ArticleDates
 from packtools.sps.models.front_articlemeta_issue import ArticleMetaIssue
 
 DOCTYPE = (
-    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
+    '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 3.0//EN" '
     '"https://dtd.nlm.nih.gov/ncbi/pubmed/in/PubMed.dtd">'
 )
 

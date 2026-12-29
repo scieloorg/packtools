@@ -24,7 +24,7 @@ class PipelinePubmedTest(unittest.TestCase):
     def test_returns_article_set_with_doctype(self):
         self.assertTrue(
             self.output.startswith(
-                '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 2.8//EN" '
+                '<!DOCTYPE ArticleSet PUBLIC "-//NLM//DTD PubMed 3.0//EN" '
                 '"https://dtd.nlm.nih.gov/ncbi/pubmed/in/PubMed.dtd">\n<ArticleSet>\n  <Article>\n'
             )
         )
