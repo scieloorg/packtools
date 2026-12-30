@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from docx import Document
+from docx.oxml.ns import qn
 from docx.shared import Pt
 
 from packtools.sps.formats.pdf import convert, generate
@@ -29,6 +30,10 @@ def _article():
         f'<sub-article article-type="translation" id="s1" xml:lang="en"><front-stub/>'
         f'<body>{body}</body></sub-article></article>'
     )
+
+
+# Tabela no fluxo do texto: o espaço antes da legenda é o de block_gap.
+INLINE = {'tables': {'placement': 'inline'}}
 
 
 def _caption_space(docx_path, label='Tabela 1'):
@@ -59,9 +64,10 @@ class TestGeneratePdfs(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
 
-    def _run(self, fake, data=None):
+    def _run(self, fake, custom=INLINE):
+        data = {**DATA, 'customization': custom}
         with patch.object(convert, 'convert_docx_to_pdf', fake):
-            return list(generate.generate_pdfs(_article(), {**DATA, **(data or {})}, self.tmp, 'artigo'))
+            return list(generate.generate_pdfs(_article(), data, self.tmp, 'artigo'))
 
     def test_one_pdf_per_language(self):
         results = self._run(_FakeConvert())
@@ -99,8 +105,29 @@ class TestGeneratePdfs(unittest.TestCase):
         """Na segunda tentativa, os espaços compactos valem mesmo com outro valor na customização."""
         fake = _FakeConvert(timeouts={1})
         with self.assertLogs('packtools.sps.formats.pdf.generate', 'WARNING'):
-            self._run(fake, {'customization': {'spacing': {'before_table_pt': 18}}})
+            self._run(fake, {**INLINE, 'spacing': {'before_table_pt': 18}})
         self.assertEqual([c[1] for c in fake.calls[:2]], [Pt(18), Pt(customization.COMPACT_SPACING['before_table_pt'])])
+
+    def test_compact_spacing_in_framed_table(self):
+        """
+        Tabela em quadro (placement bottom, o padrão): o afastamento do quadro
+        (w:framePr/@w:vSpace, o maior entre antes e depois) também fica compacto.
+        """
+        spaces = []
+
+        def fake(docx_path, binary=None, timeout=None):
+            frame = Document(docx_path).element.body.find('.//' + qn('w:framePr'))
+            spaces.append(int(frame.get(qn('w:vSpace'))))
+            if len(spaces) == 1:
+                raise convert.ConversionTimeoutError(docx_path)
+            pdf = str(Path(docx_path).with_suffix('.pdf'))
+            Path(pdf).write_bytes(b'%PDF')
+            return pdf
+
+        with self.assertLogs('packtools.sps.formats.pdf.generate', 'WARNING'):
+            self._run(fake, custom=None)
+        # twips (1/20 pt): 14pt -> 280; compactos, max(8,5; 8,5) -> 170
+        self.assertEqual(spaces[:2], [280, 170])
 
     def test_compact_spacing_inside_ranges(self):
         for key, value in customization.COMPACT_SPACING.items():
