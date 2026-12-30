@@ -128,6 +128,29 @@ class ContribTest(TestCase):
         self.assertDictEqual(obtained, expected)
 
 
+class ContribEmailTest(TestCase):
+    def get_contrib(self, content):
+        return Contrib(etree.fromstring(f"<contrib>{content}</contrib>"))
+
+    def test_email(self):
+        contrib = self.get_contrib("<email> autor@example.org\n</email>")
+        self.assertEqual("autor@example.org", contrib.email)
+        self.assertEqual("autor@example.org", contrib.data["email"])
+
+    def test_email_in_address(self):
+        contrib = self.get_contrib(
+            "<address><email>autor@example.org</email></address>"
+        )
+        self.assertEqual("autor@example.org", contrib.data["email"])
+
+    def test_absent_or_empty_email_is_not_in_data(self):
+        for content in ("", "<email/>", "<email> </email>"):
+            with self.subTest(content=content):
+                contrib = self.get_contrib(content)
+                self.assertIsNone(contrib.email)
+                self.assertNotIn("email", contrib.data)
+
+
 class ContribWithoutContribTypeTest(TestCase):
     def setUp(self):
         xml = """

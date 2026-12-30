@@ -65,6 +65,11 @@ class Contrib:
         return node_plain_text(self.node.find("collab"))
 
     @property
+    def email(self):
+        email = self.node.findtext("email") or self.node.findtext("address/email")
+        return (email or "").strip() or None
+
+    @property
     def contrib_xref(self):
         for item in self.node.xpath(".//xref"):
             yield {
@@ -93,6 +98,7 @@ class Contrib:
                 "contrib_name",
                 "contrib_full_name",
                 "collab",
+                "email",
                 "contrib_xref",
                 "contrib_role",
             ),
@@ -103,6 +109,7 @@ class Contrib:
                 self.contrib_name,
                 self.contrib_full_name,
                 self.collab,
+                self.email,
                 list(self.contrib_xref),
                 list(self.contrib_role),
             ),
