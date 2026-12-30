@@ -12,7 +12,7 @@
         "footer_distance_pt": 28.346457,
         "gutter_pt": 0,
         "different_first_page_header_footer": true,
-        "body_start_type": "continuous",
+        "body_start_type": "new_page",
         "default_column_count": 2,
         "column_spacing_pt": 15.0
     }

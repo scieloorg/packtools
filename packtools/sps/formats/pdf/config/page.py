@@ -26,9 +26,14 @@ _START_TYPE = {
 }
 
 
-def load_page(path=None):
-    """Atributos de página (Length/enums do python-docx) a partir do JSON de layout."""
+def load_page(path=None, overrides=None):
+    """
+    Atributos de página (Length/enums do python-docx) a partir do JSON de
+    layout; overrides (chaves do JSON, já validadas por
+    config.customization.page_overrides) substituem os do arquivo.
+    """
     page = json.loads(Path(path or DEFAULT_LAYOUT_PATH).read_text())["page"]
+    page.update(overrides or {})
     return {
         "top_margin": Pt(page["top_margin_pt"]),
         "left_margin": Pt(page["left_margin_pt"]),

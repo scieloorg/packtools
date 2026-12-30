@@ -1,0 +1,14 @@
+{
+    "name": "neutra",
+    "description": "Preto e cinza: a paleta mais recorrente nos PDFs publicados (48% dos periódicos não usam cor). É o padrão.",
+    "colors": {
+        "text": "#000000",
+        "primary": "#000000",
+        "secondary": "#4D4D4D",
+        "accent": "#6B6B6B",
+        "rules": "#000000",
+        "page_rules": "#808080",
+        "band_fill": "#F0F0F0",
+        "table_header_fill": null
+    }
+}
