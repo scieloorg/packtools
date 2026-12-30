@@ -205,6 +205,10 @@
         <xsl:variable name="last_five_chars"><xsl:value-of select="substring(.,string-length(.)-5)"/></xsl:variable>
         <xsl:variable name="ext"><xsl:if test="contains($last_five_chars,'.')"><xsl:value-of select="substring-after($last_five_chars,'.')"/></xsl:if></xsl:variable>
         <xsl:choose>
+            <!-- URLs remotas sem extensão podem identificar diretamente o objeto armazenado. -->
+            <xsl:when test="$ext='' and (starts-with(., 'https://') or starts-with(., 'http://') or starts-with(., '//'))">
+                <xsl:value-of select="."/>
+            </xsl:when>
             <xsl:when test="$ext=''"><xsl:value-of select="."/>.jpg</xsl:when>
             <xsl:when test="contains($ext, 'tif')"><xsl:value-of select="substring-before(.,$ext)"/>jpg</xsl:when>
             <xsl:otherwise><xsl:value-of select="."/></xsl:otherwise>

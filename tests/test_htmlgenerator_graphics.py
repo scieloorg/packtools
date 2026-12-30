@@ -227,3 +227,27 @@ class HTMLGenerator_Alternatives_Graphics_Tests(unittest.TestCase):
             '/a[@class="link-newWindow showTooltip" and @target="_blank"]'
         )
         self.assertEqual(nodes[0].get("href"), "original.tiff")
+
+
+class GraphicLocationTests(unittest.TestCase):
+    def test_graphic_locations_in_thumbnail_modal_and_original_link(self):
+        for version in ("2.0", "3.0"):
+            for source, expected in (
+                ("figure1", "figure1.jpg"),
+                ("figure1.tif", "figure1.jpg"),
+                ("figure1.png", "figure1.png"),
+                ("https://example.org/documentstore/531ac6fceca23a16ae532beca27a20fdebad0d29", None),
+                ("http://example.org/asset", None),
+                ("//example.org/figure.png?size=original", None),
+            ):
+                with self.subTest(version=version, source=source):
+                    xml = get_xml_tree_from_string(f"""
+                        <article xml:lang="pt" xmlns:xlink="http://www.w3.org/1999/xlink">
+                            <body><sec><p><graphic xlink:href="{source}"/></p></sec></body>
+                        </article>""")
+                    html = domain.HTMLGenerator.parse(
+                        xml, valid_only=False, xslt=version
+                    ).generate("pt")
+                    location = expected or source
+                    self.assertEqual(len(html.xpath('//img[@src=$url]', url=location)), 2)
+                    self.assertTrue(html.xpath('//a[@href=$url]', url=location))
